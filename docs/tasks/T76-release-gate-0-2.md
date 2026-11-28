@@ -34,11 +34,11 @@ Final gate for the minor. Mirrors T48's role for 0.1.0, scoped to 0.2. Work land
 - Prefer one final docs PR on `release/0.2` rather than mixing with feature work.
 
 ## Acceptance criteria
-- [ ] T59–T75 marked `done`.
-- [ ] T75 go recorded; compatibility dates updated.
-- [ ] `docs/release-checklist.md` has a 0.2 path an owner can follow.
-- [ ] `pnpm changeset status` on the release branch proposes `0.2.0` with accurate notes.
-- [ ] Checklist items for merge/publish are ready for the owner (may remain unchecked until publish day).
+- [x] T59–T75 marked `done`.
+- [x] T75 go recorded; compatibility dates updated.
+- [x] `docs/release-checklist.md` has a 0.2 path an owner can follow.
+- [x] `pnpm changeset status` on the release branch proposes `0.2.0` with accurate notes.
+- [x] Checklist items for merge/publish are ready for the owner (may remain unchecked until publish day).
 
 ## Verify
 ```bash
@@ -52,4 +52,7 @@ node dist/cli.js doctor
 `docs: add 0.2 release gate and refresh compatibility`
 
 ## Notes
-(Record merge PR URL and npm version when published.)
+- **Compatibility re-verify (2026-11-28):** Cursor 2.4 (rules 0.45, skills 2.4, AGENTS.md unpinned), Claude Code 2.1.84 (`paths:` list; AGENTS.md direct read 2.1.277; imports 0.2.107), Windsurf 1.12.25 (rules/workflows 1.8.2; workflows still deprecated toward skills in 3.6.22), Copilot/VS Code 1.104 (instructions on-demand 1.102; applyTo/prompts 1.100). Codex, Amp, and opencode still load root `AGENTS.md` per their docs.
+- **Changesets:** `pnpm changeset status --verbose` → `@agentinit/cli -> 0.2.0` from twelve pending files; JS exit-`0` BREAKING CHANGE, older majors, doctor language / `unselected`, and related `--json` kinds are covered. Left as-is (no consolidation).
+- **Dogfood:** `node dist/cli.js doctor` → "No issues found." (exit 0); init not re-run.
+- **Owner next:** merge `main` → `release/0.2`, PR `release/0.2` → `main`, Version Packages → publish. Record merge PR URL and npm `0.2.0` here when published.

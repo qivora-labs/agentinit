@@ -2,7 +2,7 @@
 
 The oldest version of each agent that loads each kind of file `@agentinit/cli` writes. Older versions silently ignore newer formats, so a rule that never loads looks the same as a rule the agent chose to ignore.
 
-**Last verified: 2026-11-10**, against each vendor's official changelog or release notes. Re-verify every row before each release (`docs/release-checklist.md`, step 3). Cursor workflows re-verified against [Agent Skills](https://cursor.com/docs/skills) and [Changelog 2.4](https://cursor.com/changelog/2-4).
+**Last verified: 2026-11-28**, against each vendor's official changelog or release notes (0.2.0 gate). Re-verify every row before each release (`docs/release-checklist.md`). Cursor workflows re-verified against [Agent Skills](https://cursor.com/docs/skills) and [Changelog 2.4](https://cursor.com/changelog/2-4).
 
 ## Minimums
 
@@ -39,7 +39,7 @@ The **Minimum** column in the README is the highest floor in each agent's rows b
 | Workflows | `.windsurf/workflows/<id>.md`, run as `/<id>` | 1.8.2 | Changelog 1.8.2: "Workflow files are saved in the workspace, under .windsurf/workflows" |
 | `AGENTS.md` | Root `AGENTS.md` (always on) | 1.12.25 | Changelog 1.12.25 (October 23, 2025): "Support and fixes for AGENTS.md" |
 
-- **Workflows are being deprecated.** Changelog 3.6.22 (July 29, 2026): "workflow surfaces explain that workflows are being deprecated in favor of skills". v0.1 still writes `.windsurf/workflows`.
+- **Workflows are being deprecated.** Changelog 3.6.22 (July 29, 2026): "workflow surfaces explain that workflows are being deprecated in favor of skills". agentinit still writes `.windsurf/workflows` in 0.2; skills migration is a later concern.
 
 ### GitHub Copilot in VS Code — minimum 1.104
 
