@@ -1,7 +1,13 @@
 import { eq, lt, satisfies, valid } from 'semver';
 import { compareText } from '../compare-text.js';
+import {
+  languageFamily,
+  languageFamilyLabel,
+  languageLabel,
+} from '../language-family.js';
 import { ownedRuleId } from '../owned-paths.js';
 import type { PlanWarning } from '../plan/types.js';
+import type { Language } from '../types.js';
 
 /** Same command `init` prints for users who have not generated rules yet. */
 export const INIT_FIX = 'npx @agentinit/cli init';
@@ -30,6 +36,7 @@ export const DOCTOR_ISSUE_KINDS = [
   'unmanaged',
   'stale',
   'unselected',
+  'language-changed',
   'package-removed',
   'unsupported-version',
   'always-on-tokens',
@@ -94,6 +101,7 @@ const CHECK_FOR_KIND: Record<DoctorIssueKind, DoctorCheckId> = {
   unmanaged: 'managed-files',
   stale: 'managed-files',
   unselected: 'detected-packages',
+  'language-changed': 'detected-packages',
   'package-removed': 'package-versions',
   'unsupported-version': 'package-versions',
   'always-on-tokens': 'token-budget',
@@ -101,8 +109,10 @@ const CHECK_FOR_KIND: Record<DoctorIssueKind, DoctorCheckId> = {
 };
 
 /**
- * Severity per issue kind (PRD §6.5). A new kind must pick a severity —
+ * Default severity per issue kind (PRD §6.5). A new kind must pick a severity —
  * the `never` branch fails the typecheck until it does.
+ * `unselected` stays `error` here; `checkUnselected` overrides to `warning`
+ * when CLI versions differ (passed via `issue(..., { severity })`).
  */
 const SEVERITY_FOR_KIND = {
   'not-initialized': 'error',
@@ -114,6 +124,7 @@ const SEVERITY_FOR_KIND = {
   unmanaged: 'error',
   stale: 'error',
   unselected: 'error',
+  'language-changed': 'error',
   'package-removed': 'error',
   'unsupported-version': 'error',
   'always-on-tokens': 'warning',
@@ -131,6 +142,7 @@ function severityFor(kind: DoctorIssueKind): DoctorSeverity {
     case 'unmanaged':
     case 'stale':
     case 'unselected':
+    case 'language-changed':
     case 'package-removed':
     case 'unsupported-version':
     case 'always-on-tokens':
@@ -174,10 +186,16 @@ export interface CheckedFragment {
   readonly appliesTo: Readonly<Record<string, string>>;
 }
 
-/** Running CLI vs the version that wrote the manifest (for `rules-update`). */
+/** Running CLI vs the version that wrote the manifest (`rules-update`, `unselected`). */
 export interface DoctorCliVersions {
   readonly running: string;
   readonly manifest: string;
+}
+
+/** Saved vs currently detected language; omit when there is no detection draft. */
+export interface DoctorLanguageInput {
+  readonly saved: Language;
+  readonly detected: Language;
 }
 
 export interface DoctorInput {
@@ -189,6 +207,7 @@ export interface DoctorInput {
   readonly warnings: readonly PlanWarning[];
   readonly legacyFiles: readonly string[];
   readonly cliVersions: DoctorCliVersions;
+  readonly language?: DoctorLanguageInput;
 }
 
 const GROUP_TITLE: Record<DoctorIssueKind, string> = {
@@ -201,6 +220,7 @@ const GROUP_TITLE: Record<DoctorIssueKind, string> = {
   unmanaged: 'Unmanaged',
   stale: 'Stale',
   unselected: 'Not selected',
+  'language-changed': 'Language changed',
   'package-removed': 'Package removed',
   'unsupported-version': 'Unsupported version',
   'always-on-tokens': 'Always-on budget',
@@ -216,7 +236,8 @@ export function collectDoctorIssues(input: DoctorInput): DoctorIssue[] {
   if (!input.initialized) return [notInitializedIssue()];
   return [
     ...checkChanges(input.changes, input.cliVersions),
-    ...checkUnselected(input.unselected),
+    ...checkUnselected(input.unselected, input.cliVersions),
+    ...checkLanguageChange(input.language),
     ...checkFragmentPackages(input.fragments, input.packages),
     ...checkAlwaysOn(input.warnings),
     ...checkLegacy(input.legacyFiles),
@@ -337,13 +358,66 @@ export function checkChanges(
   return issues;
 }
 
-export function checkUnselected(fragments: readonly NamedFragment[]): DoctorIssue[] {
-  return fragments.map((fragment) =>
-    issue('unselected', {
+/**
+ * Matching fragment not selected and not excluded. Error when CLI versions match;
+ * warning when they differ so new coverage from a newer CLI does not fail unpinned CI.
+ * When the running CLI is older than the manifest, the fix asks to upgrade doctor
+ * (same directional split as `rulesUpdate`) instead of re-init with the older CLI.
+ */
+export function checkUnselected(
+  fragments: readonly NamedFragment[],
+  cliVersions: DoctorCliVersions,
+): DoctorIssue[] {
+  return fragments.map((fragment) => unselectedIssue(fragment, cliVersions));
+}
+
+function unselectedIssue(fragment: NamedFragment, cliVersions: DoctorCliVersions): DoctorIssue {
+  if (!cliVersionsDiffer(cliVersions)) {
+    return issue('unselected', {
       message: `${fragment.name} (${fragment.id}) matches this project and is not selected.`,
       fix: INIT_FIX,
+    });
+  }
+  return unselectedVersionAware(fragment, cliVersions);
+}
+
+function unselectedVersionAware(
+  fragment: NamedFragment,
+  cliVersions: DoctorCliVersions,
+): DoctorIssue {
+  const running = cliVersions.running;
+  const manifest = cliVersions.manifest;
+  const runningValid = valid(running) !== null;
+  const manifestValid = valid(manifest) !== null;
+  if (runningValid && manifestValid && lt(running, manifest)) {
+    return issue('unselected', {
+      severity: 'warning',
+      message: `${fragment.name} (${fragment.id}) matches this project under a newer agentinit (${manifest}).`,
+      fix: `Run doctor with \`@agentinit/cli@${manifest}\` or newer.`,
+    });
+  }
+  return issue('unselected', {
+    severity: 'warning',
+    message: `${fragment.name} (${fragment.id}) matches this project but was not selected under agentinit ${manifest}.`,
+    fix: `npx @agentinit/cli@${running} init`,
+  });
+}
+
+/**
+ * Family only: `typescript` ↔ `typescript-strict` and `javascript` ↔ `javascript-jsdoc`
+ * are preferences and do not produce an issue.
+ */
+export function checkLanguageChange(language: DoctorLanguageInput | undefined): DoctorIssue[] {
+  if (language === undefined) return [];
+  if (languageFamily(language.saved) === languageFamily(language.detected)) return [];
+  const from = languageFamilyLabel(languageFamily(language.saved));
+  const to = languageFamilyLabel(languageFamily(language.detected));
+  return [
+    issue('language-changed', {
+      message: `Project language is now ${to} (manifest has ${from}; detected ${languageLabel(language.detected)}).`,
+      fix: INIT_FIX,
     }),
-  );
+  ];
 }
 
 /**
@@ -396,11 +470,17 @@ export function checkLegacy(paths: readonly string[]): DoctorIssue[] {
 
 function issue(
   kind: DoctorIssueKind,
-  fields: { readonly message: string; readonly fix: string; readonly path?: string },
+  fields: {
+    readonly message: string;
+    readonly fix: string;
+    readonly path?: string;
+    /** Override when a kind's severity depends on inputs (e.g. version-aware `unselected`). */
+    readonly severity?: DoctorSeverity;
+  },
 ): DoctorIssue {
   return {
     kind,
-    severity: severityFor(kind),
+    severity: fields.severity ?? severityFor(kind),
     message: fields.message,
     fix: fields.fix,
     ...(fields.path === undefined ? {} : { path: fields.path }),

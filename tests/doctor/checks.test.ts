@@ -3,6 +3,7 @@ import {
   checkAlwaysOn,
   checkChanges,
   checkFragmentPackages,
+  checkLanguageChange,
   checkLegacy,
   checkUnselected,
   cliVersionsDiffer,
@@ -31,7 +32,7 @@ const zustand = {
   id: 'zustand',
   name: 'Zustand',
   packages: ['zustand'],
-  appliesTo: { zustand: '>=5' },
+  appliesTo: { zustand: '>=4.4.3' },
 };
 
 describe('collectDoctorIssues', () => {
@@ -65,6 +66,50 @@ describe('collectDoctorIssues', () => {
         cliVersions: SAME_VERSIONS,
       }),
     ).toEqual([]);
+  });
+
+  it('reports language-changed when the family moves between JavaScript and TypeScript', () => {
+    expect(
+      collectDoctorIssues({
+        initialized: true,
+        changes: [],
+        unselected: [],
+        fragments: [],
+        packages: {},
+        warnings: [],
+        legacyFiles: [],
+        cliVersions: SAME_VERSIONS,
+        language: { saved: 'javascript', detected: 'typescript-strict' },
+      }),
+    ).toEqual([
+      {
+        kind: 'language-changed',
+        severity: 'error',
+        message:
+          'Project language is now TypeScript (manifest has JavaScript; detected TypeScript · strict).',
+        fix: FIX,
+      },
+    ]);
+  });
+});
+
+describe('checkLanguageChange', () => {
+  it.each([
+    ['javascript → typescript-strict', 'javascript', 'typescript-strict', true],
+    ['typescript → javascript-jsdoc', 'typescript', 'javascript-jsdoc', true],
+    ['typescript-strict → typescript (strictness only)', 'typescript-strict', 'typescript', false],
+    ['javascript → javascript-jsdoc (JSDoc only)', 'javascript', 'javascript-jsdoc', false],
+    ['same id', 'typescript-strict', 'typescript-strict', false],
+  ] as const)('%s', (_name, saved, detected, reports) => {
+    const issues = checkLanguageChange({ saved, detected });
+    expect(issues.length > 0).toBe(reports);
+    if (reports) {
+      expect(issues[0]).toMatchObject({ kind: 'language-changed', severity: 'error', fix: FIX });
+    }
+  });
+
+  it('returns nothing when language input is omitted', () => {
+    expect(checkLanguageChange(undefined)).toEqual([]);
   });
 });
 
@@ -288,13 +333,50 @@ describe('cliVersionsDiffer', () => {
 });
 
 describe('checkUnselected', () => {
-  it('names the matching fragment and points at init', () => {
-    expect(checkUnselected([{ id: 'zustand', name: 'Zustand' }])).toEqual([
+  it('errors when CLI versions match', () => {
+    expect(checkUnselected([{ id: 'zustand', name: 'Zustand' }], SAME_VERSIONS)).toEqual([
       {
         kind: 'unselected',
         severity: 'error',
         message: 'Zustand (zustand) matches this project and is not selected.',
         fix: FIX,
+      },
+    ]);
+  });
+
+  it('warns when the manifest was written by an older CLI', () => {
+    const versions: DoctorCliVersions = { running: '0.2.0', manifest: '0.1.0' };
+    expect(checkUnselected([{ id: 'zustand', name: 'Zustand' }], versions)).toEqual([
+      {
+        kind: 'unselected',
+        severity: 'warning',
+        message:
+          'Zustand (zustand) matches this project but was not selected under agentinit 0.1.0.',
+        fix: 'npx @agentinit/cli@0.2.0 init',
+      },
+    ]);
+  });
+
+  it('tells the user to upgrade doctor when the manifest is from a newer CLI', () => {
+    const versions: DoctorCliVersions = { running: '0.1.0', manifest: '0.2.0' };
+    expect(checkUnselected([{ id: 'zustand', name: 'Zustand' }], versions)).toEqual([
+      {
+        kind: 'unselected',
+        severity: 'warning',
+        message: 'Zustand (zustand) matches this project under a newer agentinit (0.2.0).',
+        fix: 'Run doctor with `@agentinit/cli@0.2.0` or newer.',
+      },
+    ]);
+  });
+
+  it('warns when either CLI version is not valid semver', () => {
+    const versions: DoctorCliVersions = { running: '0.1.0', manifest: 'latest' };
+    expect(checkUnselected([{ id: 'react', name: 'React' }], versions)).toEqual([
+      {
+        kind: 'unselected',
+        severity: 'warning',
+        message: 'React (react) matches this project but was not selected under agentinit latest.',
+        fix: 'npx @agentinit/cli@0.1.0 init',
       },
     ]);
   });
@@ -312,19 +394,24 @@ describe('checkFragmentPackages', () => {
     ]);
   });
 
-  it('reports a selected fragment whose version left appliesTo', () => {
-    expect(checkFragmentPackages([zustand], { zustand: '4.5.0' })).toEqual([
+  it.each([
+    ['3.7.0', 'Zustand (zustand) is selected, but zustand@3.7.0 is outside >=4.4.3.'],
+    ['4.4.2', 'Zustand (zustand) is selected, but zustand@4.4.2 is outside >=4.4.3.'],
+  ])('reports a selected fragment whose version left appliesTo (%s)', (version, message) => {
+    expect(checkFragmentPackages([zustand], { zustand: version })).toEqual([
       {
         kind: 'unsupported-version',
         severity: 'error',
-        message: 'Zustand (zustand) is selected, but zustand@4.5.0 is outside >=5.',
+        message,
         fix: FIX,
       },
     ]);
   });
 
   it.each([
-    ['in range', { zustand: '5.0.0' }],
+    ['in range (v5)', { zustand: '5.0.0' }],
+    ['in range (v4.4.3+)', { zustand: '4.4.3' }],
+    ['in range (v4.5)', { zustand: '4.5.0' }],
     ['unknown version', { zustand: null }],
   ])('stays quiet when the package is %s', (_name, packages) => {
     expect(checkFragmentPackages([zustand], packages)).toEqual([]);

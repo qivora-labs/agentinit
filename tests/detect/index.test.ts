@@ -121,7 +121,7 @@ describe('detectProject', () => {
     expect(error).toBeInstanceOf(AgentInitError);
     if (!(error instanceof AgentInitError)) return;
     expect(error.message).toBe(
-      'No package.json found. Run inside a TypeScript project or an empty folder.',
+      'No package.json found. Run inside a project with package.json or an empty folder.',
     );
     expect(error.exitCode).toBe(ERROR);
   });
@@ -368,21 +368,11 @@ describe('detectProject', () => {
     const result = asExisting(detectProject(root, await detectionRegistry()));
 
     expect(result.draft.frameworks).toEqual(['nextjs-app-router-15']);
-    expect(result.draft.libraries).toEqual(['tailwind']);
-    expect(result.notices).toEqual(
+    expect(result.draft.libraries).toEqual(['tailwind', 'vitest', 'zustand']);
+    expect(result.notices).not.toEqual(
       expect.arrayContaining([
-        {
-          kind: 'unsupported-version',
-          package: 'zustand',
-          version: '4.5.5',
-          fragmentId: 'zustand',
-        },
-        {
-          kind: 'unsupported-version',
-          package: 'vitest',
-          version: '2.1.9',
-          fragmentId: 'vitest',
-        },
+        expect.objectContaining({ package: 'vitest', kind: 'unsupported-version' }),
+        expect.objectContaining({ package: 'zustand', kind: 'unsupported-version' }),
       ]),
     );
   });

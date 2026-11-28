@@ -32,9 +32,11 @@ const FRAMEWORK_IDS = [
   'nextjs-app-router-15',
   'nextjs-pages-router',
   'react-vite',
+  'react-vite-18',
 ] as const;
 
 const UI_STATE_LIBRARY_IDS = ['shadcn', 'tailwind', 'tanstack-query', 'zustand'] as const;
+const FORMS_TESTING_LIBRARY_IDS = ['playwright', 'react-hook-form-zod', 'vitest'] as const;
 
 function renderedFragmentBody(
   ctx: ReturnType<typeof renderTargetContext>,
@@ -82,6 +84,7 @@ describe('renderTargetContext', () => {
       scripts: { lint: 'eslint .', test: 'vitest' },
       ext: 'ts',
       jsxExt: 'tsx',
+      moduleSystem: 'CommonJS',
     });
     expect(ctx.workflows.map((workflow) => workflow.id)).toEqual(['new-feature', 'review-arch']);
     expect(ctx.workflows[0]?.argumentHint).toBe('<feature-name>');
@@ -455,6 +458,90 @@ describe('renderTargetContext', () => {
     expect(tailwindJsBody).toContain('text-${color}-600');
   });
 
+  it('renders forms and testing library dual Contracts per language', async () => {
+    const bundled = await loadRegistry(defaultRegistryDir());
+    for (const id of FORMS_TESTING_LIBRARY_IDS) {
+      const fragment = bundled.fragments.find((entry) => entry.meta.id === id);
+      expect(fragment, id).toBeDefined();
+      if (fragment === undefined) continue;
+      expect(hasTypescriptOnlyMarker(fragment.body), id).toBe(false);
+      expect(hasTypeScriptContractFence(fragment.body), id).toBe(true);
+      expect(hasJavaScriptContractFence(fragment.body), id).toBe(true);
+    }
+
+    const rhf = bundled.fragments.find((entry) => entry.meta.id === 'react-hook-form-zod');
+    expect.soft(rhf).toBeDefined();
+    if (rhf !== undefined) {
+      const rhfSelection = resolved([rhf]);
+      const rhfTsBody = renderedFragmentBody(
+        renderTargetContext(profile({ language: 'typescript-strict' }), rhfSelection),
+        'react-hook-form-zod',
+      );
+      const rhfJsBody = renderedFragmentBody(
+        renderTargetContext(profile({ language: 'javascript' }), rhfSelection),
+        'react-hook-form-zod',
+      );
+      expect(rhfTsBody).toContain('```tsx');
+      expect(rhfTsBody).not.toContain('```jsx');
+      expect(rhfJsBody).toContain('```jsx');
+      expect(rhfJsBody).not.toContain('```tsx');
+      expect(rhfTsBody).toContain('z.infer<typeof profileSchema>');
+      expect(rhfTsBody).toContain(
+        'useForm<z.input<typeof profileSchema>, unknown, z.output<typeof profileSchema>>',
+      );
+      expect(rhfTsBody).toContain('take submitted values from `z.infer`');
+      expect(rhfJsBody).not.toContain('z.infer');
+      expect(rhfJsBody).not.toContain('SubmitHandler');
+      expect(rhfJsBody).toContain('useForm({');
+      expect(rhfJsBody).toContain('export function parseProfile(input)');
+    }
+
+    const vitestFragment = bundled.fragments.find((entry) => entry.meta.id === 'vitest');
+    expect.soft(vitestFragment).toBeDefined();
+    if (vitestFragment !== undefined) {
+      const vitestSelection = resolved([vitestFragment]);
+      const vitestTsBody = renderedFragmentBody(
+        renderTargetContext(profile({ language: 'typescript-strict' }), vitestSelection),
+        'vitest',
+      );
+      const vitestJsBody = renderedFragmentBody(
+        renderTargetContext(profile({ language: 'javascript' }), vitestSelection),
+        'vitest',
+      );
+      expect(vitestTsBody).toContain('```ts');
+      expect(vitestTsBody).not.toContain('```js');
+      expect(vitestJsBody).toContain('```js');
+      expect(vitestJsBody).not.toContain('```ts');
+      expect(vitestTsBody).toContain('function runLater(callback: () => void, ms: number)');
+      expect(vitestJsBody).toContain('function runLater(callback, ms)');
+      expect(vitestJsBody).not.toContain('callback: () => void');
+    }
+
+    const playwrightFragment = bundled.fragments.find((entry) => entry.meta.id === 'playwright');
+    expect.soft(playwrightFragment).toBeDefined();
+    if (playwrightFragment !== undefined) {
+      const playwrightSelection = resolved([playwrightFragment]);
+      const playwrightTsBody = renderedFragmentBody(
+        renderTargetContext(profile({ language: 'typescript-strict' }), playwrightSelection),
+        'playwright',
+      );
+      const playwrightJsBody = renderedFragmentBody(
+        renderTargetContext(profile({ language: 'javascript' }), playwrightSelection),
+        'playwright',
+      );
+      expect(playwrightTsBody).toContain('```ts');
+      expect(playwrightTsBody).not.toContain('```js');
+      expect(playwrightJsBody).toContain('```js');
+      expect(playwrightJsBody).not.toContain('```ts');
+      for (const body of [playwrightTsBody, playwrightJsBody]) {
+        expect(body).toContain('const saveButton = page.getByRole("button", { name: "Save" })');
+        expect(body).toContain('const savedStatus = page.getByRole("status", { name: "Saved Ada" })');
+        expect(body).toContain('await expect(savedStatus).toBeVisible()');
+        expect(body).toContain('await expect(savedStatus).toHaveText("Saved Ada")');
+      }
+    }
+  });
+
   it('sorts each scope by order then id, including workflows', () => {
     const ctx = renderTargetContext(
       profile(),
@@ -575,4 +662,129 @@ describe('agentRuleBody', () => {
     expect(agentRuleBody(framework)).toContain('Server Components by default.');
     expect(agentRuleBody(library)).toBe(library.body);
   });
+
+  it.each(['javascript', 'javascript-jsdoc'] as const)(
+    'states CommonJS for %s + Express when package type is unset',
+    async (language) => {
+      const bundled = await loadRegistry(defaultRegistryDir());
+      const selection = resolveSelection(bundled, {
+        language,
+        architecture: 'layered',
+        frameworks: ['express'],
+        libraries: [],
+        origin: {},
+      });
+      const body = renderedFragmentBody(
+        renderTargetContext(
+          profile({
+            language,
+            moduleSystem: null,
+            frameworks: ['express'],
+          }),
+          selection,
+        ),
+        language,
+      );
+      expect(body).toContain('treat this project\'s module system as CommonJS');
+      expect(body).not.toContain('{{moduleSystem}}');
+      expect(body).not.toContain('module system as ES modules');
+    },
+  );
+
+  it.each(
+    (['javascript', 'javascript-jsdoc'] as const).flatMap((language) =>
+      (
+        [
+          'nextjs-app-router',
+          'nextjs-app-router-15',
+          'nextjs-pages-router',
+          'react-vite',
+        ] as const
+      ).map((frameworkId) => [language, frameworkId] as const),
+    ),
+  )(
+    'states ES modules for %s + %s even without package type module',
+    async (language, frameworkId) => {
+      const bundled = await loadRegistry(defaultRegistryDir());
+      const selection = resolveSelection(bundled, {
+        language,
+        architecture: 'layered',
+        frameworks: [frameworkId],
+        libraries: [],
+        origin: {},
+      });
+      const body = renderedFragmentBody(
+        renderTargetContext(
+          profile({
+            language,
+            moduleSystem: null,
+            frameworks: [frameworkId],
+          }),
+          selection,
+        ),
+        language,
+      );
+      expect(body).toContain('treat this project\'s module system as ES modules');
+      expect(body).not.toContain('{{moduleSystem}}');
+    },
+  );
+
+  it.each(['typescript', 'typescript-strict'] as const)(
+    'leaves %s language body free of the module-system placeholder',
+    async (language) => {
+      const bundled = await loadRegistry(defaultRegistryDir());
+      const selection = resolveSelection(bundled, {
+        language,
+        architecture: 'layered',
+        frameworks: ['express'],
+        libraries: [],
+        origin: {},
+      });
+      const body = renderedFragmentBody(
+        renderTargetContext(
+          profile({
+            language,
+            moduleSystem: null,
+            frameworks: ['express'],
+          }),
+          selection,
+        ),
+        language,
+      );
+      expect(body.length).toBeGreaterThan(0);
+      expect(body).not.toContain('{{moduleSystem}}');
+      expect(body).not.toMatch(/module system as (?:ES modules|CommonJS)/u);
+    },
+  );
+
+  it.each(['javascript', 'javascript-jsdoc'] as const)(
+    'drops the module-system directive for greenfield %s without a bundler',
+    async (language) => {
+      const bundled = await loadRegistry(defaultRegistryDir());
+      const selection = resolveSelection(bundled, {
+        language,
+        architecture: 'layered',
+        frameworks: [],
+        libraries: [],
+        origin: {},
+      });
+      const body = renderedFragmentBody(
+        renderTargetContext(
+          profile({
+            mode: 'greenfield',
+            language,
+            moduleSystem: null,
+            frameworks: [],
+            packageManager: null,
+            scripts: {},
+          }),
+          selection,
+        ),
+        language,
+      );
+      expect(body).not.toContain('{{moduleSystem}}');
+      expect(body).not.toContain('module system as');
+      expect(body).toContain('**NEVER** write TypeScript-only syntax');
+    },
+  );
 });

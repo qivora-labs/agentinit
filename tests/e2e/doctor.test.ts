@@ -33,6 +33,7 @@ const doctorIssueSchema = z
       'unmanaged',
       'stale',
       'unselected',
+      'language-changed',
       'package-removed',
       'unsupported-version',
       'always-on-tokens',
@@ -266,6 +267,53 @@ describe('doctor', () => {
     expect(result.stdout).toContain('Zustand (zustand) matches this project and is not selected.');
     expect(result.stdout).toContain(`Fix: ${FIX}`);
     expect(await treeDigest(dir)).toBe(digest);
+  });
+
+  it('warns with unselected when a matching package appears under an older cliVersion', async () => {
+    const dir = await initYes('next15-src');
+    const pkgManifest = await readPackage(dir);
+    pkgManifest.dependencies = { ...pkgManifest.dependencies, zustand: '5.0.0' };
+    await writePackage(dir, pkgManifest);
+    await setManifestCliVersion(dir, '0.0.9');
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(true);
+    expect(report.notices).toEqual([`Set up with agentinit 0.0.9 · running ${pkg.version}`]);
+    expect(report.issues).toContainEqual({
+      kind: 'unselected',
+      severity: 'warning',
+      message: 'Zustand (zustand) matches this project but was not selected under agentinit 0.0.9.',
+      fix: `npx @agentinit/cli@${pkg.version} init`,
+    });
+
+    const tty = await runCli(['doctor', '--cwd', dir], { stdoutTTY: true });
+    const stdout = stripAnsi(tty.stdout);
+    expect(tty.code).toBe(0);
+    expect(stdout).toContain('was not selected under');
+    expect(stdout).toContain('0.0.9');
+    expect(stdout).toMatch(/[!▲] {2}detected packages/);
+    expect(stdout).toContain('1 warning found.');
+  });
+
+  it('errors with unselected when the same package appears under the running cliVersion', async () => {
+    const dir = await initYes('next15-src');
+    const pkgManifest = await readPackage(dir);
+    pkgManifest.dependencies = { ...pkgManifest.dependencies, zustand: '5.0.0' };
+    await writePackage(dir, pkgManifest);
+    await setManifestCliVersion(dir, pkg.version);
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(2);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(false);
+    expect(report.issues).toContainEqual({
+      kind: 'unselected',
+      severity: 'error',
+      message: 'Zustand (zustand) matches this project and is not selected.',
+      fix: FIX,
+    });
   });
 
   it('reports a missing managed file', async () => {
@@ -776,5 +824,77 @@ describe('doctor', () => {
     expect(result.stdout).toContain('Not initialized');
     expect(result.stderr).not.toContain("JavaScript projects aren't supported yet");
     expect(await treeDigest(dir)).toBe(digest);
+  });
+
+  it('reports language-changed when a JavaScript project gains tsconfig.json', async () => {
+    const dir = await initYes('js-only');
+    await writeFile(
+      path.join(dir, 'tsconfig.json'),
+      `${JSON.stringify({ compilerOptions: { strict: true } }, null, 2)}\n`,
+    );
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(2);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(false);
+    expect(report.issues).toContainEqual({
+      kind: 'language-changed',
+      severity: 'error',
+      message:
+        'Project language is now TypeScript (manifest has JavaScript; detected TypeScript · strict).',
+      fix: FIX,
+    });
+
+    const fixed = await runCli(['init', '--yes', '--json', '--cwd', dir]);
+    expect(fixed.code).toBe(0);
+    const payload = JSON.parse(fixed.stdout) as { notices: string[] };
+    expect(payload.notices.some((notice) => notice.includes('Language family changed'))).toBe(true);
+    const manifest = JSON.parse(await readFile(path.join(dir, '.agentinit/manifest.json'), 'utf8')) as {
+      selections: { language: string };
+    };
+    expect(manifest.selections.language).toBe('typescript-strict');
+    expect((await runCli(['doctor', '--cwd', dir])).code).toBe(0);
+  });
+
+  it('reports language-changed when a TypeScript project becomes JavaScript-only', async () => {
+    const dir = await initYes('next15-src');
+    await unlink(path.join(dir, 'tsconfig.json'));
+    const pkg = await readPackage(dir);
+    const devDependencies = Object.fromEntries(
+      Object.entries(pkg.devDependencies ?? {}).filter(([name]) => name !== 'typescript'),
+    );
+    await writePackage(dir, { ...pkg, devDependencies });
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(2);
+    const report = parseReport(result.stdout);
+    expect(report.issues.some((issue) => issue.kind === 'language-changed')).toBe(true);
+    expect(report.issues.find((issue) => issue.kind === 'language-changed')).toMatchObject({
+      severity: 'error',
+      fix: FIX,
+    });
+
+    const fixed = await runCli(['init', '--yes', '--json', '--cwd', dir]);
+    expect(fixed.code).toBe(0);
+    const payload = JSON.parse(fixed.stdout) as { notices: string[] };
+    expect(payload.notices.some((notice) => notice.includes('Language family changed'))).toBe(true);
+    const manifest = JSON.parse(await readFile(path.join(dir, '.agentinit/manifest.json'), 'utf8')) as {
+      selections: { language: string };
+    };
+    expect(manifest.selections.language).toBe('javascript');
+    expect((await runCli(['doctor', '--cwd', dir])).code).toBe(0);
+  });
+
+  it('does not report language-changed when only TypeScript strictness flips', async () => {
+    const dir = await initYes('next15-src');
+    await writeFile(
+      path.join(dir, 'tsconfig.json'),
+      `${JSON.stringify({ compilerOptions: { strict: false } }, null, 2)}\n`,
+    );
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = parseReport(result.stdout);
+    expect(report.issues.filter((issue) => issue.kind === 'language-changed')).toEqual([]);
   });
 });

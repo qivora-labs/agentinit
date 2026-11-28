@@ -16,11 +16,46 @@ describe('detection', () => {
     expect(yes.code).toBe(0);
     expect(yes.stderr).not.toContain("JavaScript projects aren't supported yet");
     expect(await listFiles(yesDir)).toContain('AGENTS.md');
+    const agents = await readFile(path.join(yesDir, 'AGENTS.md'), 'utf8');
+    expect(agents).toContain("ALWAYS** treat this project's module system as CommonJS");
     const manifest = JSON.parse(await readFile(path.join(yesDir, '.agentinit/manifest.json'), 'utf8')) as {
       selections: { language: string };
     };
     expect(manifest.selections.language).toBe('javascript');
   });
+
+  it.each([
+    ['next15-src-js', 'javascript', 'nextjs-app-router', 'ES modules'],
+    ['vite-react-js', 'javascript', 'react-vite', 'ES modules'],
+    ['express-cjs', 'javascript', 'express', 'CommonJS'],
+    ['mixed-allowjs', 'typescript-strict', 'nextjs-app-router', undefined],
+  ] as const)(
+    'JavaScript fixture %s: init --yes and doctor exit 0',
+    async (fixture, language, framework, moduleSystem) => {
+      const dir = await temp.copyFixture(fixture);
+      const init = await runCli(['init', '--yes', '--cwd', dir]);
+      expect(init.code, fixture).toBe(0);
+      expect(init.stderr, fixture).not.toContain('This is a bug');
+      expect(await listFiles(dir)).toContain('AGENTS.md');
+
+      const manifest = JSON.parse(await readFile(path.join(dir, '.agentinit/manifest.json'), 'utf8')) as {
+        selections: { language: string; frameworks: string[] };
+      };
+      expect(manifest.selections.language).toBe(language);
+      expect(manifest.selections.frameworks).toContain(framework);
+
+      const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf8');
+      if (moduleSystem !== undefined) {
+        expect(agents).toContain(`ALWAYS** treat this project's module system as ${moduleSystem}`);
+      } else {
+        expect(agents).not.toContain("ALWAYS** treat this project's module system as");
+      }
+
+      const doctor = await runCli(['doctor', '--cwd', dir]);
+      expect(doctor.code, fixture).toBe(0);
+      expect(doctor.stdout).toContain('No issues found.');
+    },
+  );
 
   it('A monorepo root exits 1 with instructions; running inside a workspace package works', async () => {
     const root = await temp.copyFixture('pnpm-monorepo');
@@ -209,9 +244,9 @@ describe('detection', () => {
       fragments: Record<string, string>;
     };
     expect(manifest.selections.frameworks).toEqual(['nextjs-app-router-15']);
-    expect(manifest.selections.libraries).toEqual(['tailwind']);
+    expect(manifest.selections.libraries).toEqual(['tailwind', 'vitest', 'zustand']);
     expect(Object.keys(manifest.fragments)).toEqual(
-      expect.arrayContaining(['nextjs-app-router-15', 'tailwind']),
+      expect.arrayContaining(['nextjs-app-router-15', 'tailwind', 'vitest', 'zustand']),
     );
     expect(manifest.selections.libraries.every((id) => id in manifest.fragments)).toBe(true);
     expect(manifest.selections.frameworks.every((id) => id in manifest.fragments)).toBe(true);
@@ -231,6 +266,101 @@ describe('detection', () => {
       selections: { frameworks: string[] };
     };
     expect(manifest.selections.frameworks).toEqual(['express-4']);
+  });
+
+  it('React 18 + Vite 5 gets react-vite-18 rules', async () => {
+    const dir = await temp.copyFixture('vite-react18');
+    const result = await runCli(['init', '--yes', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const files = await listFiles(dir);
+    expect(files).toContain('.cursor/rules/agentinit-react-vite-18.mdc');
+    const manifest = JSON.parse(await readFile(path.join(dir, '.agentinit/manifest.json'), 'utf8')) as {
+      selections: { frameworks: string[] };
+    };
+    expect(manifest.selections.frameworks).toEqual(['react-vite-18']);
+  });
+
+  it('Zustand 4 gets zustand rules', async () => {
+    const dir = await temp.copyFixture('zustand-4');
+    const result = await runCli(['init', '--yes', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    expect(result.stderr).not.toContain('zustand@');
+    const files = await listFiles(dir);
+    expect(files).toContain('.cursor/rules/agentinit-zustand.mdc');
+    const manifest = JSON.parse(await readFile(path.join(dir, '.agentinit/manifest.json'), 'utf8')) as {
+      selections: { frameworks: string[]; libraries: string[] };
+    };
+    expect(manifest.selections.frameworks).toEqual(['react-vite']);
+    expect(manifest.selections.libraries).toContain('zustand');
+  });
+
+  it('Vitest 2 gets vitest rules', async () => {
+    const dir = await temp.copyFixture('vitest-2');
+    const result = await runCli(['init', '--yes', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    expect(result.stderr).not.toContain('vitest@');
+    const files = await listFiles(dir);
+    expect(files).toContain('.cursor/rules/agentinit-vitest.mdc');
+    const manifest = JSON.parse(await readFile(path.join(dir, '.agentinit/manifest.json'), 'utf8')) as {
+      selections: { libraries: string[] };
+    };
+    expect(manifest.selections.libraries).toContain('vitest');
+  });
+
+  it('Vitest 3 still gets vitest rules', async () => {
+    const dir = await temp.copyFixture('vitest-2');
+    const pkgPath = path.join(dir, 'package.json');
+    const pkg = JSON.parse(await readFile(pkgPath, 'utf8')) as {
+      devDependencies: Record<string, string>;
+    };
+    pkg.devDependencies.vitest = '3.0.5';
+    await writeFile(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
+    const lockPath = path.join(dir, 'package-lock.json');
+    const lock = JSON.parse(await readFile(lockPath, 'utf8')) as {
+      packages: Record<string, { version: string }>;
+    };
+    const vitestPkg = lock.packages['node_modules/vitest'];
+    if (vitestPkg !== undefined) vitestPkg.version = '3.0.5';
+    await writeFile(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
+
+    const result = await runCli(['init', '--yes', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    expect(result.stderr).not.toContain('vitest@');
+    const files = await listFiles(dir);
+    expect(files).toContain('.cursor/rules/agentinit-vitest.mdc');
+    const manifest = JSON.parse(await readFile(path.join(dir, '.agentinit/manifest.json'), 'utf8')) as {
+      selections: { libraries: string[] };
+    };
+    expect(manifest.selections.libraries).toContain('vitest');
+  });
+
+  it('React 19 + Vite 5 gets react-vite rules', async () => {
+    const dir = await temp.copyFixture('vite-react');
+    const pkgPath = path.join(dir, 'package.json');
+    const pkg = JSON.parse(await readFile(pkgPath, 'utf8')) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    pkg.devDependencies.vite = '5.4.11';
+    await writeFile(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
+    const lockPath = path.join(dir, 'package-lock.json');
+    const lock = JSON.parse(await readFile(lockPath, 'utf8')) as {
+      packages: Record<string, { version: string }>;
+    };
+    const vitePkg = lock.packages['node_modules/vite'];
+    if (vitePkg !== undefined) vitePkg.version = '5.4.11';
+    await writeFile(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
+
+    const result = await runCli(['init', '--yes', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    expect(result.stderr).not.toContain('detected — no matching rules yet.');
+    const files = await listFiles(dir);
+    expect(files).toContain('.cursor/rules/agentinit-react-vite.mdc');
+    expect(files).not.toContain('.cursor/rules/agentinit-react-vite-18.mdc');
+    const manifest = JSON.parse(await readFile(path.join(dir, '.agentinit/manifest.json'), 'utf8')) as {
+      selections: { frameworks: string[] };
+    };
+    expect(manifest.selections.frameworks).toEqual(['react-vite']);
   });
 
   it('An unsupported Next.js version gets one clear notice and no different-framework library skip', async () => {

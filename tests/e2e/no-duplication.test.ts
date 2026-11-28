@@ -14,13 +14,20 @@ const MIN_PARAGRAPH = 40;
 
 const FIXTURES = [
   'next15-src',
+  'next15-src-js',
   'next-app-no-src',
   'next-app-and-pages',
   'vite-react',
+  'vite-react-js',
+  'vite-react18',
+  'zustand-4',
+  'vitest-2',
   'express-ts',
+  'express-cjs',
   'fastify-ts',
   'node-cli-ts',
   'js-only',
+  'mixed-allowjs',
   'empty',
   'pnpm-monorepo',
   'existing-claude-md',
@@ -42,14 +49,12 @@ const temp = createTempProject('agentinit-dup-');
 afterEach(() => temp.cleanup());
 
 describe('output', () => {
-  it('No rule text appears in more than one generated file (excluding pointers and imports)', async () => {
-    const failures: string[] = [];
-    for (const name of FIXTURES) {
-      const found = await duplicatesFor(name);
-      failures.push(...found);
-    }
-    expect(failures).toEqual([]);
-  });
+  it.each(FIXTURES)(
+    'No rule text appears in more than one generated file for %s (excluding pointers and imports)',
+    async (name) => {
+      expect(await duplicatesFor(name)).toEqual([]);
+    },
+  );
 });
 
 async function duplicatesFor(name: string): Promise<string[]> {

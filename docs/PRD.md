@@ -1,6 +1,6 @@
 # `@agentinit/cli` — Product Requirements & Architecture
 
-> **One-Line Pitch:** An open-source, zero-config CLI (`npx @agentinit/cli`) that detects your TypeScript project's stack and generates scoped, version-aware AI coding agent rules, slash-command workflows, and an `ARCHITECTURE.md` for Cursor, Claude Code, Windsurf, and GitHub Copilot — then checks that they stay in sync with your project.
+> **One-Line Pitch:** An open-source, zero-config CLI (`npx @agentinit/cli`) that detects your TypeScript or JavaScript project's stack and generates scoped, version-aware AI coding agent rules, slash-command workflows, and an `ARCHITECTURE.md` for Cursor, Claude Code, Windsurf, and GitHub Copilot — then checks that they stay in sync with your project.
 
 ---
 
@@ -17,7 +17,7 @@ Modern software engineering relies heavily on AI coding agents (Cursor, Claude C
 ### 1.2 The Solution
 A fast CLI that acts as **ESLint + Prettier for AI coding agent rules**: it generates correct rules (`init`) and checks they stay correct (`doctor`).
 - **100% CLI & open source:** no web dashboard, sign-ups, API keys, token costs, or telemetry.
-- **Smart detection:** reads `package.json`, installed versions, lockfiles, `tsconfig.json`, and folder layout, or guides empty repositories through a short wizard.
+- **Smart detection:** reads `package.json`, installed versions, lockfiles, `tsconfig.json` / `jsconfig.json`, and folder layout, or guides empty repositories through a short wizard.
 - **Curated registry:** stitches reviewed, version-aware Markdown fragments into tool-native configuration.
 - **Write once, no duplication:** always-on rules are written once to `AGENTS.md`; scoped rules go to each tool's native scoped format.
 - **Safe and repeatable:** never overwrites user-written content; re-running is idempotent; `doctor` detects drift and fails CI.
@@ -26,12 +26,12 @@ A fast CLI that acts as **ESLint + Prettier for AI coding agent rules**: it gene
 
 | Persona | Situation | What they need | v0.1 priority |
 | :--- | :--- | :--- | :--- |
-| **Solo developer** | Building a TypeScript web app with one or two agents | Good rules in under a minute, without learning each tool's format | Primary |
+| **Solo developer** | Building a TypeScript or JavaScript web app with one or two agents | Good rules in under a minute, without learning each tool's format | Primary |
 | **Tech lead** (team of 3–15) | Team members use different agents in the same repo | One consistent, committed rule set; CI check that it stays current | Primary |
 | **Open-source maintainer** | Contributors arrive with their own agents | Contributors' agents follow project conventions | Secondary |
 
 ### 1.4 Key Use Cases
-- **UC1 — Existing repo:** run `npx @agentinit/cli` in a Next.js repo, confirm the detected stack, get rules for every agent the team uses.
+- **UC1 — Existing repo:** run `npx @agentinit/cli` in a Next.js (TypeScript or JavaScript) repo, confirm the detected stack, get rules for every agent the team uses.
 - **UC2 — New project:** run it in an empty folder, answer a short wizard, get rules + `ARCHITECTURE.md`, scaffold the app, re-run to refine.
 - **UC3 — Mixed-agent team:** one command writes Cursor, Claude Code, Windsurf, and Copilot files with no duplicated content.
 - **UC4 — Keep rules current:** after adding a library, re-run `init`; in CI, `doctor` fails when rules drift from `package.json`.
@@ -133,7 +133,7 @@ Triggered when the directory contains no `package.json` and nothing other than i
    - *Web frontend:* React (Vite)
    - *Full-stack web:* Next.js (App Router), Next.js (Pages Router)
    - *Backend / API:* Node.js + Express, Node.js + Fastify
-   - *Other:* Other TypeScript project (library, CLI, scripts) — no framework rules; base rules only (§3.6)
+   - *Other:* Other project (library, CLI, scripts) — no framework rules; base rules only (§3.6)
 2. **Language:** TypeScript Strict — *recommended* · TypeScript · JavaScript · JavaScript with JSDoc
 3. **Libraries** (multi-select, filtered by framework compatibility):
    - *State & Data:* Zustand, TanStack Query
@@ -143,7 +143,7 @@ Triggered when the directory contains no `package.json` and nothing other than i
 4. **Architecture:** `Feature-Based` (`src/features/<domain>`) — *recommended* · `Layered / Clean` · `Atomic Design` · `Flat / Minimal` · `Modular / By Concern`
 5. **Target Agents** (multi-select, all pre-selected): Cursor · Claude Code · Windsurf · GitHub Copilot. Each option's hint names the folder it writes.
 6. **Review & Write:** before anything is written, a review card shows the file count per agent, the shared files, the always-on token estimate against its budget, and how many existing files will need a decision (§6.3). Options: *Write files* (default) · *Preview changes* (prints the dry-run output, then returns to the card) · *Change setup* (runs steps 1–5 again with the current answers preselected). Then it writes rules + `ARCHITECTURE.md`. The project-commands section of `AGENTS.md` is omitted because no `package.json` exists yet.
-7. **Next step hint:** prints the matching generator command (e.g., `pnpm create next-app@latest`) and recommends re-running `npx @agentinit/cli` after scaffolding (§3.4). For "Other TypeScript project", it only recommends re-running after creating `package.json`. The generator command is highlighted as a command, not printed as a plain status line.
+7. **Next step hint:** prints the matching generator command (e.g., `pnpm create next-app@latest`) and recommends re-running `npx @agentinit/cli` after scaffolding (§3.4). For "Other project", it only recommends re-running after creating `package.json`. The generator command is highlighted as a command, not printed as a plain status line.
 
 The wizard opens with one line saying that no `package.json` was found and a new project is being set up. Each question shows its position (for example, "2/5"); the count drops by one when the library step is skipped or `--agents` skips the agent step.
 
@@ -163,7 +163,7 @@ Triggered when `package.json` exists in the target directory.
    - **Marker files:** detects tools that aren't npm packages (e.g., shadcn/ui via `components.json`). Marker files, `tsconfig.json` / `jsconfig.json`, and layout stay in the project directory.
    - **Package manager:** the project's `packageManager` field, then the `packageManager` field of the `package.json` at the lookup root, then the lockfile at the lookup root (`pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `package-lock.json`).
    - **Scripts:** only scripts that actually exist (`build`, `dev`, `lint`, `test`, `typecheck`) are documented, using the detected package manager.
-   - **Compiler config:** prefers `tsconfig.json` when present (JSONC, `extends`, `strict`, `allowJs`, `checkJs`, `paths`); otherwise reads `jsconfig.json` for `paths` and `checkJs`. Records `allowJs`, `checkJs`, and module system from `package.json` `"type"` (`"module"` → esm, `"commonjs"` → cjs, otherwise unset) on the profile every run; these facts are not stored in the manifest.
+   - **Compiler config:** prefers `tsconfig.json` when present (JSONC, `extends`, `strict`, `allowJs`, `checkJs`, `paths`); otherwise reads `jsconfig.json` for `paths` and `checkJs`. Records `allowJs`, `checkJs`, and module system from `package.json` `"type"` (`"module"` → esm, `"commonjs"` → cjs, otherwise unset) on the profile every run; these facts are not stored in the manifest. The plan layer states the module system in JavaScript language rules (`{{moduleSystem}}`): bundler frameworks (`nextjs-app-router`, `nextjs-app-router-15`, `nextjs-pages-router`, `react-vite`, `react-vite-18`) count as ES modules; otherwise `"type": "module"` → ES modules and everything else on an existing project → CommonJS (Node's default when `"type"` is absent). Greenfield without a bundler drops the line.
    - **Layout:** `src/` vs. root (`.ts` / `.tsx` / `.js` / `.jsx` / `.mjs` / `.cjs`; declaration files do not count); Next.js `app/` and/or `pages/` (both fragments are selected when both exist); architecture inference with a confidence score.
    - **Existing agent files:** `AGENTS.md`, `CLAUDE.md`, `.cursor/`, `.cursorrules`, `.claude/`, `.windsurfrules`, `.windsurf/`, `.devin/`, `.github/copilot-instructions.md`, `.github/instructions/`. `.devin/` is Windsurf's directory in Devin Desktop and preselects `windsurf`, the same as `.windsurf/` and `.windsurfrules`. v0.1 still writes `.windsurf/` (§5.2).
    - **Subdirectory:** if run below the git root, notes it and offers to use the git root instead.
@@ -180,7 +180,8 @@ Triggered when `package.json` exists in the target directory.
 ### 3.4 Re-Running `init`
 `init` is idempotent and is the update path in v0.1.
 - When a manifest exists, its selections become the defaults. The CLI re-detects the project and lists framework and library ids that were added or removed. Ids in `selections.excluded` are omitted from that list and from the defaults, and the summary card shows them on one muted line (for example *"Excluded: Zustand"*). Layout is included when a greenfield manifest meets a new `package.json`. The manifest does not store package versions, so a version change is left out of that list. Unsupported-version notices and legacy-file warnings are included in the same summary.
-- Content is regenerated under the safe-write rules in §6. If nothing changed, nothing is written and the CLI prints *"Already up to date."* Those notices and warnings are still printed. The up-to-date shortcut also ignores excluded ids when comparing selections to detection.
+- **Language family drift:** when the project moves between JavaScript (`javascript` / `javascript-jsdoc`) and TypeScript (`typescript` / `typescript-strict`), the change list includes a Language line (saved → detected). *Use this configuration* adopts the detected language id for that family; *Customize* can override. Switching only within a family (strictness or JSDoc) is a preference and is not listed.
+- Content is regenerated under the safe-write rules in §6. If nothing changed, nothing is written and the CLI prints *"Already up to date."* Those notices and warnings are still printed. The up-to-date shortcut also ignores excluded ids when comparing selections to detection, and treats a language-family mismatch as a change (so the shortcut does not run).
 - Interactive re-run: when the saved selections still match detection and no file would change, the CLI says so first (*"Already up to date"* with the file and agent counts), then asks *Done* (default) · *Change setup*. It does not ask "Use this configuration, or customize?" in that case.
 - A greenfield manifest followed by a scaffolded project switches to existing mode automatically, keeping the chosen architecture and agents, and adds the project-commands section.
 - In *Customize*, deselecting a fragment that detection suggested adds its id to `selections.excluded`; selecting it again removes the id. Ids that are no longer in the registry are dropped with a notice.
@@ -195,6 +196,7 @@ Every prompt has a defined non-interactive answer:
 | :--- | :--- |
 | Greenfield wizard | Exit `1`: interactive input required |
 | Existing JavaScript project | Detected language defaults (`javascript` or `javascript-jsdoc` when `checkJs` is on) |
+| Language family changed (JS ↔ TS) on re-run | Switch to the detected family default id; print a notice; regenerate |
 | Monorepo root | Exit `1` with instructions to run inside a package |
 | Below the git root | Stay in the current directory |
 | Use detected configuration | Yes |
@@ -212,7 +214,7 @@ Every prompt has a defined non-interactive answer:
 `conflictsWith` checks apply only to manual selections. Detected packages are always honored, even if their fragments normally conflict (a project really using Jest and Vitest gets both), except ids listed in `selections.excluded`, which stay out of the defaults.
 
 ### 3.6 Projects Without a Supported Framework
-TypeScript libraries, CLIs, scripts, and projects using a framework the registry doesn't cover yet are **supported with base rules**:
+JavaScript and TypeScript libraries, CLIs, scripts, and projects using a framework the registry doesn't cover yet are **supported with base rules**:
 - Generated: architecture, language, compatible libraries, workflows, `ARCHITECTURE.md`, and project commands.
 - Libraries with `compatibleWith` are dropped during detection when no compatible framework is selected, so the saved selections, resolve step, and manifest stay aligned. Libraries without `compatibleWith` (e.g., Vitest) are kept.
 - When a library is dropped because no framework was selected, the notice names what it needs: *"Tailwind CSS needs a supported framework (Next.js, React + Vite); none was selected."* When a framework was selected but is outside that library's `compatibleWith`, the notice is *"… was skipped — it targets a different framework."*
@@ -276,7 +278,7 @@ TypeScript libraries, CLIs, scripts, and projects using a framework the registry
 ├── registry/                        # COMMUNITY CONTRIBUTION ZONE
 │   ├── architectures/   feature-based.md · layered.md · atomic-design.md · flat.md · modular.md
 │   ├── languages/       typescript-strict.md · typescript.md · javascript.md · javascript-jsdoc.md
-│   ├── frameworks/      nextjs-app-router.md · nextjs-app-router-15.md · nextjs-pages-router.md · react-vite.md · express.md · express-4.md · fastify.md
+│   ├── frameworks/      nextjs-app-router.md · nextjs-app-router-15.md · nextjs-pages-router.md · react-vite.md · react-vite-18.md · express.md · express-4.md · fastify.md
 │   ├── libraries/       tailwind.md · shadcn.md · tanstack-query.md · zustand.md · react-hook-form-zod.md · vitest.md · playwright.md
 │   ├── workflows/       new-feature.md · review-arch.md · refactor.md · write-tests.md
 │   └── meta/            customize.md (v0.3)
@@ -392,7 +394,7 @@ Architecture fragments additionally contain a `## Summary` section (≤ 10 lines
 
 **Default scope by category:** architecture and language → `always`; framework and library → `glob` or `auto`; workflows have no scope.
 
-**Placeholders** available in fragment bodies and globs: `{{src}}`, `{{pm}}` (package manager), `{{scripts.<name>}}` (full command, e.g. `pnpm test`; `bun run test` for Bun, because `bun test` runs Bun's own test runner), `{{ext}}` (`ts` or `js`), and `{{jsxExt}}` (`tsx` or `jsx`) for prose file names in Summary, Map, and directives. A line that references a missing script (or `{{pm}}` in greenfield mode) is dropped, a heading left with no content is dropped too, and ordered lists that lost an item are renumbered (same starting number, no gaps). Unknown placeholders are an error.
+**Placeholders** available in fragment bodies and globs: `{{src}}`, `{{pm}}` (package manager), `{{scripts.<name>}}` (full command, e.g. `pnpm test`; `bun run test` for Bun, because `bun test` runs Bun's own test runner), `{{ext}}` (`ts` or `js`), `{{jsxExt}}` (`tsx` or `jsx`) for prose file names in Summary, Map, and directives, and `{{moduleSystem}}` (`ES modules` or `CommonJS`) for JavaScript language rules (§3.3). A line that references a missing script, an unset `{{moduleSystem}}` (greenfield without a bundler), or `{{pm}}` in greenfield mode is dropped, a heading left with no content is dropped too, and ordered lists that lost an item are renumbered (same starting number, no gaps). Unknown placeholders are an error.
 
 **Language-aware globs (plan layer):** fragments keep declaring each TypeScript extension once (`.ts` / `.tsx`). After placeholders render, the plan expands extensions from profile language facts—never from whether `.js` files exist on disk (so `doctor` does not flip when someone adds a `.js` file without `allowJs` changing):
 - **JavaScript** (`javascript` / `javascript-jsdoc`): rewrite `.ts` → `.js` and `.tsx` → `.jsx` (replacement; no `.ts` / `.tsx` remain).
@@ -477,7 +479,7 @@ export default function Page() { /* useEffect(() => fetch('/api/posts')) */ }
 ### 5.1 Layered Output Model
 Most agents read `AGENTS.md` **and** their own files. To avoid loading the same rules twice:
 
-1. **Always-on core → `AGENTS.md` only.** Project commands, the architecture summary (with a link to `ARCHITECTURE.md`), language rules, and other `scope: always` fragments, sorted by `order`, with a short table of contents.
+1. **Always-on core → `AGENTS.md` only.** Project commands, the architecture summary (with a link to `ARCHITECTURE.md`), language rules, and other `scope: always` fragments, sorted by `order`, with a short table of contents. For JavaScript projects, the language rules name the module system (`ES modules` or `CommonJS`) via `{{moduleSystem}}` (§3.3, §4.4); TypeScript language fragments do not.
 2. **Scoped fragments → each tool's native scoped format only.** Never copied into `AGENTS.md`.
 3. **Tool entry files reference `AGENTS.md`** instead of duplicating it.
 4. **Workflows → each tool's native slash-command format.**
@@ -628,8 +630,8 @@ Compares the manifest, the current project, and the files on disk. Never writes.
 
 | Severity | Exit | Kinds |
 | :--- | :---: | :--- |
-| **error** | `2` | `not-initialized`, `manifest-invalid`, `missing`, `edited`, `outdated`, `unmanaged`, `stale`, `unselected`, `package-removed`, `unsupported-version` |
-| **warning** | `0` | `rules-update`, `legacy-file`, `always-on-tokens` |
+| **error** | `2` | `not-initialized`, `manifest-invalid`, `missing`, `edited`, `outdated`, `unmanaged`, `stale`, `unselected` (when CLI versions match), `language-changed`, `package-removed`, `unsupported-version` |
+| **warning** | `0` | `rules-update`, `unselected` (when CLI versions differ), `legacy-file`, `always-on-tokens` |
 
 Checks:
 - No manifest found (suggests `init`).
@@ -637,7 +639,8 @@ Checks:
 - **Exception (from 0.1.2):** when the file is valid JSON, fails the schema, and `cliVersion` is valid semver newer than the running CLI, `doctor` still reports `manifest-invalid` as an **error** (exit `2`) — it cannot run other checks, so exit `0` would be a false pass — but the message is *".agentinit/manifest.json was written by a newer agentinit (\<version\)."* and the fix is *"Run doctor with `@agentinit/cli@\<version\>` or newer."* The version notice is included in `--json` notices. This is the only case where `doctor` treats a version mismatch as blocking.
 - A managed file or block is missing, or was edited by hand. The `edited` fix depends on the output kind: for a managed block, move text outside the agentinit markers in that file and re-run `init`; for a rule file, re-run `init` and choose Backup & replace, or exclude the fragment under Customize; for a workflow file, re-run `init` and choose Backup & replace, or pass `--no-workflows`.
 - An owned, unedited file whose content differs from what this CLI would generate is `outdated` (error) when `manifest.cliVersion` matches the running CLI, and `rules-update` (warning) when the versions differ — so a newer release that changes rule text does not fail unpinned CI. While the versions differ, doctor cannot tell a rule-text change from a project change that alters generated text; both are warnings until someone re-runs `init` with the current CLI.
-- A detected package has a matching fragment that isn't selected and isn't in `selections.excluded`.
+- A detected package has a matching fragment that isn't selected and isn't in `selections.excluded`: `unselected` is an **error** when CLI versions match, and a **warning** when they differ — so new coverage from a newer CLI does not fail unpinned CI until someone re-runs `init` (or excludes the fragment under Customize). When the running CLI is older than the manifest, the fix asks to run doctor with the manifest version or newer (same directional split as `rules-update`); when the running CLI is newer (or either version is not valid semver), the fix is `npx @agentinit/cli@<running> init`.
+- **Language family drift (from 0.2):** the project moved between JavaScript and TypeScript (`language-changed`, error). Strictness and JSDoc preference flips within a family are not an issue. Fix: re-run `init` (with `--yes`, that switches to the detected family default and regenerates).
 - A selected fragment's package was removed, or its version left the `appliesTo` range.
 - The always-on core is over budget (warning).
 - Legacy rule files (`.cursorrules`, `.windsurfrules`) are still present (warning).
@@ -695,14 +698,14 @@ Each issue includes the command that fixes it (usually re-running `init`). `--js
 The order of v0.2 and later was changed by the owner on 2026-11-12: JavaScript support moved from v0.4+ to v0.2, and lifecycle, breadth, and frameworks in other languages each moved one release later. Item-level plans are in [`docs/tasks/backlog.md`](tasks/backlog.md).
 
 ### v0.2 — JavaScript and older stacks
-Item-level tasks are T59–T76 in [`docs/tasks/README.md`](tasks/README.md). Owner decisions on 2026-11-13:
-- **Two JavaScript language ids**, mirroring TypeScript: `javascript` (no JSDoc rules) and `javascript-jsdoc` (JSDoc type rules for `checkJs`), suggested when `checkJs` is on. Published ids are never renamed.
-- Language detection replaces the TypeScript gate; scoped globs follow the project's language via plan-layer extension mapping (§4.4); each non-language rule fragment carries a JavaScript Contract example beside the TypeScript one (or an explicit TypeScript-only marker).
-- **Language family drift:** `init` and `doctor` report when the project moves between JavaScript and TypeScript (strictness / JSDoc stay preferences).
-- **Module system** (slice of later project-conventions work): a JavaScript project's language rules state CommonJS or ES modules (bundler frameworks count as ESM).
-- **Version-aware `unselected` in `doctor`:** a matching fragment that isn't selected is a warning when the manifest was written by a different CLI version, so new coverage does not fail unpinned CI.
-- Older majors: React 18 / Vite 5, Zustand 4, Vitest 2.
-- Work lands on a `release/0.2` branch that merges to `main` once for `0.2.0`.
+Item-level tasks are T59–T76 in [`docs/tasks/README.md`](tasks/README.md). Owner decisions on 2026-11-13. Shipped for `@agentinit/cli@0.2.0` (gate: [`docs/release-checklist.md`](release-checklist.md) §0.2.0; JS eval go in [`docs/evals/results-v0.2.md`](evals/results-v0.2.md)):
+- [x] **Two JavaScript language ids**, mirroring TypeScript: `javascript` (no JSDoc rules) and `javascript-jsdoc` (JSDoc type rules for `checkJs`), suggested when `checkJs` is on. Published ids are never renamed.
+- [x] Language detection replaces the TypeScript gate; scoped globs follow the project's language via plan-layer extension mapping (§4.4); each non-language rule fragment carries a JavaScript Contract example beside the TypeScript one (or an explicit TypeScript-only marker).
+- [x] **Language family drift:** `init` and `doctor` report when the project moves between JavaScript and TypeScript (strictness / JSDoc stay preferences).
+- [x] **Module system** (slice of later project-conventions work; shipped in T69): a JavaScript project's language rules state CommonJS or ES modules (bundler frameworks count as ESM).
+- [x] **Version-aware `unselected` in `doctor`:** a matching fragment that isn't selected is a warning when the manifest was written by a different CLI version, so new coverage does not fail unpinned CI.
+- [x] Older majors: React 18 / Vite 5, Zustand 4, Vitest 2.
+- [x] Work lands on a `release/0.2` branch that merges to `main` once for `0.2.0`.
 
 ### v0.3 — Lifecycle
 - `add`, `remove <id...>`, `update`.
@@ -761,14 +764,16 @@ Each criterion is covered by an automated test unless marked *(manual)*.
 - *(manual)* Time from `npx @agentinit/cli` to written files on an existing project is under 60 seconds, excluding download time.
 
 ### 8.2 Fixture Repositories
-`tests/fixtures/`, each minimal but realistic. Full generated trees, covering every target, are snapshotted for `next15-src`, `vite-react`, and `express-ts` under `tests/__snapshots__/e2e/`.
+`tests/fixtures/`, each minimal but realistic. Full generated trees, covering every target, are snapshotted for `next15-src`, `vite-react`, `express-ts`, and `next15-src-js` under `tests/__snapshots__/e2e/`.
 
-`next15-src` (Next 16.3 App Router) · `next15-app` (Next 15.5 App Router + Tailwind 4) · `next-app-no-src` · `next-app-and-pages` · `vite-react` · `express-ts` (Express 5) · `express4-ts` (Express 4) · `fastify-ts` · `node-cli-ts` (no framework, base rules) · `js-only` (rejected) · `empty` · `pnpm-monorepo` (rejected at root) · `existing-claude-md` (adopt) · `existing-agents-md` (adopt keeps a single H1) · `existing-workflow-file` (conflict) · `edited-managed-block` (not overwritten) · `jsonc-tsconfig-extends` · `tailwind-v3` (skipped with notice) · `shadcn-components-json` · `crlf-line-endings`.
+`next15-src` (Next 16.3 App Router) · `next15-src-js` (Next 16.3 App Router, JavaScript) · `next15-app` (Next 15.5 App Router + Tailwind 4 + Zustand 4 + Vitest 2) · `next-app-no-src` · `next-app-and-pages` · `vite-react` · `vite-react-js` · `vite-react18` (React 18 + Vite 5) · `zustand-4` (React + Vite + Zustand 4) · `vitest-2` (TypeScript + Vitest 2) · `express-ts` (Express 5) · `express-cjs` (Express 5 CommonJS) · `express4-ts` (Express 4) · `fastify-ts` · `node-cli-ts` (no framework, base rules) · `js-only` (accepted JavaScript) · `mixed-allowjs` (TypeScript + JavaScript with `allowJs`) · `empty` · `pnpm-monorepo` (rejected at root) · `existing-claude-md` (adopt) · `existing-agents-md` (adopt keeps a single H1) · `existing-workflow-file` (conflict) · `edited-managed-block` (not overwritten) · `jsonc-tsconfig-extends` · `tailwind-v3` (skipped with notice) · `shadcn-components-json` · `crlf-line-endings`.
 
 **Registry CI:** every PR touching `registry/` runs `check-registry` and regenerates snapshots so reviewers can see the effect on output.
 
 ### 8.3 Rule-Effectiveness Check (release gate)
 Before each minor release, run 5 fixed tasks (e.g., "add a feature with a form and server action") in two agents on a fixture project, with and without generated rules. Record convention violations per run in `docs/evals/`. Ship only if the rules reduce violations in at least 4 of 5 tasks. This is manual in v0.1 and automated in v0.5+.
+
+From **0.2** on, the gate includes a **JavaScript** cell (`tests/fixtures/next15-src-js`, language fragment `javascript`) in addition to the TypeScript cell (`next15-src`). Each language cell must pass ≥ 4 of 5 tasks on its own. Checklist items that only apply to TypeScript (`any`, explicit return types) are N/A on pure JavaScript runs; JavaScript cells score module-system, no-TypeScript-syntax-in-`.js`/`.jsx`, and runtime-input checks instead.
 
 ---
 
@@ -780,7 +785,7 @@ The registry is **bundled in the npm package** rather than fetched at runtime:
 - Works offline and in CI.
 - Fragments are reviewed in PRs and published with npm provenance, with no runtime supply-chain path.
 
-**Version coverage:** each framework is covered for its current major and the previous one. When guidance differs across that span, a new fragment id is added per range (published ids are never renamed). v0.1 ships `nextjs-app-router` (`next >=16.3.0`), `nextjs-app-router-15` (`>=15.0.0 <16.3.0`), `express` (`>=5`), and `express-4` (`>=4 <5`), alongside `nextjs-pages-router`, `react-vite`, and `fastify`.
+**Version coverage:** each framework is covered for its current major and the previous one. When guidance differs across that span, a new fragment id is added per range (published ids are never renamed). v0.1 ships `nextjs-app-router` (`next >=16.3.0`), `nextjs-app-router-15` (`>=15.0.0 <16.3.0`), `express` (`>=5`), and `express-4` (`>=4 <5`), alongside `nextjs-pages-router`, `react-vite`, and `fastify`. From 0.2, `react-vite` covers `react >=19` with `vite >=5`, and `react-vite-18` covers `react >=18 <19` with `vite >=5`, so React 18/19 × Vite 5/6 pairs are not left as silent holes. Library ranges follow the same rule when guidance differs; when it does not, a single id widens (from 0.2, `zustand` covers `zustand >=4.4.3`, the floor for `zustand/react/shallow`, and `vitest` covers `vitest >=2`).
 
 Rule fixes ship as patch releases via changesets. Team fragments (v0.3) and opt-in remote registries (v0.5+) provide extensibility.
 

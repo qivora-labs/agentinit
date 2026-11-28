@@ -1,6 +1,6 @@
 # `@agentinit/cli`
 
-**ESLint + Prettier for AI coding agent rules.** Detect your TypeScript stack, stitch curated fragments into tool-native configs for Cursor, Claude Code, Windsurf, and GitHub Copilot, and keep them honest with `doctor`.
+**ESLint + Prettier for AI coding agent rules.** Detect your TypeScript or JavaScript stack, stitch curated fragments into tool-native configs for Cursor, Claude Code, Windsurf, and GitHub Copilot, and keep them honest with `doctor`.
 
 ```bash
 npx @agentinit/cli
@@ -16,7 +16,7 @@ No accounts, API keys, LLM calls, or telemetry.
 
 ## Quick start
 
-**Existing project** — reads `package.json`, installed versions, `tsconfig.json`, and folder layout:
+**Existing project** — reads `package.json`, installed versions, `tsconfig.json` / `jsconfig.json`, and folder layout:
 
 ```bash
 cd your-app
@@ -119,29 +119,30 @@ Always-on content lives once in `AGENTS.md`. Scoped rules and workflows go only 
 
 ## Supported stack
 
-From `npx @agentinit/cli list` (TypeScript web projects in v0.1). A fragment is suggested only when the installed version is in its range:
+From `npx @agentinit/cli list` (TypeScript and JavaScript web projects). A fragment is suggested only when the installed version is in its range:
 
 | Category | Fragment | Applies to |
 | :--- | :--- | :--- |
 | **Frameworks** | Next.js App Router 16 (`nextjs-app-router`) | `next >=16.3.0` |
 | | Next.js App Router 15 (`nextjs-app-router-15`) | `next >=15.0.0 <16.3.0` |
 | | Next.js Pages Router (`nextjs-pages-router`) | `next >=13` |
-| | React + Vite (`react-vite`) | `react >=19`, `vite >=6` |
+| | React + Vite (`react-vite`) | `react >=19`, `vite >=5` |
+| | React 18 + Vite (`react-vite-18`) | `react >=18 <19`, `vite >=5` |
 | | Express 5 (`express`) | `express >=5` |
 | | Express 4 (`express-4`) | `express >=4 <5` |
 | | Fastify (`fastify`) | `fastify >=5` |
 | **Libraries** | Tailwind CSS (`tailwind`) | `tailwindcss >=4` |
 | | shadcn/ui (`shadcn`) | any version |
 | | TanStack Query (`tanstack-query`) | `@tanstack/react-query >=5` |
-| | Zustand (`zustand`) | `zustand >=5` |
+| | Zustand (`zustand`) | `zustand >=4.4.3` |
 | | React Hook Form + Zod (`react-hook-form-zod`) | `react-hook-form >=7`, `zod >=4` |
-| | Vitest (`vitest`) | `vitest >=3` |
+| | Vitest (`vitest`) | `vitest >=2` |
 | | Playwright (`playwright`) | `@playwright/test >=1.40` |
-| **Languages** | TypeScript, TypeScript Strict | — |
+| **Languages** | TypeScript, TypeScript Strict, JavaScript, JavaScript with JSDoc | — |
 | **Architectures** | Flat / Minimal, Feature-Based, Layered / Clean, Atomic Design, Modular / By Concern | — |
 | **Workflows** | `/new-feature`, `/refactor`, `/review-arch`, `/write-tests` | included unless `--no-workflows` |
 
-No matching framework? agentinit still writes base rules (language, architecture, compatible libraries, workflows, and `ARCHITECTURE.md`). A version outside every range (for example Next.js 14) gets the same base rules and a notice. JavaScript-only repos are not supported yet.
+No matching framework? agentinit still writes base rules (language, architecture, compatible libraries, workflows, and `ARCHITECTURE.md`). A version outside every range (for example Next.js 14) gets the same base rules and a notice.
 
 Browse fragments: `npx @agentinit/cli list`, `list --category library`, or `list --json`.
 
@@ -206,8 +207,8 @@ Each issue is an **error** or a **warning**. Only errors exit `2`:
 
 | Severity | Exit | Issues |
 | :--- | :---: | :--- |
-| Error | `2` | No manifest; a generated file or block that is missing, edited, outdated, unmanaged, or stale; a detected fragment that isn't selected or excluded; a selected fragment whose package was removed or whose version left the fragment's range |
-| Warning | `0` | Generated rules that differ because another CLI version wrote them (`rules-update`); legacy `.cursorrules` / `.windsurfrules` still present; always-on content over the 1,500-token budget |
+| Error | `2` | No manifest; a generated file or block that is missing, edited, outdated, unmanaged, or stale; a detected fragment that isn't selected or excluded (when CLI versions match); a selected fragment whose package was removed or whose version left the fragment's range |
+| Warning | `0` | Generated rules that differ because another CLI version wrote them (`rules-update`); a matching fragment not selected under a different CLI version (`unselected`); legacy `.cursorrules` / `.windsurfrules` still present; always-on content over the 1,500-token budget |
 
 ```text
 Legacy files
@@ -235,7 +236,7 @@ jobs:
       - run: npx --yes @agentinit/cli@0.1.2 doctor
 ```
 
-**Pin the version in CI** for reproducible checks. From 0.1.1, an unpinned `npx @agentinit/cli doctor` warns (`rules-update`) instead of failing when a newer release generates different rule text than your committed files. Pinning is still recommended so CI and local runs use the same CLI. To upgrade, run `npx @agentinit/cli@<new version> init` locally, commit the result, and bump the pin in the same pull request.
+**Pin the version in CI** for reproducible checks. From 0.1.1, an unpinned `npx @agentinit/cli doctor` warns (`rules-update`) instead of failing when a newer release generates different rule text than your committed files. From 0.2, new package coverage under a different CLI version also warns (`unselected`) until you re-run `init` or exclude the fragment. Pinning is still recommended so CI and local runs use the same CLI. To upgrade, run `npx @agentinit/cli@<new version> init` locally, commit the result, and bump the pin in the same pull request.
 
 If you'd rather have Dependabot or Renovate propose upgrades, add the CLI as a dev dependency and run that copy instead: `npm install --save-dev @agentinit/cli`, then `npx --no agentinit doctor` in the workflow, after installing dependencies. `--no` stops npx from downloading the unrelated unscoped `agentinit` package when the local copy is missing.
 
@@ -263,7 +264,7 @@ Detected, but v0.1 does not compile a whole workspace. Run the CLI inside one pa
 Supported with base rules. agentinit skips framework-specific library fragments and still writes language, architecture, workflows, and `ARCHITECTURE.md`.
 
 **JavaScript-only projects?**  
-Not supported in v0.1. Use a TypeScript project (strict recommended).
+Supported. Detection picks `javascript`, or `javascript-jsdoc` when `checkJs` is on. Scoped globs use `.js` / `.jsx`; language rules state CommonJS or ES modules.
 
 **Copilot surfaces that ignore `AGENTS.md`?**  
 Some JetBrains Copilot features only see the pointer in `.github/copilot-instructions.md`. An opt-in inline mode is planned for v0.3.

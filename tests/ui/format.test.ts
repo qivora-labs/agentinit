@@ -7,6 +7,7 @@ import {
   NO_FRAMEWORK_SUMMARY,
   formatConfidence,
   formatLowConfidence,
+  formatSetupNotice,
   formatRegistryNotice,
   formatSummary,
   formatSummaryTitle,
@@ -117,6 +118,18 @@ describe('formatLowConfidence', () => {
   });
 });
 
+describe('formatSetupNotice', () => {
+  it('describes a language family switch and the detected id', async () => {
+    const bundled = await bundledRegistry();
+    expect(
+      formatSetupNotice(
+        { kind: 'language-changed', from: 'javascript', to: 'typescript-strict' },
+        bundled,
+      ),
+    ).toBe('Language family changed from JavaScript to TypeScript. Using TypeScript · strict.');
+  });
+});
+
 describe('formatConfidence', () => {
   it.each([
     [0.875, '0.875'],
@@ -187,6 +200,26 @@ describe('formatSummary', () => {
         `Notes         ${plain.glyphs.warn} ${NO_FRAMEWORK_NOTICE}`,
       ].join('\n'),
     );
+  });
+
+  it.each([
+    ['typescript-strict', 'TypeScript · strict'],
+    ['typescript', 'TypeScript'],
+    ['javascript', 'JavaScript'],
+    ['javascript-jsdoc', 'JavaScript · JSDoc'],
+  ] as const)('labels language %s as %s', async (language, label) => {
+    const bundled = await bundledRegistry();
+    const draft = sampleDraft({
+      frameworks: [],
+      libraries: [],
+      packages: {},
+      packageManager: 'npm',
+      srcDir: '',
+      language,
+      architecture: { id: 'flat', confidence: 0.5 },
+    });
+    const text = formatSummary({ draft, registry: bundled, notices: [], warnings: [], theme: plain });
+    expect(text).toContain(`Language      ${label}`);
   });
 
   it('shows likely without a number at confidence ≥ 0.7', async () => {
