@@ -121,18 +121,18 @@ describe('remove --all', () => {
     expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
     const manifestPath = path.join(dir, MANIFEST_PATH);
     const saved = JSON.parse(await readFile(manifestPath, 'utf8')) as { cliVersion: string };
-    saved.cliVersion = '0.2.0';
+    saved.cliVersion = '0.3.0';
     await writeFile(manifestPath, `${JSON.stringify(saved, null, 2)}\n`);
 
     const blocked = await runCli(['remove', '--all', '--yes', '--cwd', dir]);
     expect(blocked.code).toBe(1);
-    expect(blocked.stderr).toContain(`Set up with agentinit 0.2.0 · running ${pkg.version}`);
-    expect(blocked.stderr).toContain('This project was set up with agentinit 0.2.0');
+    expect(blocked.stderr).toContain(`Set up with agentinit 0.3.0 · running ${pkg.version}`);
+    expect(blocked.stderr).toContain('This project was set up with agentinit 0.3.0');
 
     const forced = await runCli(['remove', '--all', '--yes', '--force', '--json', '--cwd', dir]);
     expect(forced.code).toBe(0);
     const payload = JSON.parse(forced.stdout) as { notices: string[] };
-    expect(payload.notices.some((notice) => notice.includes('0.2.0'))).toBe(true);
+    expect(payload.notices.some((notice) => notice.includes('0.3.0'))).toBe(true);
   });
 
   it('exits 1 with the upgrade message when the manifest is newer and unreadable', async () => {
@@ -144,22 +144,22 @@ describe('remove --all', () => {
       cliVersion: string;
       selections: { language: string };
     };
-    saved.cliVersion = '0.2.0';
+    saved.cliVersion = '0.3.0';
     saved.selections.language = 'python';
     await writeFile(manifestPath, `${JSON.stringify(saved, null, 2)}\n`);
     const afterWrite = await readFile(manifestPath);
 
     const blocked = await runCli(['remove', '--all', '--yes', '--cwd', dir]);
     expect(blocked.code).toBe(1);
-    expect(blocked.stderr).toContain(`Set up with agentinit 0.2.0 · running ${pkg.version}`);
-    expect(blocked.stderr).toContain('This project was set up with agentinit 0.2.0');
-    expect(blocked.stderr).toContain('npx @agentinit/cli@0.2.0');
+    expect(blocked.stderr).toContain(`Set up with agentinit 0.3.0 · running ${pkg.version}`);
+    expect(blocked.stderr).toContain('This project was set up with agentinit 0.3.0');
+    expect(blocked.stderr).toContain('npx @agentinit/cli@0.3.0');
     expect(blocked.stderr).not.toContain('Fix .agentinit/manifest.json');
     expect(blocked.stderr).not.toContain('delete it');
 
     const forced = await runCli(['remove', '--all', '--yes', '--force', '--cwd', dir]);
     expect(forced.code).toBe(1);
-    expect(forced.stderr).toContain('This project was set up with agentinit 0.2.0');
+    expect(forced.stderr).toContain('This project was set up with agentinit 0.3.0');
     expect(await readFile(manifestPath)).toEqual(afterWrite);
   });
 

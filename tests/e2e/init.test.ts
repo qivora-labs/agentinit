@@ -762,19 +762,19 @@ describe('init', () => {
     expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
     const manifestPath = path.join(dir, '.agentinit/manifest.json');
     const saved = JSON.parse(await readFile(manifestPath, 'utf8')) as { cliVersion: string };
-    saved.cliVersion = '0.2.0';
+    saved.cliVersion = '0.3.0';
     await writeFile(manifestPath, `${JSON.stringify(saved, null, 2)}\n`);
 
     const blocked = await runCli(['init', '--yes', '--cwd', dir]);
     expect(blocked.code).toBe(1);
-    expect(blocked.stderr).toContain(`Set up with agentinit 0.2.0 · running ${pkg.version}`);
-    expect(blocked.stderr).toContain('This project was set up with agentinit 0.2.0');
-    expect(blocked.stderr).toContain('npx @agentinit/cli@0.2.0');
+    expect(blocked.stderr).toContain(`Set up with agentinit 0.3.0 · running ${pkg.version}`);
+    expect(blocked.stderr).toContain('This project was set up with agentinit 0.3.0');
+    expect(blocked.stderr).toContain('npx @agentinit/cli@0.3.0');
 
     const forced = await runCli(['init', '--yes', '--force', '--json', '--cwd', dir]);
     expect(forced.code).toBe(0);
     const payload = JSON.parse(forced.stdout) as { notices: string[] };
-    expect(payload.notices).toContain(`Set up with agentinit 0.2.0 · running ${pkg.version}`);
+    expect(payload.notices).toContain(`Set up with agentinit 0.3.0 · running ${pkg.version}`);
   });
 
   it.each([
@@ -817,22 +817,22 @@ describe('init', () => {
       mode: string;
       selections: { language: string; agents: string[] };
     };
-    saved.cliVersion = '0.2.0';
+    saved.cliVersion = '0.3.0';
     mutate(saved);
     await writeFile(manifestPath, `${JSON.stringify(saved, null, 2)}\n`);
     const before = await readFile(manifestPath);
 
     const blocked = await runCli(['init', '--yes', '--cwd', dir]);
     expect(blocked.code).toBe(1);
-    expect(blocked.stderr).toContain(`Set up with agentinit 0.2.0 · running ${pkg.version}`);
-    expect(blocked.stderr).toContain('This project was set up with agentinit 0.2.0');
-    expect(blocked.stderr).toContain('npx @agentinit/cli@0.2.0');
+    expect(blocked.stderr).toContain(`Set up with agentinit 0.3.0 · running ${pkg.version}`);
+    expect(blocked.stderr).toContain('This project was set up with agentinit 0.3.0');
+    expect(blocked.stderr).toContain('npx @agentinit/cli@0.3.0');
     expect(blocked.stderr).not.toContain('Fix .agentinit/manifest.json');
     expect(blocked.stderr).not.toContain('delete it');
 
     const forced = await runCli(['init', '--yes', '--force', '--cwd', dir]);
     expect(forced.code).toBe(1);
-    expect(forced.stderr).toContain('This project was set up with agentinit 0.2.0');
+    expect(forced.stderr).toContain('This project was set up with agentinit 0.3.0');
     expect(await readFile(manifestPath)).toEqual(before);
   });
 
