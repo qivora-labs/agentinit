@@ -1,10 +1,12 @@
-# Completed Tasks (v0.1 through 0.1.2)
+# Completed Tasks (v0.1 through 0.2)
 
-Task files T00–T58 stay in this folder as the decision record. This page holds their index, dependency graph, waves, and milestone notes so the active [`README.md`](README.md) can focus on the current release.
+Task files T00–T76 stay in this folder as the decision record. This page holds their index, dependency graph, waves, and milestone notes so the active [`README.md`](README.md) can focus on the current release.
 
 Size: **S** ≈ under 1 hour of agent work · **M** ≈ 1–3 hours · **L** ≈ a long session; split it if it doesn't fit.
 
-## Dependency Graph
+## v0.1 through 0.1.2 (T00–T58)
+
+### Dependency Graph
 
 ```mermaid
 graph LR
@@ -72,7 +74,7 @@ graph LR
 
 Running tasks in parallel is optional. When working solo, follow the ID order; it respects every dependency.
 
-## Task Index
+### Task Index
 
 Size: **S** ≈ under 1 hour of agent work · **M** ≈ 1–3 hours · **L** ≈ a long session; split it if it doesn't fit.
 
@@ -146,3 +148,84 @@ Size: **S** ≈ under 1 hour of agent work · **M** ≈ 1–3 hours · **L** ≈
 
 **M10 — 0.1.2 patch** comes from the backlog review on 2026-11-12, which reproduced two detection defects and one manifest defect in 0.1.1. Ship `0.1.2` once T55–T57 are merged; T58 changes no CLI behavior and can merge at any time. T55–T57 each add a `patch` changeset. T55, T57, and T58 have **Decisions (owner, before starting)** sections; the owner answered them on 2026-11-12, and the answers are in each task's **Notes**.
 
+---
+
+## v0.2 (T59–T76)
+
+Shipped as `@agentinit/cli@0.2.0` from the `release/0.2` branch. Release gate: [`docs/release-checklist.md`](../release-checklist.md) §0.2.0.
+
+### Dependency Graph
+
+```mermaid
+graph LR
+  T59 --> T60
+  T60 --> T61
+  T60 --> T67
+  T60 --> T68
+  T61 --> T62
+  T62 --> T63
+  T62 --> T64
+  T62 --> T65
+  T62 --> T66
+  T62 --> T69
+  T63 --> T70
+  T64 --> T70
+  T65 --> T70
+  T66 --> T70
+  T67 --> T70
+  T68 --> T70
+  T69 --> T70
+  T71 --> T72
+  T71 --> T73
+  T71 --> T74
+  T64 --> T72
+  T65 --> T73
+  T66 --> T74
+  T70 --> T75
+  T72 --> T76
+  T73 --> T76
+  T74 --> T76
+  T75 --> T76
+```
+
+**Parallel waves:**
+
+| Wave | Tasks |
+| :--- | :--- |
+| 23 | T59, T71 |
+| 24 | T60 |
+| 25 | T61, T67, T68 |
+| 26 | T62 |
+| 27 | T63, T64, T65, T66, T69 |
+| 28 | T70, T72, T73, T74 |
+| 29 | T75 |
+| 30 | T76 |
+
+### Task Index
+
+| ID | Task | Milestone | Depends on | Size | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [T59](T59-javascript-language-fragments.md) | Content: `javascript` and `javascript-jsdoc` language fragments | M11 | — | M | done |
+| [T60](T60-language-detection.md) | Language detection replaces the TypeScript gate | M11 | T59 | M | done |
+| [T61](T61-language-aware-globs.md) | Language-aware globs | M11 | T60 | M | done |
+| [T62](T62-per-language-examples.md) | Per-language examples: mechanism and registry check | M11 | T61 | M | done |
+| [T63](T63-js-examples-architectures.md) | Content: JavaScript examples for architectures | M11 | T62 | M | done |
+| [T64](T64-js-examples-frameworks.md) | Content: JavaScript examples for frameworks | M11 | T62 | L | done |
+| [T65](T65-js-examples-libraries-ui-state.md) | Content: JS examples for Tailwind, shadcn, TanStack Query, Zustand | M11 | T62 | M | done |
+| [T66](T66-js-examples-libraries-forms-testing.md) | Content: JS examples for RHF + Zod, Vitest, Playwright | M11 | T62 | M | done |
+| [T67](T67-wizard-summary-js.md) | Wizard, summary, and error text for JavaScript | M11 | T60 | M | done |
+| [T68](T68-language-change-check.md) | Language change check | M11 | T60 | S–M | done |
+| [T69](T69-module-system-js-rules.md) | Module system in JavaScript rules | M11 | T62 | S–M | done |
+| [T70](T70-js-fixtures-docs.md) | JavaScript fixtures, acceptance tests, and docs | M11 | T61–T69 | M | done |
+| [T71](T71-doctor-version-aware-unselected.md) | Version-aware `unselected` in `doctor` | M12 | — | S | done |
+| [T72](T72-react18-vite5.md) | Older majors: React 18 / Vite 5 | M12 | T62, T64, T71 | L | done |
+| [T73](T73-zustand-4.md) | Older majors: Zustand 4 | M12 | T62, T65, T71 | M | done |
+| [T74](T74-vitest-2.md) | Older majors: Vitest 2 | M12 | T62, T66, T71 | S–M | done |
+| [T75](T75-js-effectiveness-eval.md) | Effectiveness eval on a JavaScript fixture | M13 | T70 | M | done |
+| [T76](T76-release-gate-0-2.md) | 0.2 release gate and docs | M13 | T70, T72–T75 | M | done |
+
+**M11 — JavaScript projects** comes from PRD §7 v0.2 and backlog J1–J6, plus the language-change check (T68) and module-system line (T69) approved on 2026-11-13. Removing the TypeScript gate alone would write scoped rules that never load; globs, dual examples, language fragments, wizard copy, and fixtures ship as one milestone. T60 carries the `minor` changeset with a `BREAKING CHANGE` note (JavaScript-only projects exit `0`).
+
+**M12 — Older majors** comes from backlog P1.1, plus version-aware `unselected` in `doctor` (T71) so new coverage does not fail unpinned CI. T71 has no dependency and should merge before T72–T74. Each coverage task adds a `minor` changeset.
+
+**M13 — 0.2 release gate** is the effectiveness eval on a JavaScript fixture (PRD §8.3) and the merge/publish checklist for `0.2.0`.
