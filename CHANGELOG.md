@@ -1,5 +1,25 @@
 # @agentinit/cli
 
+## 0.2.0
+
+### Minor Changes
+
+- a682f32: `doctor` reports `unselected` as a warning when the manifest was written by a different CLI version, so new coverage does not fail unpinned CI. Same-version mismatches stay errors. When the running CLI is older than the manifest, the fix asks to upgrade doctor; when it is newer, the fix is re-init with the running version. BREAKING CHANGE: `--json` `severity` for `unselected` can be `warning` when CLI versions differ.
+- 0040972: BREAKING CHANGE: JavaScript-only projects exit `0` and write rules instead of exiting `1`. `selections.language` may be `javascript` or `javascript-jsdoc`. Detection records `allowJs`, `checkJs`, and module-system facts on the profile each run (not in the manifest).
+- 123010c: Scoped rule globs follow the project language: JavaScript projects get `.js` / `.jsx` patterns, and TypeScript with `allowJs` gets both TypeScript and JavaScript extensions. Fragments still declare each TypeScript glob once.
+- 37f9ac5: `doctor` reports `language-changed` when the project moves between JavaScript and TypeScript; `init --yes` switches to the detected family default and regenerates. BREAKING CHANGE: `--json` / doctor issue kinds gained `language-changed`.
+- 430abb0: JavaScript language rules state the project's module system (`ES modules` or `CommonJS`) via `{{moduleSystem}}`, treating bundler frameworks as ESM even when `package.json` omits `"type": "module"`.
+- 08b7b14: Rule fragments can ship TypeScript and JavaScript Contract examples in the same section; the plan keeps the matching fence and resolves `{{ext}}` / `{{jsxExt}}` from the project language. `check-registry` requires a JavaScript fence or an explicit TypeScript-only marker, and budgets each rendered variant at 120 lines.
+- c02f41f: Add `react-vite-18` for React 18 with Vite 5+, and widen `react-vite` to `vite >=5` so React 19 + Vite 5 is covered. Compatible UI libraries accept the new framework id.
+- db70323: Widen `vitest` to `vitest >=2` so Vitest 2 projects get the same mocking and assertion rules as Vitest 3.
+- bb79430: Greenfield wizard, summary Language row, and error copy treat JavaScript as a first-class language. "Other project" replaces the TypeScript-only sentinel label; empty/wrong folders point at package.json instead of "a TypeScript project".
+- 43d076c: Widen `zustand` to `zustand >=4.4.3` so late Zustand 4 projects get matching rules (shared `useShallow` / `zustand/react/shallow` guidance).
+
+### Patch Changes
+
+- f4853ae: Clarify flat placement for client stores (`features/` / `components/`, not top-level `stores/` or `lib/`), show those anti-paths in the Contract, and align the Zustand fragment so globs are not read as a folder mandate.
+- 5b4b76a: Document JavaScript support in the README, FAQ, and PRD, and add JavaScript fixtures with an e2e tree snapshot.
+
 ## 0.1.2
 
 ### Patch Changes
