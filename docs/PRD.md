@@ -654,7 +654,7 @@ Each issue includes the command that fixes it (usually re-running `init`). `--js
 - **`remove --all`:** deletes every AgentInit-owned file and unedited managed block. Edited files and blocks: interactive mode asks *Keep* (default) or *Delete after backup*; `--yes` keeps them and reports them; `--force` backs them up and deletes them. Then deletes the manifest and `.agentinit/.gitignore`. If `.agentinit/backups/` is not empty, it is kept and its path is printed; otherwise `.agentinit/` is removed. Supports `--dry-run` and `--json`. After a managed block is removed, a shared file that contains only whitespace is deleted. `remove` with fragment ids is not available yet (see v0.3). Same CLI-version guard as §3.4: an older major/minor exits `1` unless `--force`; a patch-only lag or invalid `cliVersion` only warns. An unreadable newer manifest (schema failure with a newer valid `cliVersion`) also exits `1` with the upgrade message; `--force` does not override. `doctor` never blocks on version alone — it only warns (and still applies §6.5 content checks) — except the unreadable-newer case in §6.5.
 
 **v0.3**
-- **`add <id...>` / `remove <id...>`:** update selections in the manifest and regenerate affected files. Unknown ids get fuzzy suggestions.
+- **`add <id...>` / `remove <id...>`:** update selections in the manifest and regenerate affected files. Unknown ids get fuzzy suggestions. `add` of a fragment whose package version is outside its `appliesTo` range exits `1` and shows the supported range unless `--force` is passed; with `--force` it is written, and `doctor` reports `unsupported-version` for it until the package is upgraded (owner, 2026-11-30).
 - **`update`:** non-interactive re-sync (equivalent to `init --yes` with a manifest) that also lists fragment version changes since the last run.
 
 ---
@@ -707,11 +707,15 @@ Item-level tasks are T59–T76 in [`docs/tasks/README.md`](tasks/README.md). Own
 - [x] Older majors: React 18 / Vite 5, Zustand 4, Vitest 2.
 - [x] Work lands on a `release/0.2` branch that merges to `main` once for `0.2.0`.
 
-### v0.3 — Lifecycle
-- `add`, `remove <id...>`, `update`.
-- Team fragments in `.agentinit/fragments/*.md`, compiled to every target alongside registry fragments.
-- `/agentinit-customize` workflow (Pillar 5) writing into a managed `project-domain` block.
-- Opt-in inline mode for Copilot surfaces that ignore `AGENTS.md`.
+### v0.3 — Lifecycle and customization
+Item-level tasks are T77–T93 in [`docs/tasks/README.md`](tasks/README.md); work lands on a `release/0.3` branch that merges to `main` once for `0.3.0`. Scope and decisions by the owner on 2026-11-30:
+- [ ] `add`, `remove <id...>`, `update` (§6.6), sharing one non-interactive sync path with `init --yes`.
+- [ ] Team fragments in `.agentinit/fragments/*.md`, validated with the registry schema and compiled to every target alongside registry fragments. A team fragment with the same `id` as a bundled fragment **replaces** it.
+- [ ] `/agentinit-customize` workflow (Pillar 5) writing into a user-owned `project-domain` block that `doctor` never reports as edited.
+- [ ] **Project conventions** (new for 0.3): path aliases, test location, lint and format tools, and import style, found by static analysis and rendered as a short always-on section of `AGENTS.md`.
+- [ ] **`doctor` for CI** (new for 0.3): GitHub annotations (`--format github`), `--strict` (warnings fail), and a warning when fragment versions changed since the manifest was written. SARIF and a separate GitHub Action are not planned.
+- [ ] Opt-in inline mode for Copilot surfaces that ignore `AGENTS.md`.
+- [ ] Unpinned CI keeps passing on upgrade: an output that is new in a newer CLI is a `missing` **warning** while CLI versions differ (§6.5).
 
 ### v0.4 — Breadth
 - Full monorepo support (per-package globs or nested `AGENTS.md`), with a `{{pkg}}` placeholder.

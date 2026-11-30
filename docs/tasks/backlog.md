@@ -7,7 +7,7 @@ Plans after the current active task set, grouped by the release they are planned
 
 Item ids (`P1.4a`, `P2.5`, `J1`) are stable, because task files refer to them. They do not encode the release: the `P2` items ship in v0.3 and the `P3` items in v0.4 and later.
 
-Active 0.2 tasks are in [`README.md`](README.md). Completed 0.1.x tasks are in [`completed.md`](completed.md).
+Active 0.3 tasks are in [`README.md`](README.md). Completed tasks for 0.1.x and 0.2 are in [`completed.md`](completed.md).
 
 ## Release order
 
@@ -17,7 +17,7 @@ Decided by the owner on 2026-11-12. It replaces the earlier order (v0.2 lifecycl
 | :--- | :--- | :--- |
 | 0.1.2 | Fixes for projects that are already supported | T55–T58 (were P1.4a, P1.4b, P1.8, P1.6) |
 | 0.2 | JavaScript projects and older stacks | T59–T76 (were J1–J6, P1.1, plus language-change, module-system, and version-aware `unselected`) |
-| 0.3 | Lifecycle and customization | P2.1–P2.6 |
+| 0.3 | Lifecycle and customization | T77–T93 (were P2.1–P2.6, plus version-aware `missing`) |
 | 0.4 | Breadth and proof | P3.1–P3.4 |
 | 0.5+ | Frameworks beyond JavaScript and TypeScript | P3.5 |
 | Unscheduled | Low impact, or blocked on a third party | P1.5, P1.7 |
@@ -55,7 +55,7 @@ All four items are task files now (milestone M10 in [`completed.md`](completed.m
 
 ## v0.2 — JavaScript projects and older stacks
 
-Minor release. Task files are milestones M11–M13 in [`README.md`](README.md). Work lands on `release/0.2` (see Owner operations).
+Minor release, shipped as `0.2.0`. Task files are milestones M11–M13 in [`completed.md`](completed.md). Work lands on `release/0.2` (see Owner operations).
 
 Owner decisions on 2026-11-13: two JavaScript language ids (`javascript` and a JSDoc sibling, proposed `javascript-jsdoc`); plus three additions beyond J1–J6 / P1.1 (language-change check, module-system line, version-aware `unselected`).
 
@@ -76,49 +76,18 @@ Zod 3, Jest, and Tailwind v3 stay out of 0.2.0 (Jest and Tailwind v3 remain in P
 
 ## v0.3 — Lifecycle and customization
 
-These change the product's shape. They build on PRD §6.6 and the v0.3 roadmap, with additions marked **(new)**.
+Minor release. Task files are milestones M14–M19 in [`README.md`](README.md). Work lands on `release/0.3` (see Owner operations).
 
-### P2.1 `add`, `remove <id>`, `update`
-- **Problem:** updates happen only through re-running `init`, and `remove --all` (T46) is all-or-nothing.
-- **Proposal:** as in PRD §6.6. `update` also lists fragment version changes since the last run (manifest `fragments` vs. registry). `add` and `remove` edit `selections` and `excluded` (T43) with fuzzy id suggestions (`src/suggest.ts`).
-- **Open decisions:** whether `add` of a fragment outside its `appliesTo` range is allowed with a warning.
-- **Depends on:** T43, T46. **Size:** L (split per command). **PRD:** §6.6.
+Owner decisions on 2026-11-30: all six items ship in 0.3 (P2.4 and P2.5 join the PRD's v0.3 list); a team fragment with the same id as a bundled one replaces it; `add` of a fragment outside its `appliesTo` range exits `1` unless `--force`; `doctor` for CI ships GitHub annotations, `--strict`, and a fragment-update warning, with no SARIF and no separate GitHub Action. Remaining open decisions are in each task's **Decisions (owner, before starting)** section.
 
-### P2.2 Team fragments and overrides
-- **Problem:** the only way to customize generated rules is to edit managed content, and `doctor` then fails (T43 keeps `edited` as an error).
-- **Proposal:** `.agentinit/fragments/*.md` follow the registry schema and compile to every target (PRD §7 v0.3). **(new)** A team fragment with the same `id` as a bundled one replaces it, so teams can fork a rule without editing generated files. `check-registry` logic validates team fragments at `init` and `doctor` time.
-- **Open decisions:** override vs. extend semantics; whether team fragments may use `scope: always` (budget impact); the owned-path rules for their outputs (T41).
-- **Depends on:** T41, T43. **Size:** L. **PRD:** §4.4, §7, §9.
-
-### P2.3 `/agentinit-customize` workflow
-- **Problem:** project-specific business rules can't come from a static registry.
-- **Proposal:** as in PRD Pillar 5: the user's own agent interviews them and writes into a managed `project-domain` block that `doctor` treats as user-owned (it never reports it as edited).
-- **Depends on:** P2.2. **Size:** M. **PRD:** §2 Pillar 5, §7.
-
-### P2.4 Project conventions from static analysis **(new)**
-- **Problem:** apart from folder names and scripts, generated content is generic. This is the biggest gap compared with agent-native `/init` commands.
-- **Proposal:** detect facts without an LLM and render them as an always-on "Project conventions" section (within the budget):
-  - path aliases from tsconfig or jsconfig `paths` (already parsed for tsconfig),
-  - where tests live (colocated vs. `tests/`),
-  - lint and format tools (ESLint, Biome, Prettier configs),
-  - import style (relative vs. alias, sampled from a bounded number of files).
-  - ~~module system in JavaScript language rules~~ — shipped as [T69](T69-module-system-js-rules.md) (detection started in T60).
-- **Open decisions:** sampling limits (time budget under 60 s, PRD §8.1); how facts appear in `ProjectProfile`; whether facts are frozen in the manifest so `doctor` can report convention drift.
-- **Depends on:** T60 (was J1). **Size:** L. **PRD:** new section under §3.3 and §5.1.
-
-### P2.5 `doctor` for CI
-- **Problem:** `doctor` output is human text or JSON only, and it can't tell that fragment updates are available.
-- **Proposal:**
-  - GitHub annotations (`::error file=…`) and/or SARIF output.
-  - A thin GitHub Action wrapper.
-  - A warning-level "newer fragment versions available" check (manifest `fragments` vs. bundled registry).
-  - `--strict` to promote warnings to errors (builds on T43 severity).
-- **Depends on:** T43. **Size:** M. **PRD:** §6.5.
-
-### P2.6 Copilot inline mode
-- **Problem:** Copilot surfaces that ignore `AGENTS.md` see only a pointer (PRD §13).
-- **Proposal:** as in PRD §7 v0.3: opt-in inlining of the always-on core into `.github/copilot-instructions.md`, exempt from the no-duplication check.
-- **Depends on:** —. **Size:** M. **PRD:** §5.1, §7, §13.
+- ~~P2.1 `add`, `remove <id>`, `update`~~ — [T77](T77-sync-core.md) (shared core), [T78](T78-update-command.md), [T79](T79-add-command.md), [T80](T80-remove-ids.md).
+- ~~P2.2 Team fragments and overrides~~ — [T81](T81-team-fragments-load.md), [T82](T82-team-fragments-commands.md).
+- ~~P2.3 `/agentinit-customize` workflow~~ — [T83](T83-project-domain-block.md) (user-owned block), [T85](T85-customize-workflow.md) (content).
+- Version-aware `missing` for new outputs (new, 2026-11-30) — [T84](T84-doctor-version-aware-missing.md). Without it, the new workflow files would fail every unpinned `doctor` run.
+- ~~P2.4 Project conventions from static analysis~~ — [T86](T86-detect-conventions.md), [T87](T87-render-conventions.md).
+- ~~P2.5 `doctor` for CI~~ — [T88](T88-doctor-github-format-strict.md), [T89](T89-doctor-fragment-update.md). SARIF and a GitHub Action stay unscheduled until users ask.
+- ~~P2.6 Copilot inline mode~~ — [T90](T90-copilot-inline.md).
+- 0.3 fixtures, eval, and release gate — [T91](T91-lifecycle-fixtures-docs.md), [T92](T92-effectiveness-eval-0-3.md), [T93](T93-release-gate-0-3.md).
 
 ---
 
@@ -196,6 +165,7 @@ These change the product's shape. They build on PRD §6.6 and the v0.3 roadmap, 
 - ~~P1.2 Low-severity safety hardening~~ — [T53](T53-safety-hardening.md).
 - ~~P1.3 Duplicate H1 when adopting an existing file~~ — [T54](T54-adopt-duplicate-h1.md).
 - ~~J1–J6, P1.1, and 2026-11-13 0.2 additions~~ — [T59](T59-javascript-language-fragments.md)–[T76](T76-release-gate-0-2.md) (see the v0.2 section above).
+- ~~P2.1–P2.6 and the 2026-11-30 0.3 addition~~ — [T77](T77-sync-core.md)–[T93](T93-release-gate-0-3.md) (see the v0.3 section above).
 
 ## Owner operations (not tasks)
 
@@ -205,4 +175,5 @@ Repository and account settings an agent can't change. Tick them off here.
 - [x] After the first OIDC publish of `0.1.1`, delete the leftover `NPM_TOKEN` repository secret (`release.yml` already uses Trusted Publishing).
 - [x] Record whether the rule-effectiveness eval was re-run after T45 for tasks T1, T3, and T4 (`docs/evals/results-v0.1.md`).
 - [x] Create the `data-loss`, `wrong-rule`, and `coverage` labels (T58 adds the templates).
-- [ ] After the 0.2 planning PR merges to `main`, create `release/0.2` from `main` and protect it the same way as `main` (required CI checks; PRs required). 0.2 task PRs target that branch.
+- [x] After the 0.2 planning PR merges to `main`, create `release/0.2` from `main` and protect it the same way as `main` (required CI checks; PRs required). 0.2 task PRs target that branch.
+- [ ] After the 0.3 planning PR merges to `main`, create `release/0.3` from `main` and protect it the same way. 0.3 task PRs target that branch. Delete `release/0.2` once nothing targets it.
