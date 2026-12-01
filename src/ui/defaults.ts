@@ -97,17 +97,37 @@ function existingSelection(draft: ProjectDraft, options: NonInteractiveOptions):
   };
 }
 
+/**
+ * Mark selection ids for conflict checks (PRD §3.5). Detected pairs stay silent;
+ * a missing entry is treated as manual by the resolver.
+ */
+export function selectionOrigins(input: {
+  readonly language: string;
+  readonly architecture: string;
+  readonly frameworks: readonly string[];
+  readonly libraries: readonly string[];
+  readonly architectureOrigin?: SelectionOrigin;
+}): Record<string, SelectionOrigin> {
+  const origin: Record<string, SelectionOrigin> = {};
+  origin[input.language] = 'detected';
+  origin[input.architecture] = input.architectureOrigin ?? 'detected';
+  for (const id of input.frameworks) origin[id] = 'detected';
+  for (const id of input.libraries) origin[id] = 'detected';
+  return origin;
+}
+
 function originFor(
   draft: ProjectDraft,
   architecture: string,
   architectureIsManual: boolean,
 ): Record<string, SelectionOrigin> {
-  const origin: Record<string, SelectionOrigin> = {};
-  origin[draft.language] = 'detected';
-  origin[architecture] = architectureIsManual ? 'manual' : 'detected';
-  for (const id of draft.frameworks) origin[id] = 'detected';
-  for (const id of draft.libraries) origin[id] = 'detected';
-  return origin;
+  return selectionOrigins({
+    language: draft.language,
+    architecture,
+    frameworks: draft.frameworks,
+    libraries: draft.libraries,
+    architectureOrigin: architectureIsManual ? 'manual' : 'detected',
+  });
 }
 
 export function isNonInteractiveSetup(
