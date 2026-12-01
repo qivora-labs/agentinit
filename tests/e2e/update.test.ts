@@ -129,4 +129,26 @@ describe('update', () => {
     expect(payload.upToDate).toBe(true);
     expect(payload.fragmentChanges).toEqual([]);
   });
+
+  it('leaves the manifest unchanged when interrupted on a fragment-only write', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
+
+    const absolute = path.join(dir, MANIFEST_PATH);
+    const raw = JSON.parse(await readFile(absolute, 'utf8')) as {
+      fragments: Record<string, string>;
+    };
+    const [id] = Object.keys(raw.fragments);
+    expect(id).toBeDefined();
+    if (id === undefined) return;
+    raw.fragments[id] = '0.0.1';
+    await writeFile(absolute, `${JSON.stringify(raw, null, 2)}\n`);
+    const before = await treeDigest(dir);
+
+    const result = await runCli(['update', '--cwd', dir], { shouldStop: () => true });
+    expect(result.code).toBe(130);
+    expect(result.stderr).toContain('Interrupted.');
+    expect(await treeDigest(dir)).toBe(before);
+    expect((await listFiles(dir)).some((file) => file.endsWith('.tmp'))).toBe(false);
+  });
 });

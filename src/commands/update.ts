@@ -5,6 +5,7 @@ import { formatCliVersionNotice } from '../cli-compat.js';
 import type { RunContext } from '../context.js';
 import { INIT_FIX } from '../doctor/checks.js';
 import { AgentInitError, NewerUnreadableManifestError } from '../errors.js';
+import { CANCELLED } from '../exit-codes.js';
 import {
   MANIFEST_PATH,
   readManifest,
@@ -18,9 +19,9 @@ import type { Logger } from '../ui/logger.js';
 import type { Prompter } from '../ui/prompter.js';
 import {
   emitSyncReport,
+  fragmentVersions,
   manifestBody,
   syncFromManifest,
-  versionsFromResolved,
   type SyncOptions,
   type SyncResult,
 } from './sync.js';
@@ -72,7 +73,7 @@ export async function update(
     (saved) => saved,
     options,
   );
-  const changes = fragmentChanges(previousFragments, versionsFromResolved(result.resolved));
+  const changes = fragmentChanges(previousFragments, fragmentVersions(result.resolved));
 
   // Sync skips apply when files are unchanged; still persist bumped versions
   // so the next `update` does not re-list the same Rule updates.
@@ -81,7 +82,7 @@ export async function update(
     changes.length > 0 &&
     !ctx.dryRun
   ) {
-    await writeFragmentVersions(ctx.cwd, manifest, result);
+    await writeFragmentVersions(ctx.cwd, manifest, result, options);
   }
 
   return emitSyncReport(syncCtx, logger, options, result, { fragmentChanges: changes });
@@ -91,6 +92,7 @@ async function writeFragmentVersions(
   root: string,
   previous: Manifest,
   result: SyncResult,
+  options: SyncOptions,
 ): Promise<void> {
   const body = withPreservedExtras(
     manifestBody(result.profile, result.resolved, result.excluded, result.workflows),
@@ -99,8 +101,12 @@ async function writeFragmentVersions(
   const next: Manifest = { ...body, files: previous.files };
   const absolute = path.join(root, MANIFEST_PATH);
   const tmp = path.join(path.dirname(absolute), `.agentinit-manifest-${String(process.pid)}.tmp`);
+  options.onAtomicWrite?.(true);
   try {
     await writeFile(tmp, serializeManifest(next), 'utf8');
+    if (options.shouldStop?.() === true) {
+      throw new AgentInitError('Interrupted.', { exitCode: CANCELLED });
+    }
     await rename(tmp, absolute);
   } catch (error) {
     try {
@@ -109,5 +115,7 @@ async function writeFragmentVersions(
       // The original error is the one the caller needs.
     }
     throw error;
+  } finally {
+    options.onAtomicWrite?.(false);
   }
 }

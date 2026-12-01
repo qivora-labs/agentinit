@@ -60,8 +60,6 @@ import type { Theme } from '../ui/theme.js';
 import { resolveWithConflicts } from './resolve-conflicts.js';
 import pkg from '../../package.json' with { type: 'json' };
 
-export type { FragmentChange };
-
 export interface SyncOptions {
   readonly prompter?: Prompter;
   readonly stdout?: Writable;
@@ -240,11 +238,6 @@ export function emitSyncReport(
     mode: result.profile.mode,
     fragmentChanges,
   });
-}
-
-/** Current registry versions for the resolved set (manifest `fragments` shape). */
-export function versionsFromResolved(resolved: ResolvedSelection): Record<string, string> {
-  return fragmentVersions(resolved);
 }
 
 export function asSavedSelections(selections: Manifest['selections']): SavedSelections {
@@ -701,7 +694,8 @@ async function planForDisk(
   return buildPlan(profile, resolved, { ...options, omitBlockH1 });
 }
 
-function fragmentVersions(resolved: ResolvedSelection): Record<string, string> {
+/** Current registry versions for the resolved set (manifest `fragments` shape). */
+export function fragmentVersions(resolved: ResolvedSelection): Record<string, string> {
   const versions: Record<string, string> = {};
   for (const fragment of resolved.fragments) {
     versions[fragment.meta.id] = fragment.meta.version;
@@ -794,12 +788,11 @@ function reportApplied(
   const ruleUpdates = formatRuleUpdates(listed);
   if (ruleUpdates !== undefined) logger.info(ruleUpdates);
   for (const step of greenfieldSteps) logger.step(step);
-  const close =
-    !hasFileWork && listed.length > 0
+  const close = ctx.dryRun
+    ? dryRunDone(files)
+    : !hasFileWork && listed.length > 0
       ? DONE
-      : ctx.dryRun
-        ? dryRunDone(files)
-        : RULES_WRITTEN;
+      : RULES_WRITTEN;
   logger.close(close, { ttyOnly: true });
   return SUCCESS;
 }
@@ -860,13 +853,7 @@ function printTtyReport(
   if (blocks.length > 0) {
     logger.info(underRail(blocks.join('\n'), theme, logger.columns));
   }
-  const close =
-    !hasFileWork && fragmentChanges.length > 0
-      ? DONE
-      : ctx.dryRun
-        ? dryRunDone(files)
-        : DONE;
-  logger.close(close, { ttyOnly: true });
+  logger.close(ctx.dryRun ? dryRunDone(files) : DONE, { ttyOnly: true });
 }
 
 function dryRunDone(files: readonly ReportFile[]): string {
