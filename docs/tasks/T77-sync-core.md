@@ -27,10 +27,10 @@ One non-interactive "sync from saved selections" pipeline that `init --yes` (wit
 - If a piece of `init.ts` is hard to extract cleanly, leave it and note it under **Notes** rather than changing behavior.
 
 ## Acceptance criteria
-- [ ] `init --yes` on an initialized project goes through the shared core.
-- [ ] All existing tests and snapshots pass without changes to expected output.
-- [ ] `matchFragmentIds` is covered by unit tests.
-- [ ] No changeset (no user-visible change).
+- [x] `init --yes` on an initialized project goes through the shared core.
+- [x] All existing tests and snapshots pass without changes to expected output.
+- [x] `matchFragmentIds` is covered by unit tests.
+- [x] No changeset (no user-visible change).
 
 ## Verify
 ```bash
@@ -41,3 +41,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 `refactor(init): extract shared sync core for lifecycle commands`
 
 ## Notes
+- Shared core lives in `src/commands/sync.ts` (`syncFromManifest`, `emitSyncReport`, `reportPayload`). Interactive `init` still owns the wizard / review card and imports helpers from sync.
+- `matchFragmentIds` is in `src/registry/match-ids.ts`.
+- Lifecycle sync applies with `yes: true` (never prompts on conflicts); `--force` still backs up. `prepareWrite` still uses `ctx.isInteractive` for fragment-conflict prompts on `init --yes` on a TTY (unchanged). T78 may want an interactive override when `update` must never prompt.
+- Greenfield + manifest + `--yes` with pending writes now re-syncs from saved selections via the core (instead of the greenfield `--yes` refusal). First-time greenfield without a manifest still exits `1`.

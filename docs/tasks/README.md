@@ -96,7 +96,7 @@ Size: **S** ≈ under 1 hour of agent work · **M** ≈ 1–3 hours · **L** ≈
 
 | ID | Task | Milestone | Depends on | Size | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [T77](T77-sync-core.md) | Shared sync core and fragment id matching | M14 | — | M | todo |
+| [T77](T77-sync-core.md) | Shared sync core and fragment id matching | M14 | — | M | done |
 | [T78](T78-update-command.md) | `update` command | M14 | T77 | M | todo |
 | [T79](T79-add-command.md) | `add <id...>` command | M14 | T77 | M | todo |
 | [T80](T80-remove-ids.md) | `remove <id...>` | M14 | T77 | M | todo |
