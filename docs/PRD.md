@@ -115,7 +115,7 @@ npx @agentinit/cli update
 | `--agents <list>` | Comma-separated subset of `cursor,claude,windsurf,copilot`. `AGENTS.md` is always written. |
 | `--cwd <path>` | Run against another directory. |
 | `--force` | Replace unmanaged and edited files after backing them up (§6.4). |
-| `--json` | Machine-readable output (for `init`, `list`, `doctor`, `remove`, and `--dry-run`). |
+| `--json` | Machine-readable output (for `init`, `list`, `doctor`, `remove`, `update`, and `--dry-run`). |
 | `--no-workflows` | On `init`, omit slash-command workflow files and store `selections.workflows: false`. |
 
 **Exit codes:** `0` success · `1` error (including unsupported project) · `2` `doctor` found issues · `130` cancelled by the user.
@@ -656,7 +656,7 @@ Each issue includes the command that fixes it (usually re-running `init`). `--js
 
 **v0.3**
 - **`add <id...>` / `remove <id...>`:** update selections in the manifest and regenerate affected files. Unknown ids get fuzzy suggestions. `add` of a fragment whose package version is outside its `appliesTo` range exits `1` and shows the supported range unless `--force` is passed; with `--force` it is written, and `doctor` reports `unsupported-version` for it until the package is upgraded (owner, 2026-11-30).
-- **`update`:** non-interactive re-sync (equivalent to `init --yes` with a manifest) that also lists fragment version changes since the last run.
+- **`update`:** non-interactive re-sync (equivalent to `init --yes` with a manifest) that also lists fragment version changes since the last run. Without a manifest it exits `1` with *"Not initialized."* and the `init` hint (same as `remove`). It never prompts, even on a TTY: edited files are skipped and reported (as with `--yes`); `--force` keeps its backup-and-replace meaning. TTY output adds a "Rule updates" list after the usual grouped report (one line per change, e.g. `zustand 1.0.0 → 1.1.0`, plus `added` / `removed` for ids that enter or leave the resolved set); the list is omitted when empty, and an up-to-date project with no version changes prints "Already up to date". `--json` includes a `fragmentChanges` array of `{ id, from, to }` (`from` or `to` is `null` for added / removed). Supports `--dry-run` and `--json`.
 
 ---
 

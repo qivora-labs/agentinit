@@ -6,6 +6,7 @@ import { doctor } from './commands/doctor.js';
 import { init } from './commands/init.js';
 import { list, type ListOptions } from './commands/list.js';
 import { remove } from './commands/remove.js';
+import { update } from './commands/update.js';
 import type { Prompter } from './ui/prompter.js';
 import { AGENT_TARGETS, createRunContext, parseAgents, type RunContext } from './context.js';
 import { AgentInitError } from './errors.js';
@@ -97,7 +98,7 @@ function createCli(): CAC {
   cli.option('--agents <list>', `Comma-separated agents: ${AGENT_TARGETS.join(', ')}`);
   cli.option('--cwd <path>', 'Run against another directory');
   cli.option('--force', 'Replace unmanaged and edited files after backing them up');
-  cli.option('--json', 'Machine-readable output for init, list, doctor, remove, and dry-run');
+  cli.option('--json', 'Machine-readable output for init, list, doctor, remove, update, and dry-run');
   cli.option('--no-workflows', 'Skip slash-command workflow files on init');
   cli.command('init', 'Bootstrap agent rules for this project');
   cli
@@ -107,6 +108,7 @@ function createCli(): CAC {
   cli
     .command('remove [ids...]', 'Remove agentinit-owned files')
     .option('--all', 'Remove every owned file, managed block, and the manifest');
+  cli.command('update', 'Re-sync rules and list fragment version changes');
   // cac sets default:true for negated flags and prints "(default: true)", which
   // reads as if workflows are skipped by default. Strip that from help only;
   // absence of the flag still leaves workflows on (`options.workflows === false`
@@ -258,6 +260,15 @@ async function dispatch(
         stdout: io.stdout,
         all: io.removeAll,
         ids: io.removeIds,
+        ...(io.prompter === undefined ? {} : { prompter: io.prompter }),
+        ...(io.now === undefined ? {} : { now: io.now }),
+        ...(io.backupSuffix === undefined ? {} : { backupSuffix: io.backupSuffix }),
+        ...(io.shouldStop === undefined ? {} : { shouldStop: io.shouldStop }),
+        ...(io.onAtomicWrite === undefined ? {} : { onAtomicWrite: io.onAtomicWrite }),
+      });
+    case 'update':
+      return await update(ctx, logger, {
+        stdout: io.stdout,
         ...(io.prompter === undefined ? {} : { prompter: io.prompter }),
         ...(io.now === undefined ? {} : { now: io.now }),
         ...(io.backupSuffix === undefined ? {} : { backupSuffix: io.backupSuffix }),

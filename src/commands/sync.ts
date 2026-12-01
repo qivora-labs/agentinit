@@ -19,6 +19,10 @@ import { buildPlan } from '../plan/build-plan.js';
 import { ALWAYS_ON_TOKEN_LIMIT } from '../plan/tokens.js';
 import type { Plan, PlanWarning } from '../plan/types.js';
 import type { Registry } from '../registry/load.js';
+import {
+  formatRuleUpdates,
+  type FragmentChange,
+} from '../registry/fragment-changes.js';
 import type { ProjectFacts, ResolvedSelection, Selection } from '../registry/resolve.js';
 import type { AgentTarget, Language, ProjectProfile } from '../types.js';
 import { underRail } from '../ui/brand.js';
@@ -55,6 +59,8 @@ import {
 import type { Theme } from '../ui/theme.js';
 import { resolveWithConflicts } from './resolve-conflicts.js';
 import pkg from '../../package.json' with { type: 'json' };
+
+export type { FragmentChange };
 
 export interface SyncOptions {
   readonly prompter?: Prompter;
@@ -195,15 +201,26 @@ export async function syncFromManifest(
   };
 }
 
+export interface SyncReportExtras {
+  /**
+   * When set (including `[]`), TTY may show "Rule updates" and `--json`
+   * includes `fragmentChanges`. Omitted by `init`.
+   */
+  readonly fragmentChanges?: readonly FragmentChange[];
+}
+
 /** Print the shared TTY / `--json` report for a sync result. */
 export function emitSyncReport(
   ctx: RunContext,
   logger: Logger,
   options: SyncOptions,
   result: SyncResult,
+  extras: SyncReportExtras = {},
 ): number {
-  if (result.kind === 'up-to-date') {
-    return reportUpToDate(ctx, logger, options, result.plan, result.notices);
+  const fragmentChanges = extras.fragmentChanges;
+  const listed = fragmentChanges ?? [];
+  if (result.kind === 'up-to-date' && listed.length === 0) {
+    return reportUpToDate(ctx, logger, options, result.plan, result.notices, fragmentChanges);
   }
 
   const greenfieldSteps =
@@ -221,7 +238,13 @@ export function emitSyncReport(
         }))
       : [],
     mode: result.profile.mode,
+    fragmentChanges,
   });
+}
+
+/** Current registry versions for the resolved set (manifest `fragments` shape). */
+export function versionsFromResolved(resolved: ResolvedSelection): Record<string, string> {
+  return fragmentVersions(resolved);
 }
 
 export function asSavedSelections(selections: Manifest['selections']): SavedSelections {
@@ -375,6 +398,7 @@ export async function applyPreparedWrite(input: {
         }))
       : [],
     mode: profile.mode,
+    fragmentChanges: undefined,
   });
 }
 
@@ -580,9 +604,13 @@ export function reportUpToDate(
   options: SyncOptions,
   plan: Plan,
   notices: readonly string[],
+  fragmentChanges?: readonly FragmentChange[],
 ): number {
   if (ctx.json) {
-    writeStdout(options, `${JSON.stringify(reportPayload(ctx, plan, [], notices, []), null, 2)}\n`);
+    writeStdout(
+      options,
+      `${JSON.stringify(reportPayload(ctx, plan, [], notices, [], fragmentChanges), null, 2)}\n`,
+    );
     return SUCCESS;
   }
   for (const notice of notices) logger.warn(notice);
@@ -596,6 +624,7 @@ export function reportPayload(
   files: readonly ReportFile[],
   notices: readonly string[],
   nextSteps: readonly string[],
+  fragmentChanges?: readonly FragmentChange[],
 ): {
   upToDate: boolean;
   dryRun: boolean;
@@ -604,8 +633,9 @@ export function reportPayload(
   notices: readonly string[];
   nextSteps: readonly string[];
   files: readonly ReportFile[];
+  fragmentChanges?: readonly FragmentChange[];
 } {
-  return {
+  const payload = {
     upToDate: !files.some((file) => file.action !== 'unchanged'),
     dryRun: ctx.dryRun,
     alwaysOnTokens: plan.alwaysOnTokens,
@@ -614,6 +644,8 @@ export function reportPayload(
     nextSteps,
     files,
   };
+  if (fragmentChanges === undefined) return payload;
+  return { ...payload, fragmentChanges };
 }
 
 export function prompterFor(options: SyncOptions, theme: Theme): () => Prompter {
@@ -703,6 +735,8 @@ interface AppliedReportInput {
   readonly agents: readonly AgentTarget[];
   readonly workflows: readonly { readonly id: string; readonly order: number }[];
   readonly mode: ProjectProfile['mode'];
+  /** `undefined` omits the field from `--json` (init). */
+  readonly fragmentChanges: readonly FragmentChange[] | undefined;
 }
 
 function reportApplied(
@@ -711,34 +745,62 @@ function reportApplied(
   options: SyncOptions,
   input: AppliedReportInput,
 ): number {
-  const { plan, report, notices, greenfieldSteps, agents, workflows, mode } = input;
+  const { plan, report, notices, greenfieldSteps, agents, workflows, mode, fragmentChanges } =
+    input;
+  const listed = fragmentChanges ?? [];
   const files = report.map(reportFile);
+  const hasFileWork = files.some((file) => file.action !== 'unchanged');
   if (ctx.json) {
     writeStdout(
       options,
-      `${JSON.stringify(reportPayload(ctx, plan, files, notices, greenfieldSteps), null, 2)}\n`,
+      `${JSON.stringify(
+        reportPayload(ctx, plan, files, notices, greenfieldSteps, fragmentChanges),
+        null,
+        2,
+      )}\n`,
     );
     return SUCCESS;
   }
 
   if (logger.theme.tty) {
-    printTtyReport(ctx, logger, plan, report, notices, greenfieldSteps, agents, workflows, mode);
+    printTtyReport(
+      ctx,
+      logger,
+      plan,
+      report,
+      notices,
+      greenfieldSteps,
+      agents,
+      workflows,
+      mode,
+      listed,
+    );
     return SUCCESS;
   }
 
   const tree = formatFileTree(files);
   if (tree.length > 0) logger.info(paintFileTree(tree, logger.theme));
-  const over = tokenBudget(plan.warnings);
-  const tokens = formatTokenLine(plan.alwaysOnTokens, over);
-  if (over === undefined) logger.info(tokens);
-  else logger.warn(tokens);
+  if (hasFileWork || report.length > 0) {
+    const over = tokenBudget(plan.warnings);
+    const tokens = formatTokenLine(plan.alwaysOnTokens, over);
+    if (over === undefined) logger.info(tokens);
+    else logger.warn(tokens);
+  }
   if (ctx.dryRun) {
     const diffs = formatDiffs(files, logger.theme);
     if (diffs.length > 0) logger.info(diffs);
   }
   for (const notice of notices) logger.warn(notice);
+  const ruleUpdates = formatRuleUpdates(listed);
+  if (ruleUpdates !== undefined) logger.info(ruleUpdates);
   for (const step of greenfieldSteps) logger.step(step);
-  logger.close(ctx.dryRun ? dryRunDone(files) : RULES_WRITTEN, { ttyOnly: true });
+  const close =
+    !hasFileWork && listed.length > 0
+      ? DONE
+      : ctx.dryRun
+        ? dryRunDone(files)
+        : RULES_WRITTEN;
+  logger.close(close, { ttyOnly: true });
   return SUCCESS;
 }
 
@@ -752,43 +814,59 @@ function printTtyReport(
   agents: readonly AgentTarget[],
   workflows: readonly { readonly id: string; readonly order: number }[],
   mode: ProjectProfile['mode'],
+  fragmentChanges: readonly FragmentChange[],
 ): void {
   const theme = logger.theme;
   const files = report.map(reportFile);
+  const hasFileWork = files.some((file) => file.action !== 'unchanged');
   const blocks: string[] = [];
 
   // Dry-run and preview keep the full tree; a normal write uses the grouped report.
-  if (ctx.dryRun) {
-    const tree = formatFileTree(files);
-    if (tree.length > 0) blocks.push(paintFileTree(tree, theme));
-  } else {
-    const entries = reportEntries(report, plan);
-    blocks.push(formatAgentReport(entries, theme, { columns: logger.columns }));
-  }
+  // Fragment-only updates skip the empty "Wrote 0 files" heading.
+  if (hasFileWork || report.length > 0) {
+    if (ctx.dryRun) {
+      const tree = formatFileTree(files);
+      if (tree.length > 0) blocks.push(paintFileTree(tree, theme));
+    } else if (hasFileWork) {
+      const entries = reportEntries(report, plan);
+      blocks.push(formatAgentReport(entries, theme, { columns: logger.columns }));
+    }
 
-  const over = tokenBudget(plan.warnings);
-  const tokens = formatTokenLine(plan.alwaysOnTokens, over, {
-    theme,
-    limit: ALWAYS_ON_TOKEN_LIMIT,
-  });
-  blocks.push(tokens);
+    const over = tokenBudget(plan.warnings);
+    const tokens = formatTokenLine(plan.alwaysOnTokens, over, {
+      theme,
+      limit: ALWAYS_ON_TOKEN_LIMIT,
+    });
+    blocks.push(tokens);
 
-  if (ctx.dryRun) {
-    const diffs = formatDiffs(files, theme);
-    if (diffs.length > 0) blocks.push(diffs);
+    if (ctx.dryRun) {
+      const diffs = formatDiffs(files, theme);
+      if (diffs.length > 0) blocks.push(diffs);
+    }
   }
 
   for (const notice of notices) blocks.push(theme.warn(notice));
 
+  const ruleUpdates = formatRuleUpdates(fragmentChanges);
+  if (ruleUpdates !== undefined) blocks.push(ruleUpdates);
+
   if (mode === 'greenfield' && greenfieldSteps.length > 0) {
     blocks.push(formatGreenfieldNextSteps(greenfieldSteps, theme));
-  } else if (mode === 'existing') {
+  } else if (mode === 'existing' && hasFileWork) {
     const steps = existingNextSteps(agents, workflows);
     if (steps.length > 0) blocks.push(formatNextSteps(steps, theme));
   }
 
-  logger.info(underRail(blocks.join('\n'), theme, logger.columns));
-  logger.close(ctx.dryRun ? dryRunDone(files) : DONE, { ttyOnly: true });
+  if (blocks.length > 0) {
+    logger.info(underRail(blocks.join('\n'), theme, logger.columns));
+  }
+  const close =
+    !hasFileWork && fragmentChanges.length > 0
+      ? DONE
+      : ctx.dryRun
+        ? dryRunDone(files)
+        : DONE;
+  logger.close(close, { ttyOnly: true });
 }
 
 function dryRunDone(files: readonly ReportFile[]): string {

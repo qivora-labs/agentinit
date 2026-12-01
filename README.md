@@ -175,25 +175,26 @@ npx @agentinit/cli list
 npx @agentinit/cli list --category library
 npx @agentinit/cli list --json
 npx @agentinit/cli remove --all    # delete every owned file and managed block
+npx @agentinit/cli update          # re-sync rules; list fragment version changes
 ```
 
 ### Flags
 
 | Flag | Behavior |
 | :--- | :--- |
-| `--yes`, `-y` | Never prompt; use non-interactive defaults. Required when stdin is not a TTY. |
+| `--yes`, `-y` | Never prompt; use non-interactive defaults. Required when stdin is not a TTY (except `update`, which never prompts). |
 | `--dry-run` | Print the planned file tree and diffs for files that already exist; write nothing. New files are listed, not diffed. |
 | `--agents <list>` | Comma-separated subset of `cursor,claude,windsurf,copilot`. `AGENTS.md` is always written. |
 | `--cwd <path>` | Run against another directory. |
 | `--force` | Replace unmanaged and edited files after backing them up. |
-| `--json` | Machine-readable output for `init`, `list`, `doctor`, `remove`, and `--dry-run`. |
+| `--json` | Machine-readable output for `init`, `list`, `doctor`, `remove`, `update`, and `--dry-run`. |
 | `--no-workflows` | On `init`, omit slash-command workflow files. Re-runs keep the setting; turn it back on in *Customize*. |
 | `-h`, `--help` | Show help. |
 | `-v`, `--version` | Show version. |
 
 **Exit codes:** `0` success · `1` error · `2` `doctor` found issues · `130` cancelled.
 
-`remove --all` undoes an init. It deletes every generated file and managed block plus the manifest. Hand-edited files are kept and reported (interactive mode asks; `--force` backs them up and deletes them), and `.agentinit/backups/` is kept if it holds anything. Per-id `add` / `remove` / `update` are planned for v0.3.
+`remove --all` undoes an init. It deletes every generated file and managed block plus the manifest. Hand-edited files are kept and reported (interactive mode asks; `--force` backs them up and deletes them), and `.agentinit/backups/` is kept if it holds anything. `update` re-syncs an initialized project without prompting and lists fragment version changes; without a manifest it exits `1` with the same "Not initialized" hint as `remove`. Per-id `add` / `remove` land in a later 0.3 task.
 
 ### Leaving out a fragment
 
