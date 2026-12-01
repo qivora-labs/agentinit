@@ -110,7 +110,7 @@ npx @agentinit/cli update
 
 | Flag | Behavior |
 | :--- | :--- |
-| `--yes`, `-y` | Never prompt; use the defaults in §3.5. Required when stdin is not a TTY. |
+| `--yes`, `-y` | Never prompt; use the defaults in §3.5. Required when stdin is not a TTY (except `update`, which never prompts). |
 | `--dry-run` | Print the planned file tree and diffs for files that already exist; write nothing. New files are listed, not diffed. |
 | `--agents <list>` | Comma-separated subset of `cursor,claude,windsurf,copilot`. `AGENTS.md` is always written. |
 | `--cwd <path>` | Run against another directory. |
