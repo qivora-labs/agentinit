@@ -170,6 +170,7 @@ export async function syncFromManifest(
 
   const report = await runApply({
     ctx,
+    logger,
     options,
     root,
     prepared,
