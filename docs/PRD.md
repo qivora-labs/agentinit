@@ -194,7 +194,8 @@ Every prompt has a defined non-interactive answer:
 
 | Prompt | Default with `--yes` |
 | :--- | :--- |
-| Greenfield wizard | Exit `1`: interactive input required |
+| Greenfield wizard (no manifest) | Exit `1`: interactive input required |
+| Greenfield with an existing manifest | Re-sync from saved selections (same non-interactive path as an existing project; §3.4) |
 | Existing JavaScript project | Detected language defaults (`javascript` or `javascript-jsdoc` when `checkJs` is on) |
 | Language family changed (JS ↔ TS) on re-run | Switch to the detected family default id; print a notice; regenerate |
 | Monorepo root | Exit `1` with instructions to run inside a package |

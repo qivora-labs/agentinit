@@ -46,6 +46,7 @@ import {
   type ReportEntry,
   type ReportFile,
 } from '../ui/report.js';
+import { selectionOrigins } from '../ui/defaults.js';
 import {
   draftWithSavedSelections,
   pruneExcluded,
@@ -254,7 +255,13 @@ export function setupFromSaved(
         architecture: saved.architecture,
         frameworks: [...saved.frameworks],
         libraries: [...saved.libraries],
-        origin: {},
+        // Saved greenfield choices re-sync as detected so conflictsWith stays silent.
+        origin: selectionOrigins({
+          language: saved.language,
+          architecture: saved.architecture,
+          frameworks: saved.frameworks,
+          libraries: saved.libraries,
+        }),
       },
       agents: ctx.agents ?? [...saved.agents],
       notices: [],
@@ -270,13 +277,20 @@ export function setupFromSaved(
   if (languageFamily(saved.language) !== languageFamily(draft.language)) {
     notices.push({ kind: 'language-changed', from: saved.language, to: draft.language });
   }
+  // draftWithSavedSelections raises architecture confidence, so keep origins detected
+  // (same as nonInteractiveSelection after a saved merge — PRD §3.5).
   return {
     selection: {
       language: draft.language,
       architecture: draft.architecture.id,
       frameworks: [...draft.frameworks],
       libraries: [...draft.libraries],
-      origin: {},
+      origin: selectionOrigins({
+        language: draft.language,
+        architecture: draft.architecture.id,
+        frameworks: draft.frameworks,
+        libraries: draft.libraries,
+      }),
     },
     agents: [...agents],
     notices,
