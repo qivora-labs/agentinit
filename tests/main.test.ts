@@ -48,6 +48,7 @@ describe('run', () => {
     expect(result.stdout).toContain('list');
     expect(result.stdout).toContain('doctor');
     expect(result.stdout).toContain('remove');
+    expect(result.stdout).toContain('update');
     for (const flag of [
       '--yes',
       '-y',
