@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { setupFromSaved } from '../../src/commands/sync.js';
+import { mergeSelectionIds, setupFromSaved } from '../../src/commands/sync.js';
 import { createRunContext } from '../../src/context.js';
 import type { DetectionResult } from '../../src/detect/index.js';
 import type { SavedSelections } from '../../src/ui/saved-selection.js';
@@ -33,10 +33,20 @@ function saved(overrides: Partial<SavedSelections> = {}): SavedSelections {
   };
 }
 
+describe('mergeSelectionIds', () => {
+  it('unions detection and saved, drops excluded, and sorts', () => {
+    expect(
+      mergeSelectionIds(['vitest', 'zustand'], ['tanstack-query', 'vitest'], new Set(['zustand'])),
+    ).toEqual(['tanstack-query', 'vitest']);
+  });
+});
+
 describe('setupFromSaved', () => {
   const registry = registryOf([
     ruleFragment('nextjs-app-router', 'framework'),
     ruleFragment('vitest', 'library'),
+    ruleFragment('zustand', 'library'),
+    ruleFragment('tanstack-query', 'library'),
     ruleFragment('feature-based', 'architecture'),
     ruleFragment('typescript-strict', 'language'),
   ]);
@@ -70,5 +80,41 @@ describe('setupFromSaved', () => {
       'typescript-strict': 'detected',
       'feature-based': 'detected',
     });
+  });
+
+  it('keeps saved-only libraries and still picks up newly detected ones', () => {
+    const detection: DetectionResult = {
+      mode: 'existing',
+      draft: sampleDraft({ libraries: ['tanstack-query'] }),
+      notices: [],
+      warnings: [],
+      belowGitRoot: false,
+      gitRoot: '/repo',
+    };
+    const setup = setupFromSaved(
+      ctx(),
+      detection,
+      saved({ libraries: ['zustand'] }),
+      registry,
+    );
+    expect(setup.selection.libraries).toEqual(['tanstack-query', 'zustand']);
+  });
+
+  it('omits excluded ids from both detection and saved', () => {
+    const detection: DetectionResult = {
+      mode: 'existing',
+      draft: sampleDraft({ libraries: ['vitest', 'zustand'] }),
+      notices: [],
+      warnings: [],
+      belowGitRoot: false,
+      gitRoot: '/repo',
+    };
+    const setup = setupFromSaved(
+      ctx(),
+      detection,
+      saved({ libraries: ['zustand', 'tanstack-query'], excluded: ['zustand'] }),
+      registry,
+    );
+    expect(setup.selection.libraries).toEqual(['tanstack-query', 'vitest']);
   });
 });

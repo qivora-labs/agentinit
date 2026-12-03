@@ -2,6 +2,7 @@ import { cac, type CAC, type Command } from 'cac';
 import { stat } from 'node:fs/promises';
 import * as path from 'node:path';
 import type { Readable, Writable } from 'node:stream';
+import { add } from './commands/add.js';
 import { doctor } from './commands/doctor.js';
 import { init } from './commands/init.js';
 import { list, type ListOptions } from './commands/list.js';
@@ -41,6 +42,8 @@ export interface RunOptions {
   readonly shouldStop?: () => boolean;
   /** True while temp files exist and the process must not exit yet. */
   readonly onAtomicWrite?: (active: boolean) => void;
+  /** Tests load a fixture registry instead of the packaged one. */
+  readonly registryDir?: string;
 }
 
 export async function run(argv: string[], io: CommandIo = defaultIo, options: RunOptions = {}): Promise<number> {
@@ -79,11 +82,13 @@ export async function run(argv: string[], io: CommandIo = defaultIo, options: Ru
       category: commandName === 'list' ? readCategoryFlag(parsed.options.category) : undefined,
       removeAll: commandName === 'remove' && parsed.options.all === true,
       removeIds: commandName === 'remove' ? positionalArgs(cli.args) : [],
+      addIds: commandName === 'add' ? positionalArgs(cli.args) : [],
       prompter: options.prompter,
       now: options.now,
       backupSuffix: options.backupSuffix,
       shouldStop: options.shouldStop,
       onAtomicWrite: options.onAtomicWrite,
+      registryDir: options.registryDir,
     });
   } catch (error) {
     return reportError(error, io, json, framed);
@@ -98,7 +103,7 @@ function createCli(): CAC {
   cli.option('--agents <list>', `Comma-separated agents: ${AGENT_TARGETS.join(', ')}`);
   cli.option('--cwd <path>', 'Run against another directory');
   cli.option('--force', 'Replace unmanaged and edited files after backing them up');
-  cli.option('--json', 'Machine-readable output for init, list, doctor, remove, update, and dry-run');
+  cli.option('--json', 'Machine-readable output for init, list, doctor, remove, update, add, and dry-run');
   cli.option('--no-workflows', 'Skip slash-command workflow files on init');
   cli.command('init', 'Bootstrap agent rules for this project');
   cli
@@ -109,6 +114,7 @@ function createCli(): CAC {
     .command('remove [ids...]', 'Remove agentinit-owned files')
     .option('--all', 'Remove every owned file, managed block, and the manifest');
   cli.command('update', 'Re-sync rules and list fragment version changes');
+  cli.command('add <ids...>', 'Add fragments to the saved selection and regenerate');
   // cac sets default:true for negated flags and prints "(default: true)", which
   // reads as if workflows are skipped by default. Strip that from help only;
   // absence of the flag still leaves workflows on (`options.workflows === false`
@@ -234,47 +240,42 @@ async function dispatch(
     category: string | undefined;
     removeAll: boolean;
     removeIds: readonly string[];
+    addIds: readonly string[];
     prompter: Prompter | undefined;
     now: Date | undefined;
     backupSuffix: string | undefined;
     shouldStop: (() => boolean) | undefined;
     onAtomicWrite: ((active: boolean) => void) | undefined;
+    registryDir: string | undefined;
   },
 ): Promise<number> {
+  const writeOpts = {
+    stdout: io.stdout,
+    ...(io.prompter === undefined ? {} : { prompter: io.prompter }),
+    ...(io.now === undefined ? {} : { now: io.now }),
+    ...(io.backupSuffix === undefined ? {} : { backupSuffix: io.backupSuffix }),
+    ...(io.shouldStop === undefined ? {} : { shouldStop: io.shouldStop }),
+    ...(io.onAtomicWrite === undefined ? {} : { onAtomicWrite: io.onAtomicWrite }),
+  };
+  const registryOpts =
+    io.registryDir === undefined ? {} : { registryDir: io.registryDir };
   switch (name) {
     case 'init':
-      return await init(ctx, logger, {
-        stdout: io.stdout,
-        ...(io.prompter === undefined ? {} : { prompter: io.prompter }),
-        ...(io.now === undefined ? {} : { now: io.now }),
-        ...(io.backupSuffix === undefined ? {} : { backupSuffix: io.backupSuffix }),
-        ...(io.shouldStop === undefined ? {} : { shouldStop: io.shouldStop }),
-        ...(io.onAtomicWrite === undefined ? {} : { onAtomicWrite: io.onAtomicWrite }),
-      });
+      return await init(ctx, logger, { ...writeOpts, ...registryOpts });
     case 'list':
-      return await list(ctx, logger, listOptions(io));
+      return await list(ctx, logger, { ...listOptions(io), ...registryOpts });
     case 'doctor':
-      return await doctor(ctx, logger, { stdout: io.stdout });
+      return await doctor(ctx, logger, { stdout: io.stdout, ...registryOpts });
     case 'remove':
       return await remove(ctx, logger, {
-        stdout: io.stdout,
+        ...writeOpts,
         all: io.removeAll,
         ids: io.removeIds,
-        ...(io.prompter === undefined ? {} : { prompter: io.prompter }),
-        ...(io.now === undefined ? {} : { now: io.now }),
-        ...(io.backupSuffix === undefined ? {} : { backupSuffix: io.backupSuffix }),
-        ...(io.shouldStop === undefined ? {} : { shouldStop: io.shouldStop }),
-        ...(io.onAtomicWrite === undefined ? {} : { onAtomicWrite: io.onAtomicWrite }),
       });
     case 'update':
-      return await update(ctx, logger, {
-        stdout: io.stdout,
-        ...(io.prompter === undefined ? {} : { prompter: io.prompter }),
-        ...(io.now === undefined ? {} : { now: io.now }),
-        ...(io.backupSuffix === undefined ? {} : { backupSuffix: io.backupSuffix }),
-        ...(io.shouldStop === undefined ? {} : { shouldStop: io.shouldStop }),
-        ...(io.onAtomicWrite === undefined ? {} : { onAtomicWrite: io.onAtomicWrite }),
-      });
+      return await update(ctx, logger, { ...writeOpts, ...registryOpts });
+    case 'add':
+      return await add(ctx, logger, { ...writeOpts, ...registryOpts, ids: io.addIds });
     default:
       throw new AgentInitError(`Unknown command "${name}".`);
   }

@@ -258,6 +258,34 @@ function matchesDetect(
 }
 
 /**
+ * `appliesTo` / detect-package version notices for one fragment. Same rules as
+ * suggestion and `requires` expansion — call this instead of a second semver check.
+ */
+export function fragmentAppliesToNotices(
+  fragment: Fragment,
+  packages: ProjectFacts['packages'],
+): RegistryNotice[] {
+  const meta = ruleMeta(fragment);
+  if (meta === undefined) return [];
+  return versionNoticesFor(meta, packages);
+}
+
+/**
+ * Detect-package names listed on the fragment that are absent from `packages`
+ * (not in package.json / not resolved). Empty when the fragment has no
+ * `detect.packages`.
+ */
+export function missingDetectPackages(
+  fragment: Fragment,
+  packages: ProjectFacts['packages'],
+): string[] {
+  const meta = ruleMeta(fragment);
+  const names = meta?.detect?.packages;
+  if (names === undefined || names.length === 0) return [];
+  return names.filter((name) => !Object.hasOwn(packages, name)).sort(compareText);
+}
+
+/**
  * A null version does not reject the fragment: the package was detected, but
  * the range could not be checked. An out-of-range version rejects it.
  */

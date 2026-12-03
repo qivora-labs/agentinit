@@ -38,11 +38,11 @@ Record the answers under **Notes** and in the PRD §6.6.
 - All validation happens before the first write, so a failure leaves the project unchanged.
 
 ## Acceptance criteria
-- [ ] Decisions recorded under **Notes** and in the PRD.
-- [ ] `add <id>` updates `selections` and `excluded` and writes only the files that change.
-- [ ] Out-of-range `add` exits `1` without `--force` and succeeds with it.
-- [ ] Unknown ids get suggestions; nothing is written when any id is invalid.
-- [ ] A `minor` changeset exists.
+- [x] Decisions recorded under **Notes** and in the PRD.
+- [x] `add <id>` updates `selections` and `excluded` and writes only the files that change.
+- [x] Out-of-range `add` exits `1` without `--force` and succeeds with it.
+- [x] Unknown ids get suggestions; nothing is written when any id is invalid.
+- [x] A `minor` changeset exists.
 
 ## Verify
 ```bash
@@ -53,3 +53,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 `feat(add): add fragments to an initialized project`
 
 ## Notes
+- Owner (2026-12-02): all four recommended decisions — reject language/architecture (hint Change setup); reject workflows (hint); missing package → exit `1` / `--force` adds; `requires` auto-adds both and reports. Recorded in PRD §6.6.
+- Range / missing-package checks use exported `fragmentAppliesToNotices` and `missingDetectPackages` from `src/registry/resolve.ts`.
+- `setupFromSaved` unions saved frameworks/libraries with detection (minus excluded) so `add --force` keeps out-of-range or missing-package ids. Sticky selections on non-interactive re-sync are recorded in PRD §3.4 / §6.6; interactive Added / Removed still uses detection-only drafts.
+- Conflict coverage lives in `tests/commands/add.test.ts` (stub registry); the bundled registry has no `conflictsWith` pairs for an e2e pair (intentional; unit test is the proof).
