@@ -111,10 +111,12 @@ function createCli(): CAC {
     .option('--category <name>', 'Only show fragments in one category');
   cli.command('doctor', 'Check that generated rules match the project');
   cli
-    .command('remove [ids...]', 'Remove agentinit-owned files')
+    // cac's `[...ids]` / `<...ids>` form is required for true variadics; `[ids...]`
+    // only binds the first arg and leaves the rest as "Unused args".
+    .command('remove [...ids]', 'Remove fragments or every owned file')
     .option('--all', 'Remove every owned file, managed block, and the manifest');
   cli.command('update', 'Re-sync rules and list fragment version changes');
-  cli.command('add <ids...>', 'Add fragments to the saved selection and regenerate');
+  cli.command('add <...ids>', 'Add fragments to the saved selection and regenerate');
   // cac sets default:true for negated flags and prints "(default: true)", which
   // reads as if workflows are skipped by default. Strip that from help only;
   // absence of the flag still leaves workflows on (`options.workflows === false`
@@ -269,6 +271,7 @@ async function dispatch(
     case 'remove':
       return await remove(ctx, logger, {
         ...writeOpts,
+        ...registryOpts,
         all: io.removeAll,
         ids: io.removeIds,
       });
