@@ -29,6 +29,8 @@ Test workflow.
 const addRegistry = registryOf([
   ruleFragment('typescript', 'language'),
   ruleFragment('flat', 'architecture'),
+  ruleFragment('nextjs-app-router', 'framework'),
+  ruleFragment('react-vite', 'framework'),
   ruleFragment(
     'vitest',
     'library',
@@ -58,6 +60,19 @@ appliesTo:
   zustand: ">=5"
 requires:
   - vitest
+compatibleWith:
+  - nextjs-app-router
+`,
+  ),
+  ruleFragment(
+    'needs-language',
+    'library',
+    `detect:
+  packages: ["needs-language"]
+appliesTo:
+  needs-language: ">=1"
+requires:
+  - typescript
 `,
   ),
   workflowFragment('implement-task'),
@@ -110,10 +125,69 @@ describe('planAdditions', () => {
     ).toThrow(/"jest" conflicts with "vitest"/u);
   });
 
+  it('reports a conflict when the added id conflicts with a detected-only id', () => {
+    expect(() =>
+      planAdditions(
+        addRegistry,
+        saved(),
+        ['jest'],
+        { packages: { jest: '29.0.0', vitest: '2.0.0' }, files: [] },
+        false,
+        { frameworks: [], libraries: ['vitest'] },
+      ),
+    ).toThrow(/"jest" conflicts with "vitest"/u);
+  });
+
+  it('does not treat an existing detected conflict as blocking an unrelated add', () => {
+    const plan = planAdditions(
+      addRegistry,
+      saved({ frameworks: ['nextjs-app-router'] }),
+      ['zustand'],
+      { packages: { zustand: '5.0.0', vitest: '2.0.0', jest: '29.0.0' }, files: [] },
+      false,
+      { frameworks: ['nextjs-app-router'], libraries: ['vitest', 'jest'] },
+    );
+    expect(plan.toAdd).toEqual(['vitest', 'zustand']);
+  });
+
+  it('rejects a library incompatible with the frameworks sync would select', () => {
+    expect(() =>
+      planAdditions(
+        addRegistry,
+        saved({ frameworks: ['react-vite'] }),
+        ['zustand'],
+        { packages: { zustand: '5.0.0', vitest: '2.0.0' }, files: [] },
+        false,
+      ),
+    ).toThrow(/zustand targets a different framework/u);
+
+    expect(() =>
+      planAdditions(
+        addRegistry,
+        saved(),
+        ['zustand'],
+        { packages: { zustand: '5.0.0', vitest: '2.0.0' }, files: [] },
+        false,
+      ),
+    ).toThrow(/zustand needs a supported framework; none was selected/u);
+  });
+
+  it('rejects a requires edge to a non-addable category', () => {
+    expect(() =>
+      planAdditions(
+        addRegistry,
+        saved(),
+        ['needs-language'],
+        { packages: { 'needs-language': '1.0.0' }, files: [] },
+        false,
+      ),
+    ).toThrow(/"needs-language" requires "typescript" \(language\), which cannot be added/u);
+  });
+
   it('auto-adds required fragments that are not selected', () => {
     const plan = planAdditions(
       addRegistry,
-      saved(),
+      saved({ frameworks: ['nextjs-app-router'] }),
       ['zustand'],
       { packages: { zustand: '5.0.0', vitest: '2.0.0' }, files: [] },
       false,
@@ -125,7 +199,7 @@ describe('planAdditions', () => {
   it('treats an already-selected id as a soft report', () => {
     const plan = planAdditions(
       addRegistry,
-      saved({ libraries: ['zustand', 'vitest'] }),
+      saved({ libraries: ['zustand', 'vitest'], frameworks: ['nextjs-app-router'] }),
       ['zustand'],
       { packages: { zustand: '5.0.0', vitest: '2.0.0' }, files: [] },
       false,
@@ -136,13 +210,31 @@ describe('planAdditions', () => {
 
   it('rejects a missing package unless force', () => {
     expect(() =>
-      planAdditions(addRegistry, saved(), ['zustand'], { packages: {}, files: [] }, false),
+      planAdditions(
+        addRegistry,
+        saved({ frameworks: ['nextjs-app-router'] }),
+        ['zustand'],
+        { packages: {}, files: [] },
+        false,
+      ),
     ).toThrow(AgentInitError);
     expect(() =>
-      planAdditions(addRegistry, saved(), ['zustand'], { packages: {}, files: [] }, false),
+      planAdditions(
+        addRegistry,
+        saved({ frameworks: ['nextjs-app-router'] }),
+        ['zustand'],
+        { packages: {}, files: [] },
+        false,
+      ),
     ).toThrow(/zustand is not installed/u);
 
-    const plan = planAdditions(addRegistry, saved(), ['zustand'], { packages: {}, files: [] }, true);
+    const plan = planAdditions(
+      addRegistry,
+      saved({ frameworks: ['nextjs-app-router'] }),
+      ['zustand'],
+      { packages: {}, files: [] },
+      true,
+    );
     expect(plan.forceWarnings.some((line) => line.includes('not installed'))).toBe(true);
     expect(plan.toAdd).toContain('zustand');
   });
@@ -151,7 +243,7 @@ describe('planAdditions', () => {
     expect(() =>
       planAdditions(
         addRegistry,
-        saved(),
+        saved({ frameworks: ['nextjs-app-router'] }),
         ['zustand'],
         { packages: { zustand: '4.0.0', vitest: '2.0.0' }, files: [] },
         false,
@@ -160,7 +252,7 @@ describe('planAdditions', () => {
 
     const plan = planAdditions(
       addRegistry,
-      saved(),
+      saved({ frameworks: ['nextjs-app-router'] }),
       ['zustand'],
       { packages: { zustand: '4.0.0', vitest: '2.0.0' }, files: [] },
       true,
