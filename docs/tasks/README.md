@@ -98,7 +98,7 @@ Size: **S** ≈ under 1 hour of agent work · **M** ≈ 1–3 hours · **L** ≈
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | [T77](T77-sync-core.md) | Shared sync core and fragment id matching | M14 | — | M | done |
 | [T78](T78-update-command.md) | `update` command | M14 | T77 | M | done |
-| [T79](T79-add-command.md) | `add <id...>` command | M14 | T77 | M | todo |
+| [T79](T79-add-command.md) | `add <id...>` command | M14 | T77 | M | done |
 | [T80](T80-remove-ids.md) | `remove <id...>` | M14 | T77 | M | todo |
 | [T81](T81-team-fragments-load.md) | Team fragments: load, validate, and merge | M15 | — | M | todo |
 | [T82](T82-team-fragments-commands.md) | Team fragments in `init`, `doctor`, and `list` | M15 | T81 | M | todo |

@@ -4,6 +4,7 @@ import {
   cliCompatNotice,
   type CliCompat,
 } from '../cli-compat.js';
+import { compareText } from '../compare-text.js';
 import type { RunContext } from '../context.js';
 import { detectProject, type DetectionResult } from '../detect/index.js';
 import { findExistingAgentFiles } from '../detect/existing-agents.js';
@@ -254,8 +255,9 @@ export function asSavedSelections(selections: Manifest['selections']): SavedSele
 
 /**
  * Build a setup from saved (possibly transformed) selections and fresh detection.
- * Mirrors `init --yes` with a manifest: detection drives frameworks/libraries,
- * saved preferences keep architecture/agents/language family, excluded stays out.
+ * Detection frameworks/libraries are the base; saved ids are unioned in so
+ * `add` can keep a fragment that detection alone would omit (out of range or
+ * `--force` without the package). Ids in `excluded` stay out.
  */
 export function setupFromSaved(
   ctx: RunContext,
@@ -264,6 +266,7 @@ export function setupFromSaved(
   registry: Registry,
 ): Setup {
   const { excluded, excludedNotices } = resolveExcluded(saved.excluded, registry);
+  const excludedSet = new Set(excluded);
   const workflows = resolveWorkflows(ctx, saved.workflows);
   if (detection.mode === 'greenfield') {
     return {
@@ -289,6 +292,8 @@ export function setupFromSaved(
   }
 
   const draft = draftWithSavedSelections(detection.draft, { ...saved, excluded });
+  const frameworks = mergeSelectionIds(draft.frameworks, saved.frameworks, excludedSet);
+  const libraries = mergeSelectionIds(draft.libraries, saved.libraries, excludedSet);
   const agents = agentOverride(ctx, saved) ?? [...saved.agents];
   const notices: SetupNotice[] = [];
   if (languageFamily(saved.language) !== languageFamily(draft.language)) {
@@ -300,13 +305,13 @@ export function setupFromSaved(
     selection: {
       language: draft.language,
       architecture: draft.architecture.id,
-      frameworks: [...draft.frameworks],
-      libraries: [...draft.libraries],
+      frameworks,
+      libraries,
       origin: selectionOrigins({
         language: draft.language,
         architecture: draft.architecture.id,
-        frameworks: draft.frameworks,
-        libraries: draft.libraries,
+        frameworks,
+        libraries,
       }),
     },
     agents: [...agents],
@@ -315,6 +320,22 @@ export function setupFromSaved(
     excludedNotices,
     workflows,
   };
+}
+
+/** Detection ids plus saved ids, minus excluded, sorted. */
+export function mergeSelectionIds(
+  detected: readonly string[],
+  saved: readonly string[],
+  excluded: ReadonlySet<string>,
+): string[] {
+  const merged = new Set<string>();
+  for (const id of detected) {
+    if (!excluded.has(id)) merged.add(id);
+  }
+  for (const id of saved) {
+    if (!excluded.has(id)) merged.add(id);
+  }
+  return [...merged].sort(compareText);
 }
 
 /** Identity setup from a manifest; used by interactive init's up-to-date shortcut. */
