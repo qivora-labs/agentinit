@@ -219,16 +219,12 @@ describe('remove --all', () => {
     expect(await listFiles(dir)).toEqual(before);
   });
 
-  it('exits 1 without a manifest and rejects remove with ids', async () => {
+  it('exits 1 without a manifest', async () => {
     const dir = await temp.copyFixture('next15-src');
     const missing = await runCli(['remove', '--all', '--yes', '--cwd', dir]);
     expect(missing.code).toBe(1);
     expect(missing.stderr).toContain('Not initialized');
     expect(missing.stderr).toContain('init');
-
-    const withIds = await runCli(['remove', 'zustand', '--yes', '--cwd', dir]);
-    expect(withIds.code).toBe(1);
-    expect(withIds.stderr).toContain('Only `remove --all` is available in this version.');
   });
 });
 

@@ -175,6 +175,7 @@ npx @agentinit/cli list
 npx @agentinit/cli list --category library
 npx @agentinit/cli list --json
 npx @agentinit/cli remove --all    # delete every owned file and managed block
+npx @agentinit/cli remove zustand  # drop a fragment and record the opt-out
 npx @agentinit/cli update          # re-sync rules; list fragment version changes
 npx @agentinit/cli add zustand     # add fragments to the saved selection
 ```
@@ -195,11 +196,11 @@ npx @agentinit/cli add zustand     # add fragments to the saved selection
 
 **Exit codes:** `0` success · `1` error · `2` `doctor` found issues · `130` cancelled.
 
-`remove --all` undoes an init. It deletes every generated file and managed block plus the manifest. Hand-edited files are kept and reported (interactive mode asks; `--force` backs them up and deletes them), and `.agentinit/backups/` is kept if it holds anything. `update` re-syncs an initialized project without prompting and lists fragment version changes; without a manifest it exits `1` with the same "Not initialized" hint as `remove`. `add <id...>` adds framework/library fragments to the saved selection (and clears them from `excluded`) then regenerates; unknown ids get suggestions, and out-of-range or missing packages exit `1` unless `--force`. Per-id `remove` lands in a later 0.3 task.
+`remove --all` undoes an init. It deletes every generated file and managed block plus the manifest. Hand-edited files are kept and reported (interactive mode asks; `--force` backs them up and deletes them), and `.agentinit/backups/` is kept if it holds anything. `remove <id...>` drops framework/library fragments from the selection, adds them to `excluded`, and regenerates so their outputs leave through the stale-file path; unknown ids get suggestions, non-selected ids are reported, and removing an id another selected fragment still `requires` exits `1` unless those dependents are removed in the same command. `update` re-syncs an initialized project without prompting and lists fragment version changes; without a manifest it exits `1` with the same "Not initialized" hint as `remove`. `add <id...>` adds framework/library fragments to the saved selection (and clears them from `excluded`) then regenerates; unknown ids get suggestions, and out-of-range or missing packages exit `1` unless `--force`.
 
 ### Leaving out a fragment
 
-Detected a library you don't want rules for? Run `init`, choose *Customize*, and deselect it. agentinit records the id under `selections.excluded` in `.agentinit/manifest.json`. Re-runs won't add it back and `doctor` won't report it. Select it again in *Customize* to undo. `--yes` never changes the excluded list.
+Detected a library you don't want rules for? Run `remove <id>`, or run `init`, choose *Customize*, and deselect it. agentinit records the id under `selections.excluded` in `.agentinit/manifest.json`. Re-runs won't add it back and `doctor` won't report it. Select it again in *Customize*, or run `add <id>`, to undo. `--yes` never changes the excluded list on its own.
 
 ### `doctor` in CI
 

@@ -1,23 +1,36 @@
 import type { Writable } from 'node:stream';
 import { assessCliCompat, cliCompatNotice, formatCliVersionNotice } from '../cli-compat.js';
+import { compareText } from '../compare-text.js';
 import { requireInteractiveOrYes, type RunContext } from '../context.js';
 import { INIT_FIX } from '../doctor/checks.js';
 import { AgentInitError, NewerUnreadableManifestError } from '../errors.js';
 import { SUCCESS } from '../exit-codes.js';
 import { applyRemoveAll, type ApplyReportEntry } from '../io/apply.js';
 import { computeRemoveChanges } from '../io/changes.js';
-import { readManifest } from '../io/manifest.js';
+import { readManifest, type Manifest } from '../io/manifest.js';
+import { loadRegistry, type Registry } from '../registry/load.js';
+import { matchFragmentIds } from '../registry/match-ids.js';
+import type { Fragment } from '../registry/parse.js';
+import { fragmentName } from '../ui/catalog.js';
 import type { Logger } from '../ui/logger.js';
 import { paintFileTree } from '../ui/paint.js';
 import { createClackPrompter, type Prompter } from '../ui/prompter.js';
 import { formatDiffs, formatFileTree, type ReportFile } from '../ui/report.js';
+import type { SavedSelections } from '../ui/saved-selection.js';
+import {
+  asSavedSelections,
+  emitSyncReport,
+  syncFromManifest,
+  type SyncOptions,
+} from './sync.js';
 import pkg from '../../package.json' with { type: 'json' };
 
-export interface RemoveOptions {
+export interface RemoveOptions extends SyncOptions {
   readonly all?: boolean;
   readonly ids?: readonly string[];
-  readonly prompter?: Prompter;
+  readonly registryDir?: string;
   readonly stdout?: Writable;
+  readonly prompter?: Prompter;
   readonly now?: Date;
   /** Fixed backup folder suffix for tests (see `ApplyOptions.backupSuffix`). */
   readonly backupSuffix?: string;
@@ -25,22 +38,153 @@ export interface RemoveOptions {
   readonly onAtomicWrite?: (active: boolean) => void;
 }
 
+export interface RemovePlan {
+  /** Ids the user named that are not in frameworks/libraries (or are excluded). */
+  readonly notSelected: readonly string[];
+  /** Framework ids to drop from `selections.frameworks`. */
+  readonly frameworks: readonly string[];
+  /** Library ids to drop from `selections.libraries`. */
+  readonly libraries: readonly string[];
+  /** Every id being removed (frameworks + libraries), sorted. */
+  readonly toRemove: readonly string[];
+}
+
 const REMOVED = 'Removed agentinit files.';
-const ONLY_ALL = 'Only `remove --all` is available in this version.';
+const MIXED_ALL = 'Pass fragment ids or `--all`, not both.';
+const NEED_IDS_OR_ALL = 'Specify at least one fragment id, or pass `--all`.';
+const CHANGE_SETUP_HINT = 'Run `npx @agentinit/cli init` and choose Change setup.';
+const WORKFLOWS_HINT =
+  'Workflows are all-or-nothing. Run `npx @agentinit/cli init` with `--no-workflows` to turn them off.';
 
 /**
- * Tear down every owned file and managed block. v0.1 only supports `--all`;
- * per-id remove is v0.3.
+ * Tear down owned files: `--all` deletes everything agentinit wrote; fragment
+ * ids drop those selections, record an opt-out, and regenerate (PRD §6.6).
  */
 export async function remove(ctx: RunContext, logger: Logger, options: RemoveOptions = {}): Promise<number> {
   requireInteractiveOrYes(ctx);
-  if (options.all !== true) {
-    throw new AgentInitError(ONLY_ALL);
+
+  const ids = options.ids ?? [];
+  if (options.all === true) {
+    if (ids.length > 0) throw new AgentInitError(MIXED_ALL);
+    return removeAll(ctx, logger, options);
   }
-  if (options.ids !== undefined && options.ids.length > 0) {
-    throw new AgentInitError(ONLY_ALL);
+  if (ids.length === 0) throw new AgentInitError(NEED_IDS_OR_ALL);
+  return removeIds(ctx, logger, ids, options);
+}
+
+async function removeIds(
+  ctx: RunContext,
+  logger: Logger,
+  ids: readonly string[],
+  options: RemoveOptions,
+): Promise<number> {
+  const registry =
+    options.registryDir === undefined
+      ? await loadRegistry()
+      : await loadRegistry(options.registryDir);
+
+  let manifest: Manifest | null;
+  try {
+    manifest = await readManifest(ctx.cwd, pkg.version);
+  } catch (error) {
+    if (error instanceof NewerUnreadableManifestError) {
+      logger.warn(formatCliVersionNotice(error.manifestVersion, pkg.version));
+    }
+    throw error;
+  }
+  if (manifest === null) {
+    throw new AgentInitError('Not initialized.', { hint: INIT_FIX });
   }
 
+  const saved = asSavedSelections(manifest.selections);
+  const plan = planRemovals(registry, saved, ids);
+
+  const result = await syncFromManifest(
+    ctx,
+    logger,
+    registry,
+    manifest,
+    (current) => applyRemoveTransform(current, plan),
+    options,
+  );
+
+  const notices = [...removeReportNotices(registry, plan), ...result.notices];
+  return emitSyncReport(ctx, logger, options, { ...result, notices });
+}
+
+/**
+ * Validate ids and compute the selection transform. Throws before any write
+ * when an id is unknown, the wrong category, or still required by a selected
+ * fragment that is not also being removed.
+ */
+export function planRemovals(
+  registry: Registry,
+  saved: SavedSelections,
+  ids: readonly string[],
+): RemovePlan {
+  const matched = matchFragmentIds(registry, ids);
+  const fragments: Fragment[] = [];
+  for (const result of matched) {
+    if (result.kind === 'unknown') {
+      throw unknownFragmentError(result.id, result.suggestion);
+    }
+    assertRemovableCategory(result.fragment);
+    fragments.push(result.fragment);
+  }
+
+  const selected = selectedIds(saved);
+  const excluded = new Set(saved.excluded);
+  const notSelected: string[] = [];
+  const toRemoveSet = new Set<string>();
+
+  for (const fragment of fragments) {
+    const id = fragment.meta.id;
+    if (!selected.has(id) || excluded.has(id)) {
+      notSelected.push(id);
+      continue;
+    }
+    toRemoveSet.add(id);
+  }
+
+  assertNoOrphanDependents(registry, saved, toRemoveSet);
+
+  const frameworks: string[] = [];
+  const libraries: string[] = [];
+  for (const id of toRemoveSet) {
+    const fragment = registry.byId.get(id);
+    if (fragment === undefined) continue;
+    if (fragment.meta.category === 'framework') frameworks.push(id);
+    else if (fragment.meta.category === 'library') libraries.push(id);
+  }
+
+  return {
+    notSelected: [...new Set(notSelected)].sort(compareText),
+    frameworks: frameworks.sort(compareText),
+    libraries: libraries.sort(compareText),
+    toRemove: [...toRemoveSet].sort(compareText),
+  };
+}
+
+export function applyRemoveTransform(saved: SavedSelections, plan: RemovePlan): SavedSelections {
+  if (plan.toRemove.length === 0) return saved;
+
+  const drop = new Set(plan.toRemove);
+  const excluded = new Set(saved.excluded);
+  for (const id of plan.toRemove) excluded.add(id);
+
+  return {
+    ...saved,
+    frameworks: saved.frameworks.filter((id) => !drop.has(id)).sort(compareText),
+    libraries: saved.libraries.filter((id) => !drop.has(id)).sort(compareText),
+    excluded: [...excluded].sort(compareText),
+  };
+}
+
+async function removeAll(
+  ctx: RunContext,
+  logger: Logger,
+  options: RemoveOptions,
+): Promise<number> {
   const root = ctx.cwd;
   let manifest: Awaited<ReturnType<typeof readManifest>>;
   try {
@@ -76,10 +220,10 @@ export async function remove(ctx: RunContext, logger: Logger, options: RemoveOpt
     ...(options.onAtomicWrite === undefined ? {} : { onAtomicWrite: options.onAtomicWrite }),
   });
 
-  return reportRemove(ctx, logger, options, applied.report, applied.backupsPath, notices);
+  return reportRemoveAll(ctx, logger, options, applied.report, applied.backupsPath, notices);
 }
 
-function reportRemove(
+function reportRemoveAll(
   ctx: RunContext,
   logger: Logger,
   options: RemoveOptions,
@@ -113,6 +257,109 @@ function reportRemove(
   }
   logger.close(ctx.dryRun ? dryRunDone(files) : REMOVED, { ttyOnly: true });
   return SUCCESS;
+}
+
+/**
+ * Reject when a remaining selected fragment still `requires` an id being
+ * removed. Dependents named in the same command are fine.
+ */
+function assertNoOrphanDependents(
+  registry: Registry,
+  saved: SavedSelections,
+  toRemove: ReadonlySet<string>,
+): void {
+  if (toRemove.size === 0) return;
+
+  const remaining = new Set(
+    [...saved.frameworks, ...saved.libraries].filter(
+      (id) => !toRemove.has(id) && !saved.excluded.includes(id),
+    ),
+  );
+
+  const blockers: { readonly removed: string; readonly dependent: string }[] = [];
+  for (const id of remaining) {
+    const fragment = registry.byId.get(id);
+    if (fragment === undefined) continue;
+    const requires = ruleRequires(fragment);
+    if (requires === undefined) continue;
+    for (const required of requires) {
+      if (!toRemove.has(required)) continue;
+      blockers.push({ removed: required, dependent: id });
+    }
+  }
+
+  if (blockers.length === 0) return;
+  blockers.sort(
+    (left, right) =>
+      compareText(left.removed, right.removed) || compareText(left.dependent, right.dependent),
+  );
+
+  const dependentsByRemoved = new Map<string, string[]>();
+  for (const { removed, dependent } of blockers) {
+    const existing = dependentsByRemoved.get(removed);
+    if (existing === undefined) {
+      dependentsByRemoved.set(removed, [dependent]);
+      continue;
+    }
+    if (!existing.includes(dependent)) existing.push(dependent);
+  }
+
+  const clauses = [...dependentsByRemoved.entries()].map(([removed, dependents]) => {
+    const named = [...dependents].sort(compareText).map((id) => `"${id}"`).join(', ');
+    return `"${removed}" — required by ${named}`;
+  });
+  throw new AgentInitError(`Cannot remove ${clauses.join('; cannot remove ')}.`);
+}
+
+function assertRemovableCategory(fragment: Fragment): void {
+  const category = fragment.meta.category;
+  switch (category) {
+    case 'framework':
+    case 'library':
+      return;
+    case 'language':
+    case 'architecture':
+      throw new AgentInitError(
+        `Cannot remove ${category} "${fragment.meta.id}" — it replaces a value rather than removing one.`,
+        { hint: CHANGE_SETUP_HINT },
+      );
+    case 'workflow':
+      throw new AgentInitError(`Cannot remove workflow "${fragment.meta.id}".`, {
+        hint: WORKFLOWS_HINT,
+      });
+    default: {
+      const unexpected: never = category;
+      throw new AgentInitError(`Cannot remove fragment "${String(unexpected)}".`);
+    }
+  }
+}
+
+function selectedIds(saved: SavedSelections): Set<string> {
+  return new Set([...saved.frameworks, ...saved.libraries]);
+}
+
+function unknownFragmentError(id: string, suggestion: string | undefined): AgentInitError {
+  if (suggestion === undefined) {
+    return new AgentInitError(`Unknown fragment "${id}".`);
+  }
+  return new AgentInitError(`Unknown fragment "${id}". Did you mean "${suggestion}"?`);
+}
+
+function ruleRequires(fragment: Fragment): readonly string[] | undefined {
+  if (fragment.meta.category === 'workflow') return undefined;
+  return fragment.meta.requires;
+}
+
+function removeReportNotices(registry: Registry, plan: RemovePlan): string[] {
+  const lines: string[] = [];
+  for (const id of plan.notSelected) {
+    lines.push(`${fragmentName(registry, id)} (${id}) is not selected.`);
+  }
+  if (plan.toRemove.length > 0) {
+    const names = plan.toRemove.map((id) => fragmentName(registry, id)).join(', ');
+    lines.push(`Removed: ${names}.`);
+  }
+  return lines;
 }
 
 function reportFile(entry: ApplyReportEntry): ReportFile {
