@@ -255,9 +255,10 @@ export function asSavedSelections(selections: Manifest['selections']): SavedSele
 
 /**
  * Build a setup from saved (possibly transformed) selections and fresh detection.
- * Detection frameworks/libraries are the base; saved ids are unioned in so
- * `add` can keep a fragment that detection alone would omit (out of range or
- * `--force` without the package). Ids in `excluded` stay out.
+ * Frameworks/libraries are detection ∪ saved (minus excluded): newly detected ids
+ * still join, and saved ids stay even when detection no longer suggests them
+ * (package removed, out of range, or `add --force` without the package). Drop a
+ * sticky id with Customize, `remove <id>`, or by excluding it. PRD §3.4 / §6.6.
  */
 export function setupFromSaved(
   ctx: RunContext,
@@ -322,7 +323,10 @@ export function setupFromSaved(
   };
 }
 
-/** Detection ids plus saved ids, minus excluded, sorted. */
+/**
+ * Union detection and saved fragment ids, drop excluded, sort. Shared by
+ * `setupFromSaved` so lifecycle re-sync keeps sticky selections (PRD §3.4).
+ */
 export function mergeSelectionIds(
   detected: readonly string[],
   saved: readonly string[],

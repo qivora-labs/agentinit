@@ -55,5 +55,5 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ## Notes
 - Owner (2026-12-02): all four recommended decisions — reject language/architecture (hint Change setup); reject workflows (hint); missing package → exit `1` / `--force` adds; `requires` auto-adds both and reports. Recorded in PRD §6.6.
 - Range / missing-package checks use exported `fragmentAppliesToNotices` and `missingDetectPackages` from `src/registry/resolve.ts`.
-- `setupFromSaved` unions saved frameworks/libraries with detection (minus excluded) so `add --force` keeps out-of-range or missing-package ids.
-- Conflict coverage lives in `tests/commands/add.test.ts` (stub registry); the bundled registry has no `conflictsWith` pairs for an e2e pair.
+- `setupFromSaved` unions saved frameworks/libraries with detection (minus excluded) so `add --force` keeps out-of-range or missing-package ids. Sticky selections on non-interactive re-sync are recorded in PRD §3.4 / §6.6; interactive Added / Removed still uses detection-only drafts.
+- Conflict coverage lives in `tests/commands/add.test.ts` (stub registry); the bundled registry has no `conflictsWith` pairs for an e2e pair (intentional; unit test is the proof).

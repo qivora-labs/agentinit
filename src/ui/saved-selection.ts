@@ -24,10 +24,11 @@ export interface SavedSelections {
 }
 
 /**
- * Manifest choices replace fresh suggestions when detection does not contradict them.
- * Framework and library membership stays with detection: a new package is added,
- * and a package that is gone is not kept — except ids in `excluded`, which stay out.
- * Architecture and agents are preferences, so the saved values win.
+ * Interactive summary / customize draft: merge saved preferences onto fresh detection.
+ * Framework and library *lists* stay detection-only here (new packages appear; gone
+ * packages drop from the draft) so the change list can show Added / Removed. The
+ * non-interactive sync path (`setupFromSaved`) unions saved ids back in — see PRD
+ * §3.4 / §6.6. Architecture and agents are preferences, so the saved values win.
  * Language is a preference within a family; a JavaScript ↔ TypeScript family change
  * adopts the detected language id instead.
  * Confidence is raised so a later `--yes` run does not replace a saved architecture
