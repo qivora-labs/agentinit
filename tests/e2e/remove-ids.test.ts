@@ -15,13 +15,20 @@ afterEach(() => temp.cleanup());
 describe('remove <id...>', () => {
   it('removes a library, records the opt-out, and leaves doctor clean', async () => {
     const dir = await temp.copyFixture('next15-app');
-    expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
-    expect(await listFiles(dir)).toContain('.cursor/rules/agentinit-zustand.mdc');
+    // Two agent targets so removal is proven beyond a single rule file.
+    expect(
+      (await runCli(['init', '--yes', '--agents', 'claude,windsurf', '--cwd', dir])).code,
+    ).toBe(0);
+    const filesBefore = await listFiles(dir);
+    expect(filesBefore).toContain('.claude/rules/agentinit-zustand.md');
+    expect(filesBefore).toContain('.windsurf/rules/agentinit-zustand.md');
 
     const result = await runCli(['remove', 'zustand', '--yes', '--cwd', dir]);
     expect(result.code).toBe(0);
     expect(result.stdout + result.stderr).toContain('Removed: Zustand');
-    expect(await listFiles(dir)).not.toContain('.cursor/rules/agentinit-zustand.mdc');
+    const filesAfter = await listFiles(dir);
+    expect(filesAfter).not.toContain('.claude/rules/agentinit-zustand.md');
+    expect(filesAfter).not.toContain('.windsurf/rules/agentinit-zustand.md');
 
     const manifest = await readManifest(dir, pkg.version);
     expect(manifest?.selections.libraries).not.toContain('zustand');

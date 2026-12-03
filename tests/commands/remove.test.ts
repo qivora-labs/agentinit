@@ -53,6 +53,15 @@ requires:
   packages: ["zustand"]
 `,
   ),
+  ruleFragment(
+    'react-query',
+    'library',
+    `detect:
+  packages: ["@tanstack/react-query"]
+requires:
+  - zustand
+`,
+  ),
   workflowFragment('implement-task'),
 ]);
 
@@ -60,7 +69,7 @@ function saved(overrides: Partial<SavedSelections> = {}): SavedSelections {
   return {
     language: 'typescript',
     frameworks: ['nextjs-app-router'],
-    libraries: ['tailwind', 'shadcn', 'zustand'],
+    libraries: ['tailwind', 'shadcn', 'zustand', 'react-query'],
     architecture: 'flat',
     agents: ['cursor'],
     excluded: [],
@@ -120,21 +129,31 @@ describe('planRemovals', () => {
     expect(plan.toRemove).toEqual(['shadcn', 'tailwind']);
   });
 
+  it('names every blocked removal when several ids still have dependents', () => {
+    expect(() => planRemovals(removeRegistry, saved(), ['tailwind', 'zustand'])).toThrow(
+      /Cannot remove "tailwind" — required by "shadcn"; cannot remove "zustand" — required by "react-query"/u,
+    );
+  });
+
   it('plans framework and library removals', () => {
-    const plan = planRemovals(removeRegistry, saved(), ['zustand', 'nextjs-app-router']);
-    expect(plan.toRemove).toEqual(['nextjs-app-router', 'zustand']);
+    const plan = planRemovals(removeRegistry, saved(), [
+      'zustand',
+      'react-query',
+      'nextjs-app-router',
+    ]);
+    expect(plan.toRemove).toEqual(['nextjs-app-router', 'react-query', 'zustand']);
     expect(plan.frameworks).toEqual(['nextjs-app-router']);
-    expect(plan.libraries).toEqual(['zustand']);
+    expect(plan.libraries).toEqual(['react-query', 'zustand']);
     expect(plan.notSelected).toEqual([]);
   });
 });
 
 describe('applyRemoveTransform', () => {
   it('drops ids from selections and adds them to excluded', () => {
-    const plan = planRemovals(removeRegistry, saved(), ['zustand']);
+    const plan = planRemovals(removeRegistry, saved(), ['zustand', 'react-query']);
     const next = applyRemoveTransform(saved(), plan);
     expect(next.libraries).toEqual(['shadcn', 'tailwind']);
-    expect(next.excluded).toEqual(['zustand']);
+    expect(next.excluded).toEqual(['react-query', 'zustand']);
     expect(next.frameworks).toEqual(['nextjs-app-router']);
   });
 

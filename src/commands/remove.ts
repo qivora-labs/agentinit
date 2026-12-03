@@ -293,15 +293,22 @@ function assertNoOrphanDependents(
     (left, right) =>
       compareText(left.removed, right.removed) || compareText(left.dependent, right.dependent),
   );
-  const first = blockers[0];
-  if (first === undefined) return;
-  const dependents = [
-    ...new Set(
-      blockers.filter((entry) => entry.removed === first.removed).map((entry) => entry.dependent),
-    ),
-  ].sort(compareText);
-  const named = dependents.map((id) => `"${id}"`).join(', ');
-  throw new AgentInitError(`Cannot remove "${first.removed}" — required by ${named}.`);
+
+  const dependentsByRemoved = new Map<string, string[]>();
+  for (const { removed, dependent } of blockers) {
+    const existing = dependentsByRemoved.get(removed);
+    if (existing === undefined) {
+      dependentsByRemoved.set(removed, [dependent]);
+      continue;
+    }
+    if (!existing.includes(dependent)) existing.push(dependent);
+  }
+
+  const clauses = [...dependentsByRemoved.entries()].map(([removed, dependents]) => {
+    const named = [...dependents].sort(compareText).map((id) => `"${id}"`).join(', ');
+    return `"${removed}" — required by ${named}`;
+  });
+  throw new AgentInitError(`Cannot remove ${clauses.join('; cannot remove ')}.`);
 }
 
 function assertRemovableCategory(fragment: Fragment): void {
