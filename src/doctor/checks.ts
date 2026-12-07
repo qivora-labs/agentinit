@@ -487,8 +487,12 @@ export function checkAlwaysOn(warnings: readonly PlanWarning[]): DoctorIssue[] {
   return warnings.map((warning) => {
     const tokens = tokenCount(warning.tokens);
     const limit = tokenCount(warning.limit);
+    const domain =
+      warning.domainTokens === undefined
+        ? ''
+        : ` (including ${tokenCount(warning.domainTokens)} in the project-domain block)`;
     return issue('always-on-tokens', {
-      message: `Always-on content is ${tokens} tokens, over the ${limit} token budget.`,
+      message: `Always-on content is ${tokens} tokens${domain}, over the ${limit} token budget.`,
       fix: `Reduce always-on rules below ${limit} tokens.`,
     });
   });

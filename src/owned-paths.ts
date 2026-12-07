@@ -11,6 +11,23 @@ const SHARED_BLOCK_FILES = new Set([
   '.github/copilot-instructions.md',
 ]);
 
+/**
+ * Managed block ids whose content belongs to the user (PRD §6.1). Agentinit
+ * recognizes the markers, never hashes or regenerates the inner text, and
+ * never creates these blocks.
+ */
+export const USER_OWNED_BLOCK_IDS = ['project-domain'] as const;
+
+/** True when `blockId` is a user-owned managed block id. */
+export function isUserOwnedBlockId(blockId: string): boolean {
+  return (USER_OWNED_BLOCK_IDS as readonly string[]).includes(blockId);
+}
+
+/** True when `path` is a shared file that may hold managed blocks. */
+export function isSharedBlockFile(path: string): boolean {
+  return SHARED_BLOCK_FILES.has(path);
+}
+
 /** Prefix / suffix pairs for rule files (`agentinit-<id>` in the middle). */
 const RULE_FORMS = [
   { prefix: '.cursor/rules/agentinit-', suffix: '.mdc' },
@@ -70,10 +87,12 @@ export function isOwnedWorkflowPath(path: string): boolean {
 
 /**
  * True when `path` is a shared managed-block file and `blockId` matches the
- * registry id pattern. The filesystem path alone is not enough for a manifest key.
+ * registry id pattern. User-owned ids are never agentinit-owned. The filesystem
+ * path alone is not enough for a manifest key.
  */
 export function isOwnedBlockKey(path: string, blockId: string): boolean {
   if (!SHARED_BLOCK_FILES.has(path)) return false;
+  if (isUserOwnedBlockId(blockId)) return false;
   return FRAGMENT_ID_PATTERN.test(blockId);
 }
 

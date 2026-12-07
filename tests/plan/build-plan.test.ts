@@ -281,6 +281,41 @@ describe('buildPlan', () => {
     ]);
   });
 
+  it('adds project-domain tokens to the always-on estimate and names them in the warning', () => {
+    const domain = 'd'.repeat(200);
+    const plan = buildPlan(profile({ scripts: {} }), resolved([layeredFragment()]), {
+      userOwnedBlocks: new Map([['project-domain', domain]]),
+    });
+    const core = estimateTokens(content(plan, 'AGENTS.md'));
+    const domainTokens = estimateTokens(domain);
+    expect(plan.alwaysOnTokens).toBe(core + domainTokens);
+    expect(plan.ops.some((op) => op.blockId === 'project-domain')).toBe(false);
+
+    const over = buildPlan(
+      profile({ scripts: {} }),
+      resolved([
+        layeredFragment(),
+        ruleFragment({
+          id: 'typescript-strict',
+          name: 'TypeScript strict',
+          category: 'language',
+          scope: 'always',
+          order: 20,
+          body: 'x'.repeat(7000),
+        }),
+      ]),
+      { userOwnedBlocks: new Map([['project-domain', domain]]) },
+    );
+    expect(over.warnings).toEqual([
+      {
+        kind: 'always-on-tokens',
+        tokens: over.alwaysOnTokens,
+        limit: 1500,
+        domainTokens,
+      },
+    ]);
+  });
+
   it('throws on a duplicate path or a duplicate managed block', () => {
     const selection = resolved([layeredFragment()]);
     withAdapter(

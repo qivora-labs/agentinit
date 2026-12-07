@@ -2,7 +2,13 @@ import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { detectProject } from '../src/detect/index.js';
-import { isOwnedBlockKey, isOwnedPath, isOwnedWorkflowPath, ownedRuleId } from '../src/owned-paths.js';
+import {
+  isOwnedBlockKey,
+  isOwnedPath,
+  isOwnedWorkflowPath,
+  isUserOwnedBlockId,
+  ownedRuleId,
+} from '../src/owned-paths.js';
 import { buildPlan } from '../src/plan/build-plan.js';
 import { loadRegistry } from '../src/registry/load.js';
 import { resolveSelection, type ResolvedSelection } from '../src/registry/resolve.js';
@@ -57,6 +63,12 @@ describe('isOwnedPath / isOwnedBlockKey', () => {
     ['.github/copilot-instructions.md', 'copilot'],
   ] as const)('accepts owned block key %s#%s', (filePath, blockId) => {
     expect(isOwnedBlockKey(filePath, blockId)).toBe(true);
+  });
+
+  it('treats project-domain as user-owned, not agentinit-owned', () => {
+    expect(isUserOwnedBlockId('project-domain')).toBe(true);
+    expect(isUserOwnedBlockId('core')).toBe(false);
+    expect(isOwnedBlockKey('AGENTS.md', 'project-domain')).toBe(false);
   });
 
   it('rejects a block key on a non-shared path', () => {

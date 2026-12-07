@@ -31,6 +31,8 @@ export interface ReportEntry {
 export interface TokenBudget {
   readonly tokens: number;
   readonly limit: number;
+  /** Tokens from a user-owned `project-domain` block when that block contributed. */
+  readonly domainTokens?: number;
 }
 
 export interface TokenLineOptions {
@@ -90,9 +92,13 @@ export function formatTokenLine(
   options: TokenLineOptions = {},
 ): string {
   const theme = options.theme;
+  const domain =
+    over?.domainTokens === undefined
+      ? ''
+      : ` (including ${String(over.domainTokens)} in the project-domain block)`;
   if (!theme?.tty) {
     if (over === undefined) return `Always-on tokens: ${String(tokens)}`;
-    return `Always-on tokens: ${String(tokens)}, over the ${String(over.limit)} token budget.`;
+    return `Always-on tokens: ${String(tokens)}${domain}, over the ${String(over.limit)} token budget.`;
   }
 
   const limit = over?.limit ?? options.limit;
@@ -101,8 +107,12 @@ export function formatTokenLine(
   }
   const count = formatCount(tokens);
   const budget = formatCount(limit);
+  const domainNote =
+    over?.domainTokens === undefined
+      ? ''
+      : ` (including ${formatCount(over.domainTokens)} in the project-domain block)`;
   if (over !== undefined) {
-    return `Context cost  ~${count} tokens loaded in every chat (${theme.warn(`over the ${budget} token budget`)})`;
+    return `Context cost  ~${count} tokens${domainNote} loaded in every chat (${theme.warn(`over the ${budget} token budget`)})`;
   }
   return `Context cost  ~${count} tokens loaded in every chat (budget ${budget})`;
 }

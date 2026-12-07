@@ -56,6 +56,8 @@ export interface PlanWarning {
   readonly kind: 'always-on-tokens';
   readonly tokens: number;
   readonly limit: number;
+  /** Tokens from a user-owned `project-domain` block when that block contributed. */
+  readonly domainTokens?: number;
 }
 
 export interface Plan {

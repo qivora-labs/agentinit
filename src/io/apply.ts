@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { createPatch } from 'diff';
 import { AgentInitError, NotInteractiveError } from '../errors.js';
 import { CANCELLED } from '../exit-codes.js';
-import { isOwnedBlockKey, isOwnedPath } from '../owned-paths.js';
+import { isOwnedBlockKey, isOwnedPath, isUserOwnedBlockId } from '../owned-paths.js';
 import type { Prompter } from '../ui/prompter.js';
 import {
   canonicalBlockInner,
@@ -500,6 +500,12 @@ function settleBlocks(relPath: string, items: readonly Resolved[], original: str
     files.push({ key, sha256: contentHash(canonicalBlockInner(change.content)) });
   }
 
+  // Backup & replace rebuilds from an empty file; copy user-owned blocks back
+  // so their content is never destroyed (PRD §6.1).
+  if (original !== null) {
+    text = retainUserOwnedBlocks(text, original, relPath);
+  }
+
   let next: string | null = text;
   let mode: PathOutcome['mode'] = 'write';
   // After the last managed block is gone, drop a file that only has whitespace
@@ -541,6 +547,16 @@ function retainSkippedBlock(text: string, original: string, blockId: string, rel
   return placeBlock(text, blockId, existing.inner, relPath, original);
 }
 
+function retainUserOwnedBlocks(text: string, original: string, relPath: string): string {
+  let next = text;
+  for (const block of findBlocks(original, relPath)) {
+    if (!isUserOwnedBlockId(block.id)) continue;
+    if (findBlocks(next, relPath).some((existing) => existing.id === block.id)) continue;
+    next = placeBlock(next, block.id, block.inner, relPath, original);
+  }
+  return next;
+}
+
 function actionFor(item: Resolved): ApplyAction {
   if (item.decision === 'skip') return 'skipped';
   if (item.decision === 'adopt') return 'adopted';
@@ -579,7 +595,11 @@ function proposedFile(change: Change, original: string | null): string | null {
   if (change.kind === 'conflict-unmanaged') {
     return placeBlock(original ?? '', blockId, change.content, change.path, original);
   }
-  if (change.kind === 'conflict-edited') return freshBlock(blockId, change.content, original);
+  if (change.kind === 'conflict-edited') {
+    let next = freshBlock(blockId, change.content, original);
+    if (original !== null) next = retainUserOwnedBlocks(next, original, change.path);
+    return next;
+  }
   return placeBlock(original ?? '', blockId, change.content, change.path, original);
 }
 
