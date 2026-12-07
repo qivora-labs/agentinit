@@ -90,18 +90,30 @@ export function updateExcluded(input: {
   return [...next].sort(compareText);
 }
 
-/** Drop ids the registry no longer has. Callers print a notice per dropped id. */
+/**
+ * Split ids into those still in the registry and those that left.
+ * Callers print a notice per dropped id.
+ */
+export function pruneRegistryIds(
+  ids: readonly string[],
+  registry: Registry,
+): { readonly kept: string[]; readonly dropped: string[] } {
+  const kept: string[] = [];
+  const dropped: string[] = [];
+  for (const id of ids) {
+    if (registry.byId.has(id)) kept.push(id);
+    else dropped.push(id);
+  }
+  return { kept: kept.sort(compareText), dropped: dropped.sort(compareText) };
+}
+
+/** Drop excluded ids the registry no longer has. */
 export function pruneExcluded(
   excluded: readonly string[],
   registry: Registry,
 ): { readonly excluded: string[]; readonly dropped: string[] } {
-  const kept: string[] = [];
-  const dropped: string[] = [];
-  for (const id of excluded) {
-    if (registry.byId.has(id)) kept.push(id);
-    else dropped.push(id);
-  }
-  return { excluded: kept.sort(compareText), dropped: dropped.sort(compareText) };
+  const { kept, dropped } = pruneRegistryIds(excluded, registry);
+  return { excluded: kept, dropped };
 }
 
 export function formatSelectionChanges(input: {

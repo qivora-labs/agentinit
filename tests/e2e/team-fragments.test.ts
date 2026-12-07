@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { stringify } from 'yaml';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -149,6 +149,76 @@ describe('team fragments in commands', () => {
     const init = await runCli(['init', '--yes', '--cwd', dir]);
     expect(init.code).toBe(1);
     expect(init.stderr).toContain('.agentinit/fragments/broken-team.md');
+  });
+
+  it('reports team-fragment-invalid from doctor when a selected team file becomes invalid', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    await writeTeamFragment(dir, 'team-conventions', teamLibrary());
+    expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
+
+    await writeTeamFragment(dir, 'team-conventions', {
+      id: 'team-conventions',
+      name: 'Broken',
+      category: 'library',
+      version: 'not-semver',
+      order: 40,
+      description: 'Invalid version after selection.',
+      scope: 'glob',
+      globs: ['{{src}}**/*.ts'],
+    });
+
+    const doctor = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(doctor.code).toBe(2);
+    const report = JSON.parse(doctor.stdout) as {
+      ok: boolean;
+      issues: { kind: string; path?: string }[];
+    };
+    expect(report.ok).toBe(false);
+    expect(
+      report.issues.some(
+        (issue) =>
+          issue.kind === 'team-fragment-invalid' &&
+          issue.path === '.agentinit/fragments/team-conventions.md',
+      ),
+    ).toBe(true);
+    expect(doctor.stderr).not.toMatch(/Unknown fragment/u);
+  });
+
+  it('recovers when a selected team fragment file is deleted', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    await writeTeamFragment(dir, 'team-conventions', teamLibrary());
+    expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
+
+    await unlink(path.join(dir, '.agentinit', 'fragments', 'team-conventions.md'));
+
+    const updated = await runCli(['update', '--yes', '--cwd', dir]);
+    expect(updated.code).toBe(0);
+    expect(updated.stdout + updated.stderr).toMatch(
+      /Dropped selected fragment "team-conventions"/u,
+    );
+
+    const afterUpdate = await readManifest(dir, pkg.version);
+    expect(afterUpdate?.selections.libraries).not.toContain('team-conventions');
+    expect(await listFiles(dir)).not.toContain('.cursor/rules/agentinit-team-conventions.mdc');
+  });
+
+  it('removes a selected team id after its file was deleted', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    await writeTeamFragment(dir, 'team-conventions', teamLibrary());
+    expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
+
+    await unlink(path.join(dir, '.agentinit', 'fragments', 'team-conventions.md'));
+
+    const removed = await runCli(['remove', 'team-conventions', '--yes', '--cwd', dir]);
+    expect(removed.code).toBe(0);
+    expect(removed.stderr).not.toMatch(/Unknown fragment/u);
+
+    const afterRemove = await readManifest(dir, pkg.version);
+    expect(afterRemove?.selections.libraries).not.toContain('team-conventions');
+    // Gone-from-registry ids are pruned from excluded on write; the sticky
+    // selection is what mattered, and that is cleared.
+    expect(afterRemove?.selections.excluded).not.toContain('team-conventions');
+    expect(await listFiles(dir)).not.toContain('.cursor/rules/agentinit-team-conventions.mdc');
   });
 
   it('reports outdated when a team fragment body changes after init', async () => {

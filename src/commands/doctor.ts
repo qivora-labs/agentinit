@@ -171,9 +171,11 @@ async function issuesForManifest(
   teamErrors: readonly TeamFragmentIssue[],
 ): Promise<DoctorIssue[]> {
   const detection = detectForDoctor(root, registry, manifest);
-  const selection = selectionFrom(manifest);
+  // Sticky team ids may leave the merge when a file is invalid or deleted;
+  // keep other checks running on the ids that are still resolvable (PRD §4.4 / §6.5).
+  const selection = selectionFrom(manifest, registry);
   const resolved = resolveSelection(registry, selection, factsFor(detection));
-  const profile = profileFor(root, detection, manifest);
+  const profile = profileFor(root, detection, manifest, selection);
   const omitBlockH1 = await sharedFilesWithOutsideH1(root);
   const plan = buildPlan(profile, resolved, {
     includeWorkflows: manifest.selections.workflows,
@@ -217,21 +219,30 @@ function detectForDoctor(root: string, registry: Registry, manifest: Manifest): 
   return detectProject(root, registry);
 }
 
-function selectionFrom(manifest: Manifest): Selection {
+function selectionFrom(manifest: Manifest, registry: Registry): Selection {
   const selections = manifest.selections;
   return {
     language: selections.language,
     architecture: selections.architecture,
-    frameworks: [...selections.frameworks],
-    libraries: [...selections.libraries],
+    frameworks: knownSelectionIds(selections.frameworks, registry),
+    libraries: knownSelectionIds(selections.libraries, registry),
     origin: {},
   };
 }
 
-function profileFor(root: string, detection: DetectionResult, manifest: Manifest): ProjectProfile {
+function knownSelectionIds(ids: readonly string[], registry: Registry): string[] {
+  return ids.filter((id) => registry.byId.has(id));
+}
+
+function profileFor(
+  root: string,
+  detection: DetectionResult,
+  manifest: Manifest,
+  selection: Selection,
+): ProjectProfile {
   const selections = manifest.selections;
-  const frameworks = [...selections.frameworks];
-  const libraries = [...selections.libraries];
+  const frameworks = [...selection.frameworks];
+  const libraries = [...selection.libraries];
   const agents = [...selections.agents];
   if (detection.mode === 'greenfield') {
     return {

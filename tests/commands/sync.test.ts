@@ -117,4 +117,25 @@ describe('setupFromSaved', () => {
     );
     expect(setup.selection.libraries).toEqual(['tanstack-query', 'vitest']);
   });
+
+  it('drops sticky saved ids that left the registry and notices them', () => {
+    const detection: DetectionResult = {
+      mode: 'existing',
+      draft: sampleDraft({ libraries: ['vitest'] }),
+      notices: [],
+      warnings: [],
+      belowGitRoot: false,
+      gitRoot: '/repo',
+    };
+    const setup = setupFromSaved(
+      ctx(),
+      detection,
+      saved({ libraries: ['vitest', 'gone-team-rule'] }),
+      registry,
+    );
+    expect(setup.selection.libraries).toEqual(['vitest']);
+    expect(setup.excludedNotices).toContain(
+      'Dropped selected fragment "gone-team-rule" — it is no longer in the registry.',
+    );
+  });
 });

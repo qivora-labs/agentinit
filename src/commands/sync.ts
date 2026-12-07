@@ -55,6 +55,7 @@ import { selectionOrigins } from '../ui/defaults.js';
 import {
   draftWithSavedSelections,
   pruneExcluded,
+  pruneRegistryIds,
   type SavedSelections,
 } from '../ui/saved-selection.js';
 import type { Theme } from '../ui/theme.js';
@@ -85,7 +86,10 @@ export interface Setup {
   readonly agents: readonly AgentTarget[];
   readonly notices: readonly SetupNotice[];
   readonly excluded: readonly string[];
-  /** Ids dropped from `excluded` because they left the registry. */
+  /**
+   * Ids dropped from `excluded` or sticky selection because they left the
+   * registry (team file deleted / invalid, or a bundled id retired).
+   */
   readonly excludedNotices: readonly string[];
   /** Include slash-command workflow FileOps. */
   readonly workflows: boolean;
@@ -272,6 +276,13 @@ export function setupFromSaved(
   registry: Registry,
 ): Setup {
   const { excluded, excludedNotices } = resolveExcluded(saved.excluded, registry);
+  const frameworksPruned = pruneRegistryIds(saved.frameworks, registry);
+  const librariesPruned = pruneRegistryIds(saved.libraries, registry);
+  const pruneNotices = [
+    ...excludedNotices,
+    ...frameworksPruned.dropped.map(droppedSelectedNotice),
+    ...librariesPruned.dropped.map(droppedSelectedNotice),
+  ];
   const excludedSet = new Set(excluded);
   const workflows = resolveWorkflows(ctx, saved.workflows);
   if (detection.mode === 'greenfield') {
@@ -279,27 +290,27 @@ export function setupFromSaved(
       selection: {
         language: saved.language,
         architecture: saved.architecture,
-        frameworks: [...saved.frameworks],
-        libraries: [...saved.libraries],
+        frameworks: frameworksPruned.kept,
+        libraries: librariesPruned.kept,
         // Saved greenfield choices re-sync as detected so conflictsWith stays silent.
         origin: selectionOrigins({
           language: saved.language,
           architecture: saved.architecture,
-          frameworks: saved.frameworks,
-          libraries: saved.libraries,
+          frameworks: frameworksPruned.kept,
+          libraries: librariesPruned.kept,
         }),
       },
       agents: ctx.agents ?? [...saved.agents],
       notices: [],
       excluded,
-      excludedNotices,
+      excludedNotices: pruneNotices,
       workflows,
     };
   }
 
   const draft = draftWithSavedSelections(detection.draft, { ...saved, excluded });
-  const frameworks = mergeSelectionIds(draft.frameworks, saved.frameworks, excludedSet);
-  const libraries = mergeSelectionIds(draft.libraries, saved.libraries, excludedSet);
+  const frameworks = mergeSelectionIds(draft.frameworks, frameworksPruned.kept, excludedSet);
+  const libraries = mergeSelectionIds(draft.libraries, librariesPruned.kept, excludedSet);
   const agents = agentOverride(ctx, saved) ?? [...saved.agents];
   const notices: SetupNotice[] = [];
   if (languageFamily(saved.language) !== languageFamily(draft.language)) {
@@ -323,9 +334,13 @@ export function setupFromSaved(
     agents: [...agents],
     notices,
     excluded,
-    excludedNotices,
+    excludedNotices: pruneNotices,
     workflows,
   };
+}
+
+function droppedSelectedNotice(id: string): string {
+  return `Dropped selected fragment "${id}" — it is no longer in the registry.`;
 }
 
 /**
