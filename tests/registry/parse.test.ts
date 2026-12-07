@@ -102,6 +102,7 @@ describe('parseFragment', () => {
     const fragment = parseFragment(PRD_EXAMPLE, sourcePath);
 
     expect(fragment.sourcePath).toBe(sourcePath);
+    expect(fragment.source).toBe('bundled');
     expect(fragment.meta).toMatchObject({
       id: 'nextjs-app-router',
       name: 'Next.js App Router',
@@ -159,6 +160,26 @@ describe('parseFragment', () => {
     expect(always.meta.category).not.toBe('workflow');
     expect(manual.meta.category).not.toBe('workflow');
     expect(manualWithGlobs.meta.category).not.toBe('workflow');
+  });
+
+  it('allows team fragments to omit sources and verifiedAt', () => {
+    const fragment = parseFragment(
+      document({
+        id: 'zustand',
+        name: 'Zustand',
+        category: 'library',
+        version: '1.0.0',
+        order: 40,
+        description: 'Small client-side state.',
+        scope: 'glob',
+        globs: ['{{src}}stores/**/*.ts', '{{src}}stores/**/*.tsx'],
+      }),
+      '.agentinit/fragments/zustand.md',
+      { source: 'team' },
+    );
+    expect(fragment.source).toBe('team');
+    expect(fragment.meta.sources).toBeUndefined();
+    expect(fragment.meta.verifiedAt).toBeUndefined();
   });
 
   it.each([

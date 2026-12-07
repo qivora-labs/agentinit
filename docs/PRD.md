@@ -259,7 +259,9 @@ JavaScript and TypeScript libraries, CLIs, scripts, and projects using a framewo
 │   │   └── existing-agents.ts
 │   ├── registry/
 │   │   ├── schema.ts                # zod schema for frontmatter
-│   │   ├── load.ts                  # Bundled registry (+ team fragments in v0.3)
+│   │   ├── load.ts                  # Bundled registry
+│   │   ├── load-team.ts             # `.agentinit/fragments/*.md` (v0.3)
+│   │   ├── merge.ts                 # Pure bundled + team merge (v0.3)
 │   │   └── resolve.ts               # Compatibility, appliesTo, requires/conflicts
 │   ├── plan/
 │   │   ├── build-plan.ts            # Fragments → FileOp[]
@@ -391,10 +393,12 @@ Architecture fragments additionally contain a `## Summary` section (≤ 10 lines
 | `conflictsWith` | | Fragment ids that can't be manually selected together (warn + ask) |
 | `compatibleWith` | | Framework ids this library supports (wizard filtering) |
 | `argumentHint` | workflows | Hint shown after the slash command (e.g. `<feature-name>`) |
-| `sources` | ✓ | Official documentation URLs the guidance was checked against |
-| `verifiedAt` | ✓ | Date (`YYYY-MM-DD`) the content was last verified against `sources` |
+| `sources` | ✓ (bundled) | Official documentation URLs the guidance was checked against. Optional for team fragments. |
+| `verifiedAt` | ✓ (bundled) | Date (`YYYY-MM-DD`) the content was last verified against `sources`. Optional for team fragments; the six-month freshness warning is skipped for team fragments. |
 
-**Default scope by category:** architecture and language → `always`; framework and library → `glob` or `auto`; workflows have no scope.
+**Default scope by category:** architecture and language → `always`; framework and library → `glob` or `auto`; workflows have no scope. Team fragments may use `scope: always`; that text counts toward the always-on budget.
+
+**Team fragments** (v0.3): a project may add Markdown under `.agentinit/fragments/<id>.md` (flat layout; `category` comes from frontmatter). They use the same schema and content checks as bundled fragments (with optional `sources` / `verifiedAt`), including workflows (`category: workflow`). A team fragment whose `id` matches a bundled fragment **replaces** it completely (frontmatter and body). agentinit never writes or deletes team fragment files; `remove --all` keeps `.agentinit/` when `fragments/` (or backups) still hold files. Invalid team fragments are reported with the file path (commands exit `1`; `doctor` uses kind `team-fragment-invalid`). Content-check warnings are shown and are not fatal.
 
 **Placeholders** available in fragment bodies and globs: `{{src}}`, `{{pm}}` (package manager), `{{scripts.<name>}}` (full command, e.g. `pnpm test`; `bun run test` for Bun, because `bun test` runs Bun's own test runner), `{{ext}}` (`ts` or `js`), `{{jsxExt}}` (`tsx` or `jsx`) for prose file names in Summary, Map, and directives, and `{{moduleSystem}}` (`ES modules` or `CommonJS`) for JavaScript language rules (§3.3). A line that references a missing script, an unset `{{moduleSystem}}` (greenfield without a bundler), or `{{pm}}` in greenfield mode is dropped, a heading left with no content is dropped too, and ordered lists that lost an item are renumbered (same starting number, no gaps). Unknown placeholders are an error.
 
@@ -712,7 +716,7 @@ Item-level tasks are T59–T76 in [`docs/tasks/README.md`](tasks/README.md). Own
 ### v0.3 — Lifecycle and customization
 Item-level tasks are T77–T93 in [`docs/tasks/README.md`](tasks/README.md); work lands on a `release/0.3` branch that merges to `main` once for `0.3.0`. Scope and decisions by the owner on 2026-11-30:
 - [ ] `add`, `remove <id...>`, `update` (§6.6), sharing one non-interactive sync path with `init --yes`.
-- [ ] Team fragments in `.agentinit/fragments/*.md`, validated with the registry schema and compiled to every target alongside registry fragments. A team fragment with the same `id` as a bundled fragment **replaces** it.
+- [ ] Team fragments in `.agentinit/fragments/*.md` (flat; category from frontmatter), validated with the registry schema (`sources` / `verifiedAt` optional; freshness skipped) and compiled to every target alongside registry fragments, including workflows. `scope: always` is allowed and counts toward the always-on budget. A team fragment with the same `id` as a bundled fragment **replaces** it. Invalid files fail commands with the path; `doctor` reports `team-fragment-invalid` (T82).
 - [ ] `/agentinit-customize` workflow (Pillar 5) writing into a user-owned `project-domain` block that `doctor` never reports as edited.
 - [ ] **Project conventions** (new for 0.3): path aliases, test location, lint and format tools, and import style, found by static analysis and rendered as a short always-on section of `AGENTS.md`.
 - [ ] **`doctor` for CI** (new for 0.3): GitHub annotations (`--format github`), `--strict` (warnings fail), and a warning when fragment versions changed since the manifest was written. SARIF and a separate GitHub Action are not planned.
@@ -794,6 +798,8 @@ The registry is **bundled in the npm package** rather than fetched at runtime:
 **Version coverage:** each framework is covered for its current major and the previous one. When guidance differs across that span, a new fragment id is added per range (published ids are never renamed). v0.1 ships `nextjs-app-router` (`next >=16.3.0`), `nextjs-app-router-15` (`>=15.0.0 <16.3.0`), `express` (`>=5`), and `express-4` (`>=4 <5`), alongside `nextjs-pages-router`, `react-vite`, and `fastify`. From 0.2, `react-vite` covers `react >=19` with `vite >=5`, and `react-vite-18` covers `react >=18 <19` with `vite >=5`, so React 18/19 × Vite 5/6 pairs are not left as silent holes. Library ranges follow the same rule when guidance differs; when it does not, a single id widens (from 0.2, `zustand` covers `zustand >=4.4.3`, the floor for `zustand/react/shallow`, and `vitest` covers `vitest >=2`).
 
 Rule fixes ship as patch releases via changesets. Team fragments (v0.3) and opt-in remote registries (v0.5+) provide extensibility.
+
+**Team fragments:** projects can ship local rules and workflows in `.agentinit/fragments/*.md` without waiting for a CLI release. They are validated with the same schema as the bundled registry (see §4.4), merge by id (team wins), and stay under the project's control—agentinit does not own those paths. Remote registries remain a later, opt-in concern (v0.5+).
 
 ---
 

@@ -37,10 +37,10 @@ Record the answers under **Notes** and in the PRD (§4.4 and a new team-fragment
 - Update the folder map in `ARCHITECTURE.md` if a file is added.
 
 ## Acceptance criteria
-- [ ] Decisions recorded under **Notes** and in the PRD.
-- [ ] Team fragments load, validate, and merge with bundled fragments; replacement by id works.
-- [ ] Invalid team fragments produce readable errors with the file path.
-- [ ] No changeset yet (not wired to commands); T82 adds it.
+- [x] Decisions recorded under **Notes** and in the PRD.
+- [x] Team fragments load, validate, and merge with bundled fragments; replacement by id works.
+- [x] Invalid team fragments produce readable errors with the file path.
+- [x] No changeset yet (not wired to commands); T82 adds it.
 
 ## Verify
 ```bash
@@ -52,3 +52,11 @@ pnpm registry:check
 `feat(registry): load and validate team fragments`
 
 ## Notes
+Owner confirmed recommended decisions (2026-12-04):
+1. **Layout:** flat `.agentinit/fragments/<id>.md`; category from frontmatter.
+2. **`sources` / `verifiedAt`:** optional for team; six-month freshness warning skipped.
+3. **`scope: always`:** allowed; counts toward always-on budget.
+4. **Workflow fragments:** allowed.
+5. **Invalid team fragment:** typed errors with file path (commands/`doctor` wire-up in T82); content-check warnings non-fatal.
+
+`remove --all` keeps `.agentinit/` when `fragments/` still has files (`finishAgentinitDir`).

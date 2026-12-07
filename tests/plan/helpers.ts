@@ -48,7 +48,7 @@ export function ruleFragment(input: {
     verifiedAt: '2026-10-17',
   };
   if (input.globs !== undefined) meta.globs = [...input.globs];
-  return { meta, body: input.body, sourcePath: `${input.id}.md` };
+  return { meta, body: input.body, sourcePath: `${input.id}.md`, source: 'bundled' };
 }
 
 export function workflowFragment(input: {
@@ -69,7 +69,7 @@ export function workflowFragment(input: {
     verifiedAt: '2026-10-17',
   };
   if (input.argumentHint !== undefined) meta.argumentHint = input.argumentHint;
-  return { meta, body: input.body, sourcePath: `${input.id}.md` };
+  return { meta, body: input.body, sourcePath: `${input.id}.md`, source: 'bundled' };
 }
 
 export function resolved(fragments: readonly Fragment[], workflows: readonly Fragment[] = []): ResolvedSelection {

@@ -617,7 +617,7 @@ describe('runRegistryCheck', () => {
         globs: fragment.meta.globs,
         appliesTo: fragment.meta.appliesTo,
         verifiedAt: fragment.meta.verifiedAt,
-        sourced: fragment.meta.sources.length > 0,
+        sourced: (fragment.meta.sources?.length ?? 0) > 0,
       };
     });
     const expressGlobs = [
@@ -714,7 +714,7 @@ describe('runRegistryCheck', () => {
         requires: fragment.meta.requires,
         compatibleWith: fragment.meta.compatibleWith,
         verifiedAt: fragment.meta.verifiedAt,
-        sourced: fragment.meta.sources.length > 0,
+        sourced: (fragment.meta.sources?.length ?? 0) > 0,
       };
     });
     const web = [
