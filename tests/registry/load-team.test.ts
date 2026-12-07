@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -167,6 +167,54 @@ describe('loadTeamFragments', () => {
         message: 'file name "wrong.md" does not match id "team-rule"',
       },
     ]);
+  });
+
+  it('refuses a fragment symlink that points outside the project', async () => {
+    const root = await tempDir();
+    const outside = await tempDir();
+    const secret = path.join(outside, 'secret.md');
+    await writeFile(secret, `---\n${stringify(teamRule())}---\n${RULE_BODY}\n`);
+    const fragmentsDir = path.join(root, ...TEAM_FRAGMENTS_DIR.split('/'));
+    await mkdir(fragmentsDir, { recursive: true });
+    await symlink(secret, path.join(fragmentsDir, 'team-rule.md'));
+
+    await expect(loadTeamFragments(root)).rejects.toThrow(
+      /outside the project: \.agentinit\/fragments\/team-rule\.md/,
+    );
+  });
+
+  it('refuses a fragments directory symlink that points outside the project', async () => {
+    const root = await tempDir();
+    const outside = await tempDir();
+    await writeFile(path.join(outside, 'team-rule.md'), `---\n${stringify(teamRule())}---\n${RULE_BODY}\n`);
+    await mkdir(path.join(root, '.agentinit'), { recursive: true });
+    await symlink(outside, path.join(root, '.agentinit', 'fragments'));
+
+    await expect(loadTeamFragments(root)).rejects.toThrow(/outside the project: \.agentinit\/fragments/);
+  });
+
+  it('refuses a broken fragment symlink', async () => {
+    const root = await tempDir();
+    const fragmentsDir = path.join(root, ...TEAM_FRAGMENTS_DIR.split('/'));
+    await mkdir(fragmentsDir, { recursive: true });
+    await symlink(path.join(root, 'missing-target.md'), path.join(fragmentsDir, 'team-rule.md'));
+
+    await expect(loadTeamFragments(root)).rejects.toThrow(
+      /\.agentinit\/fragments\/team-rule\.md: it is a broken symlink/,
+    );
+  });
+
+  it('loads a fragment symlink whose target stays inside the project', async () => {
+    const root = await tempDir();
+    const target = path.join(root, 'team-rule.md');
+    await writeFile(target, `---\n${stringify(teamRule())}---\n${RULE_BODY}\n`);
+    const fragmentsDir = path.join(root, ...TEAM_FRAGMENTS_DIR.split('/'));
+    await mkdir(fragmentsDir, { recursive: true });
+    await symlink(target, path.join(fragmentsDir, 'team-rule.md'));
+
+    const loaded = await loadTeamFragments(root);
+    expect(loaded.errors).toEqual([]);
+    expect(loaded.fragments.map((fragment) => fragment.meta.id)).toEqual(['team-rule']);
   });
 });
 

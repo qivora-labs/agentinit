@@ -1,5 +1,4 @@
-import { glob } from 'tinyglobby';
-import { readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import * as path from 'node:path';
 import { AgentInitError } from '../errors.js';
 import { checkFragments, type RegistryProblem } from './check.js';
@@ -40,15 +39,18 @@ interface LoadedTeamFile {
  * invalid fragment content (disk failures still throw).
  */
 export async function loadTeamFragments(projectRoot: string): Promise<LoadTeamFragmentsResult> {
-  const dir = path.resolve(projectRoot, ...TEAM_FRAGMENTS_DIR.split('/'));
+  const root = path.resolve(projectRoot);
+  const dir = path.resolve(root, ...TEAM_FRAGMENTS_DIR.split('/'));
   if ((await teamDirectory(dir)) === 'missing') {
     return { fragments: [], errors: [] };
   }
+  // Same boundary as io/detect: refuse a fragments dir (or parent link) that leaves the project.
+  await assertInsideProject(root, dir, TEAM_FRAGMENTS_DIR);
 
   const relativePaths = await listTeamFragmentPaths(dir);
   const files: LoadedTeamFile[] = [];
   for (const relativePath of relativePaths) {
-    files.push(await readTeamFragmentFile(dir, relativePath));
+    files.push(await readTeamFragmentFile(root, dir, relativePath));
   }
 
   const firstSeen = new Map<string, string>();
@@ -155,16 +157,23 @@ async function teamDirectory(dir: string): Promise<'missing' | 'present'> {
 
 async function listTeamFragmentPaths(dir: string): Promise<string[]> {
   // Flat layout only: category comes from frontmatter (no nested folders).
-  const matches = await glob('*.md', {
-    cwd: dir,
-    absolute: false,
-    dot: false,
-    onlyFiles: true,
-  });
-  return [...new Set(matches.map(toPosix))].sort(comparePath);
+  // Use readdir (lstat) so a broken or escaping symlink is not skipped the way
+  // a follow-only glob would skip it before the boundary check runs.
+  const entries = await readdir(dir, { withFileTypes: true });
+  const matches: string[] = [];
+  for (const entry of entries) {
+    if (entry.name.startsWith('.') || !entry.name.endsWith('.md')) continue;
+    if (entry.isDirectory()) continue;
+    matches.push(toPosix(entry.name));
+  }
+  return [...new Set(matches)].sort(comparePath);
 }
 
-async function readTeamFragmentFile(dir: string, relativePath: string): Promise<LoadedTeamFile> {
+async function readTeamFragmentFile(
+  projectRoot: string,
+  dir: string,
+  relativePath: string,
+): Promise<LoadedTeamFile> {
   const projectPath = `${TEAM_FRAGMENTS_DIR}/${relativePath}`;
   const file: LoadedTeamFile = {
     relativePath,
@@ -173,9 +182,15 @@ async function readTeamFragmentFile(dir: string, relativePath: string): Promise<
     errors: [],
   };
 
+  const abs = path.resolve(dir, relativePath);
+  if (pathEscapes(dir, abs) || pathEscapes(projectRoot, abs)) {
+    throw new AgentInitError(`Refusing to use a path outside the project: ${projectPath}.`);
+  }
+  await assertInsideProject(projectRoot, abs, projectPath);
+
   let text: string;
   try {
-    text = await readFile(path.resolve(dir, relativePath), 'utf8');
+    text = await readFile(abs, 'utf8');
   } catch (error) {
     if (nodeErrorCode(error) === undefined) throw error;
     file.errors.push({ path: projectPath, message: 'cannot read file' });
@@ -222,6 +237,38 @@ function locationErrors(
 function stripPathPrefix(line: string, projectPath: string): string {
   const prefix = `${projectPath}: `;
   return line.startsWith(prefix) ? line.slice(prefix.length) : line;
+}
+
+/**
+ * Ensure `candidate` resolves (via realpath) inside `projectRoot`. Matches the
+ * policy in `io/changes` and `detect/packages` without importing those modules.
+ */
+async function assertInsideProject(
+  projectRoot: string,
+  candidate: string,
+  displayPath: string,
+): Promise<void> {
+  let realRoot: string;
+  let realCandidate: string;
+  try {
+    realRoot = await realpath(projectRoot);
+    realCandidate = await realpath(candidate);
+  } catch (error) {
+    const code = nodeErrorCode(error);
+    if (code === 'ENOENT' || code === 'ELOOP') {
+      throw new AgentInitError(`Refusing to use ${displayPath}: it is a broken symlink.`);
+    }
+    throw error;
+  }
+  if (pathEscapes(realRoot, realCandidate)) {
+    throw new AgentInitError(`Refusing to use a path outside the project: ${displayPath}.`);
+  }
+}
+
+/** True when `candidate` is outside `rootAbs` after a lexical or realpath resolution. */
+function pathEscapes(rootAbs: string, candidate: string): boolean {
+  const relative = path.relative(rootAbs, candidate);
+  return relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
 }
 
 function comparePath(a: string, b: string): number {
