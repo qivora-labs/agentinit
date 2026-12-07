@@ -41,6 +41,8 @@ export interface ReviewPlanInput {
   readonly tokenLimit: number;
   /** Terminal columns; narrow terminals drop the folder column. */
   readonly columns?: number;
+  /** Count of team fragments in the merged registry (when any). */
+  readonly teamFragments?: number;
 }
 
 /**
@@ -60,10 +62,14 @@ export async function reviewPlan(prompter: Prompter, input: ReviewPlanInput): Pr
     theme: input.theme,
     limit: input.tokenLimit,
   });
+  const teamCount = input.teamFragments ?? 0;
 
   const body = [
     parts.rows,
     tokens,
+    ...(teamCount > 0
+      ? [`Including ${formatCount(teamCount)} ${plural(teamCount, 'team fragment', 'team fragments')}`]
+      : []),
     ...(conflicts > 0
       ? [
           `${formatCount(conflicts)} existing ${plural(conflicts, 'file', 'files')} ${plural(conflicts, 'needs', 'need')} your decision`,

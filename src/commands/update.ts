@@ -13,10 +13,14 @@ import {
   withPreservedExtras,
   type Manifest,
 } from '../io/manifest.js';
-import { loadRegistry } from '../registry/load.js';
 import { fragmentChanges } from '../registry/fragment-changes.js';
 import type { Logger } from '../ui/logger.js';
 import type { Prompter } from '../ui/prompter.js';
+import {
+  loadProjectRegistry,
+  logTeamFragmentWarnings,
+  requireValidTeamRegistry,
+} from './load-project-registry.js';
 import {
   emitSyncReport,
   fragmentVersions,
@@ -46,10 +50,13 @@ export async function update(
   // Always non-interactive, even on a TTY without `--yes`.
   const syncCtx: RunContext = { ...ctx, yes: true, isInteractive: false };
 
-  const registry =
-    options.registryDir === undefined
-      ? await loadRegistry()
-      : await loadRegistry(options.registryDir);
+  const loaded = await loadProjectRegistry({
+    projectRoot: ctx.cwd,
+    ...(options.registryDir === undefined ? {} : { registryDir: options.registryDir }),
+    ...(options.now === undefined ? {} : { now: options.now }),
+  });
+  const registry = requireValidTeamRegistry(loaded);
+  logTeamFragmentWarnings(logger, loaded.warnings);
 
   let manifest: Manifest | null;
   try {

@@ -12,7 +12,7 @@ import { readManifest, type Manifest } from '../io/manifest.js';
 import { languageFamily } from '../language-family.js';
 import { ALWAYS_ON_TOKEN_LIMIT } from '../plan/tokens.js';
 import type { Plan } from '../plan/types.js';
-import { loadRegistry, type Registry } from '../registry/load.js';
+import type { Registry } from '../registry/load.js';
 import type { AgentTarget } from '../types.js';
 import { underRail } from '../ui/brand.js';
 import { confirmGitRoot } from '../ui/git-root.js';
@@ -33,6 +33,12 @@ import { changeExistingSetup, confirmDetected, confirmUpToDate } from '../ui/sum
 import { reviewPlan } from '../ui/review.js';
 import type { Theme } from '../ui/theme.js';
 import { runGreenfieldWizard, type GreenfieldInitial } from '../ui/wizard.js';
+import {
+  countTeamFragments,
+  loadProjectRegistry,
+  logTeamFragmentWarnings,
+  requireValidTeamRegistry,
+} from './load-project-registry.js';
 import {
   applyPreparedWrite,
   asSavedSelections,
@@ -69,7 +75,13 @@ export interface InitOptions extends SyncOptions {
  */
 export async function init(ctx: RunContext, logger: Logger, options: InitOptions = {}): Promise<number> {
   requireInteractiveOrYes(ctx);
-  const registry = options.registryDir === undefined ? await loadRegistry() : await loadRegistry(options.registryDir);
+  const loaded = await loadProjectRegistry({
+    projectRoot: ctx.cwd,
+    ...(options.registryDir === undefined ? {} : { registryDir: options.registryDir }),
+    ...(options.now === undefined ? {} : { now: options.now }),
+  });
+  const registry = requireValidTeamRegistry(loaded);
+  logTeamFragmentWarnings(logger, loaded.warnings);
   const prompts = prompterFor(options, logger.theme);
   const spin = canSpin(ctx, options.stdout);
 
@@ -308,12 +320,14 @@ async function runReviewLoop(input: {
   const { ctx, logger, options, registry, detection, manifest, prompts, root } = input;
 
   for (;;) {
+    const teamFragments = countTeamFragments(registry);
     const choice = await reviewPlan(prompts(), {
       plan: prepared.plan,
       changes: prepared.changes,
       theme: logger.theme,
       tokenLimit: ALWAYS_ON_TOKEN_LIMIT,
       columns: logger.columns,
+      ...(teamFragments > 0 ? { teamFragments } : {}),
     });
 
     if (choice === 'write') return { kind: 'write', setup, prepared };

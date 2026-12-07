@@ -15,26 +15,26 @@ const multipleDir = fileURLToPath(new URL('../fixtures/registry-invalid/multiple
 
 const SAMPLE_TEXT = [
   'architecture',
-  '  layered              Layered               One direction of dependencies.',
+  '  layered              Layered               bundled  One direction of dependencies.',
   '',
   'language',
-  '  typescript           TypeScript            TypeScript without strict compiler options.',
-  '  typescript-strict    TypeScript strict     Strict TypeScript for application and test code.',
+  '  typescript           TypeScript            bundled  TypeScript without strict compiler options.',
+  '  typescript-strict    TypeScript strict     bundled  Strict TypeScript for application and test code.',
   '',
   'framework',
-  '  nextjs-app-router    Next.js App Router    React Server Components by default.  next >=15',
-  '  nextjs-pages-router  Next.js Pages Router  Page-based Next.js routing.  next >=15',
+  '  nextjs-app-router    Next.js App Router    bundled  React Server Components by default.  next >=15',
+  '  nextjs-pages-router  Next.js Pages Router  bundled  Page-based Next.js routing.  next >=15',
   '',
   'library',
-  '  forms                Forms                 Form state and validation.',
-  '  shadcn               shadcn/ui             Accessible components from a local registry.',
-  '  tailwind             Tailwind CSS          Utility-first styling.  tailwindcss >=4',
-  '  vitest               Vitest                Unit tests on Vite.',
-  '  zustand              Zustand               Small client-side state.',
+  '  forms                Forms                 bundled  Form state and validation.',
+  '  shadcn               shadcn/ui             bundled  Accessible components from a local registry.',
+  '  tailwind             Tailwind CSS          bundled  Utility-first styling.  tailwindcss >=4',
+  '  vitest               Vitest                bundled  Unit tests on Vite.',
+  '  zustand              Zustand               bundled  Small client-side state.',
   '',
   'workflow',
-  '  new-feature          New feature           Plan and implement a feature.',
-  '  review-arch          Review architecture   Read-only architecture review.',
+  '  new-feature          New feature           bundled  Plan and implement a feature.',
+  '  review-arch          Review architecture   bundled  Read-only architecture review.',
 ].join('\n');
 
 const SAMPLE_JSON = [
@@ -45,6 +45,7 @@ const SAMPLE_JSON = [
     version: '1.0.0',
     description: 'One direction of dependencies.',
     appliesTo: {},
+    source: 'bundled',
   },
   {
     id: 'typescript',
@@ -53,6 +54,7 @@ const SAMPLE_JSON = [
     version: '1.0.0',
     description: 'TypeScript without strict compiler options.',
     appliesTo: {},
+    source: 'bundled',
   },
   {
     id: 'typescript-strict',
@@ -61,6 +63,7 @@ const SAMPLE_JSON = [
     version: '1.0.0',
     description: 'Strict TypeScript for application and test code.',
     appliesTo: {},
+    source: 'bundled',
   },
   {
     id: 'nextjs-app-router',
@@ -69,6 +72,7 @@ const SAMPLE_JSON = [
     version: '1.0.0',
     description: 'React Server Components by default.',
     appliesTo: { next: '>=15' },
+    source: 'bundled',
   },
   {
     id: 'nextjs-pages-router',
@@ -77,6 +81,7 @@ const SAMPLE_JSON = [
     version: '1.0.0',
     description: 'Page-based Next.js routing.',
     appliesTo: { next: '>=15' },
+    source: 'bundled',
   },
   {
     id: 'forms',
@@ -85,6 +90,7 @@ const SAMPLE_JSON = [
     version: '1.0.0',
     description: 'Form state and validation.',
     appliesTo: {},
+    source: 'bundled',
   },
   {
     id: 'shadcn',
@@ -93,6 +99,7 @@ const SAMPLE_JSON = [
     version: '1.0.0',
     description: 'Accessible components from a local registry.',
     appliesTo: {},
+    source: 'bundled',
   },
   {
     id: 'tailwind',
@@ -101,6 +108,7 @@ const SAMPLE_JSON = [
     version: '1.0.0',
     description: 'Utility-first styling.',
     appliesTo: { tailwindcss: '>=4' },
+    source: 'bundled',
   },
   {
     id: 'vitest',
@@ -109,6 +117,7 @@ const SAMPLE_JSON = [
     version: '1.0.0',
     description: 'Unit tests on Vite.',
     appliesTo: {},
+    source: 'bundled',
   },
   {
     id: 'zustand',
@@ -117,6 +126,7 @@ const SAMPLE_JSON = [
     version: '1.0.0',
     description: 'Small client-side state.',
     appliesTo: {},
+    source: 'bundled',
   },
   {
     id: 'new-feature',
@@ -125,6 +135,7 @@ const SAMPLE_JSON = [
     version: '1.0.0',
     description: 'Plan and implement a feature.',
     appliesTo: {},
+    source: 'bundled',
   },
   {
     id: 'review-arch',
@@ -133,6 +144,7 @@ const SAMPLE_JSON = [
     version: '1.0.0',
     description: 'Read-only architecture review.',
     appliesTo: {},
+    source: 'bundled',
   },
 ];
 
@@ -191,11 +203,11 @@ describe('list', () => {
     expect(result.stdout).toBe(
       [
         'library',
-        '  forms     Forms         Form state and validation.',
-        '  shadcn    shadcn/ui     Accessible components from a local registry.',
-        '  tailwind  Tailwind CSS  Utility-first styling.  tailwindcss >=4',
-        '  vitest    Vitest        Unit tests on Vite.',
-        '  zustand   Zustand       Small client-side state.',
+        '  forms     Forms         bundled  Form state and validation.',
+        '  shadcn    shadcn/ui     bundled  Accessible components from a local registry.',
+        '  tailwind  Tailwind CSS  bundled  Utility-first styling.  tailwindcss >=4',
+        '  vitest    Vitest        bundled  Unit tests on Vite.',
+        '  zustand   Zustand       bundled  Small client-side state.',
         '',
       ].join('\n'),
     );
@@ -242,10 +254,10 @@ describe('list', () => {
     expect(text.stdout).toBe(
       [
         'framework',
-        '  react-vite  React + Vite  React on Vite.  react >=19.0.0 <20, vite >=6',
+        '  react-vite  React + Vite  bundled  React on Vite.  react >=19.0.0 <20, vite >=6',
         '',
         'library',
-        '  plain       Plain         A fragment.',
+        '  plain       Plain         bundled  A fragment.',
         '',
       ].join('\n'),
     );

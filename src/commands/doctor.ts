@@ -12,6 +12,7 @@ import { findExistingAgentFiles, findLegacyFiles } from '../detect/existing-agen
 import { readPackageJson, resolveVersions } from '../detect/packages.js';
 import { findGitRoot } from '../detect/workspace.js';
 import {
+  checkTeamFragments,
   collectDoctorIssues,
   countBySeverity,
   doctorChecklist,
@@ -31,7 +32,8 @@ import { computeChanges, readProjectText, sharedFilesWithOutsideH1, type Change 
 import { findBlocks } from '../io/managed-block.js';
 import { MANIFEST_RECOVER_HINT, readManifest, type Manifest } from '../io/manifest.js';
 import { buildPlan } from '../plan/build-plan.js';
-import { loadRegistry, type Registry } from '../registry/load.js';
+import type { Registry } from '../registry/load.js';
+import type { TeamFragmentIssue } from '../registry/load-team.js';
 import {
   resolveSelection,
   type ProjectFacts,
@@ -42,12 +44,17 @@ import type { ProjectProfile } from '../types.js';
 import { underRail } from '../ui/brand.js';
 import type { Logger } from '../ui/logger.js';
 import { paintDoctorChecks, paintDoctorReport } from '../ui/paint.js';
+import {
+  loadProjectRegistry,
+  logTeamFragmentWarnings,
+} from './load-project-registry.js';
 // Inlined by tsdown — same source `init` uses for the manifest `cliVersion`.
 import pkg from '../../package.json' with { type: 'json' };
 
 export interface DoctorOptions {
   readonly stdout?: Writable;
   readonly registryDir?: string;
+  readonly now?: Date;
 }
 
 /**
@@ -56,7 +63,14 @@ export interface DoctorOptions {
  * `--agents` is ignored: the manifest is the saved selection.
  */
 export async function doctor(ctx: RunContext, logger: Logger, options: DoctorOptions = {}): Promise<number> {
-  const registry = options.registryDir === undefined ? await loadRegistry() : await loadRegistry(options.registryDir);
+  const loaded = await loadProjectRegistry({
+    projectRoot: ctx.cwd,
+    ...(options.registryDir === undefined ? {} : { registryDir: options.registryDir }),
+    ...(options.now === undefined ? {} : { now: options.now }),
+  });
+  logTeamFragmentWarnings(logger, loaded.warnings);
+  const registry = loaded.registry;
+  const teamErrors = loaded.errors;
   const root = ctx.cwd;
   let manifest: Manifest | null;
   try {
@@ -70,11 +84,17 @@ export async function doctor(ctx: RunContext, logger: Logger, options: DoctorOpt
         ctx,
         logger,
         options,
-        [manifestInvalidIssue(newerUnreadableManifestMessage(version), newerUnreadableManifestDoctorFix(version))],
+        [
+          ...teamFragmentDoctorIssues(teamErrors),
+          manifestInvalidIssue(newerUnreadableManifestMessage(version), newerUnreadableManifestDoctorFix(version)),
+        ],
         [formatCliVersionNotice(version, pkg.version)],
       );
     }
-    return finishDoctor(ctx, logger, options, [manifestInvalidIssue(error.message, MANIFEST_RECOVER_HINT)]);
+    return finishDoctor(ctx, logger, options, [
+      ...teamFragmentDoctorIssues(teamErrors),
+      manifestInvalidIssue(error.message, MANIFEST_RECOVER_HINT),
+    ]);
   }
   const versionNotice =
     manifest === null
@@ -83,10 +103,14 @@ export async function doctor(ctx: RunContext, logger: Logger, options: DoctorOpt
   const notices = versionNotice === undefined ? [] : [versionNotice];
   const issues =
     manifest === null
-      ? collectDoctorIssues(uninitializedInput(root, registry))
-      : await issuesForManifest(root, registry, manifest);
+      ? collectDoctorIssues(uninitializedInput(root, registry, teamErrors))
+      : await issuesForManifest(root, registry, manifest, teamErrors);
 
   return finishDoctor(ctx, logger, options, issues, notices);
+}
+
+function teamFragmentDoctorIssues(errors: readonly TeamFragmentIssue[]): DoctorIssue[] {
+  return checkTeamFragments(errors);
 }
 
 function finishDoctor(
@@ -121,7 +145,11 @@ function finishDoctor(
  * Validate the directory before reporting "Not initialized", so a monorepo
  * root still exits `1`. Other checks need a saved selection.
  */
-function uninitializedInput(root: string, registry: Registry) {
+function uninitializedInput(
+  root: string,
+  registry: Registry,
+  teamErrors: readonly TeamFragmentIssue[],
+) {
   detectProject(root, registry);
   return {
     initialized: false as const,
@@ -132,10 +160,16 @@ function uninitializedInput(root: string, registry: Registry) {
     warnings: [],
     legacyFiles: [],
     cliVersions: { running: pkg.version, manifest: pkg.version },
+    teamFragmentErrors: teamErrors,
   };
 }
 
-async function issuesForManifest(root: string, registry: Registry, manifest: Manifest): Promise<DoctorIssue[]> {
+async function issuesForManifest(
+  root: string,
+  registry: Registry,
+  manifest: Manifest,
+  teamErrors: readonly TeamFragmentIssue[],
+): Promise<DoctorIssue[]> {
   const detection = detectForDoctor(root, registry, manifest);
   const selection = selectionFrom(manifest);
   const resolved = resolveSelection(registry, selection, factsFor(detection));
@@ -156,6 +190,7 @@ async function issuesForManifest(root: string, registry: Registry, manifest: Man
     warnings: plan.warnings,
     legacyFiles: findLegacyFiles(root),
     cliVersions: { running: pkg.version, manifest: manifest.cliVersion },
+    teamFragmentErrors: teamErrors,
     ...(existing
       ? {
           language: {

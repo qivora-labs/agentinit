@@ -59,6 +59,7 @@ import {
 } from '../ui/saved-selection.js';
 import type { Theme } from '../ui/theme.js';
 import { resolveWithConflicts } from './resolve-conflicts.js';
+import { teamFragmentsLine } from './load-project-registry.js';
 import pkg from '../../package.json' with { type: 'json' };
 
 export interface SyncOptions {
@@ -238,7 +239,23 @@ export function emitSyncReport(
       : [],
     mode: result.profile.mode,
     fragmentChanges,
+    teamFragments: countResolvedTeamFragments(result.resolved, result.workflows),
   });
+}
+
+function countResolvedTeamFragments(
+  resolved: ResolvedSelection,
+  includeWorkflows: boolean,
+): number {
+  let count = 0;
+  for (const fragment of resolved.fragments) {
+    if (fragment.source === 'team') count += 1;
+  }
+  if (!includeWorkflows) return count;
+  for (const fragment of resolved.workflows) {
+    if (fragment.source === 'team') count += 1;
+  }
+  return count;
 }
 
 export function asSavedSelections(selections: Manifest['selections']): SavedSelections {
@@ -417,6 +434,7 @@ export async function applyPreparedWrite(input: {
       : [],
     mode: profile.mode,
     fragmentChanges: undefined,
+    teamFragments: countResolvedTeamFragments(resolved, workflows),
   });
 }
 
@@ -756,6 +774,7 @@ interface AppliedReportInput {
   readonly mode: ProjectProfile['mode'];
   /** `undefined` omits the field from `--json` (init). */
   readonly fragmentChanges: readonly FragmentChange[] | undefined;
+  readonly teamFragments: number;
 }
 
 function reportApplied(
@@ -764,8 +783,17 @@ function reportApplied(
   options: SyncOptions,
   input: AppliedReportInput,
 ): number {
-  const { plan, report, notices, greenfieldSteps, agents, workflows, mode, fragmentChanges } =
-    input;
+  const {
+    plan,
+    report,
+    notices,
+    greenfieldSteps,
+    agents,
+    workflows,
+    mode,
+    fragmentChanges,
+    teamFragments,
+  } = input;
   const listed = fragmentChanges ?? [];
   const files = report.map(reportFile);
   const hasFileWork = files.some((file) => file.action !== 'unchanged');
@@ -793,6 +821,7 @@ function reportApplied(
       workflows,
       mode,
       listed,
+      teamFragments,
     );
     return SUCCESS;
   }
@@ -810,6 +839,8 @@ function reportApplied(
     if (diffs.length > 0) logger.info(diffs);
   }
   for (const notice of notices) logger.warn(notice);
+  const teamLine = teamFragmentsLine(teamFragments);
+  if (teamLine !== undefined) logger.info(teamLine);
   const ruleUpdates = formatRuleUpdates(listed);
   if (ruleUpdates !== undefined) logger.info(ruleUpdates);
   for (const step of greenfieldSteps) logger.step(step);
@@ -833,6 +864,7 @@ function printTtyReport(
   workflows: readonly { readonly id: string; readonly order: number }[],
   mode: ProjectProfile['mode'],
   fragmentChanges: readonly FragmentChange[],
+  teamFragments: number,
 ): void {
   const theme = logger.theme;
   const files = report.map(reportFile);
@@ -857,10 +889,16 @@ function printTtyReport(
     });
     blocks.push(tokens);
 
+    const teamLine = teamFragmentsLine(teamFragments);
+    if (teamLine !== undefined) blocks.push(teamLine);
+
     if (ctx.dryRun) {
       const diffs = formatDiffs(files, theme);
       if (diffs.length > 0) blocks.push(diffs);
     }
+  } else {
+    const teamLine = teamFragmentsLine(teamFragments);
+    if (teamLine !== undefined) blocks.push(teamLine);
   }
 
   for (const notice of notices) blocks.push(theme.warn(notice));

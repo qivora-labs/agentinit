@@ -5,6 +5,7 @@ import {
   checkFragmentPackages,
   checkLanguageChange,
   checkLegacy,
+  checkTeamFragments,
   checkUnselected,
   cliVersionsDiffer,
   collectDoctorIssues,
@@ -51,6 +52,45 @@ describe('collectDoctorIssues', () => {
     ).toEqual([
       { kind: 'not-initialized', severity: 'error', message: 'Not initialized', fix: FIX },
     ]);
+  });
+
+  it('reports team-fragment-invalid with Not initialized and keeps other checks when initialized', () => {
+    const teamError = {
+      path: '.agentinit/fragments/broken.md',
+      message: 'version: must be valid semver',
+    };
+    expect(
+      collectDoctorIssues({
+        initialized: false,
+        changes: [],
+        unselected: [],
+        fragments: [],
+        packages: {},
+        warnings: [],
+        legacyFiles: [],
+        cliVersions: SAME_VERSIONS,
+        teamFragmentErrors: [teamError],
+      }),
+    ).toEqual([
+      ...checkTeamFragments([teamError]),
+      { kind: 'not-initialized', severity: 'error', message: 'Not initialized', fix: FIX },
+    ]);
+
+    const initialized = collectDoctorIssues({
+      initialized: true,
+      changes: [{ kind: 'update', path: 'AGENTS.md' }],
+      unselected: [],
+      fragments: [],
+      packages: {},
+      warnings: [],
+      legacyFiles: [],
+      cliVersions: SAME_VERSIONS,
+      teamFragmentErrors: [teamError],
+    });
+    expect(initialized.some((issue) => issue.kind === 'team-fragment-invalid')).toBe(true);
+    expect(initialized.some((issue) => issue.kind === 'outdated' || issue.kind === 'rules-update')).toBe(
+      true,
+    );
   });
 
   it('does not report a project with no supported framework', () => {

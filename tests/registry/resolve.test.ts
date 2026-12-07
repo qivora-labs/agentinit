@@ -601,6 +601,42 @@ describe('suggestFragments (bundled registry)', () => {
   });
 });
 
+describe('suggestFragments (team fragments)', () => {
+  it('auto-selects team framework/library fragments without detect', async () => {
+    const bundled = await registryPromise;
+    const team = parseFragment(
+      `---
+id: team-conventions
+name: Team Conventions
+category: library
+version: 1.0.0
+order: 40
+description: Team conventions.
+scope: always
+---
+## Boundary
+text
+`,
+      '.agentinit/fragments/team-conventions.md',
+      { source: 'team' },
+    );
+    const fragments = [...bundled.fragments, team];
+    const registry: Registry = {
+      fragments,
+      byId: new Map(fragments.map((fragment) => [fragment.meta.id, fragment])),
+      byCategory(category) {
+        return fragments.filter((fragment) => fragment.meta.category === category);
+      },
+    };
+
+    expect(suggestFragments(registry, { packages: {}, files: [] })).toEqual({
+      frameworks: [],
+      libraries: ['team-conventions'],
+      notices: [],
+    });
+  });
+});
+
 describe('resolveSelection', () => {
   it.each(resolveCases)('$name', async (testCase) => {
     expectResolved(await registryPromise, testCase);

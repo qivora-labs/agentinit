@@ -8,7 +8,7 @@ import { SUCCESS } from '../exit-codes.js';
 import { applyRemoveAll, type ApplyReportEntry } from '../io/apply.js';
 import { computeRemoveChanges } from '../io/changes.js';
 import { readManifest, type Manifest } from '../io/manifest.js';
-import { loadRegistry, type Registry } from '../registry/load.js';
+import type { Registry } from '../registry/load.js';
 import { matchFragmentIds } from '../registry/match-ids.js';
 import type { Fragment } from '../registry/parse.js';
 import { fragmentName } from '../ui/catalog.js';
@@ -17,6 +17,11 @@ import { paintFileTree } from '../ui/paint.js';
 import { createClackPrompter, type Prompter } from '../ui/prompter.js';
 import { formatDiffs, formatFileTree, type ReportFile } from '../ui/report.js';
 import type { SavedSelections } from '../ui/saved-selection.js';
+import {
+  loadProjectRegistry,
+  logTeamFragmentWarnings,
+  requireValidTeamRegistry,
+} from './load-project-registry.js';
 import {
   asSavedSelections,
   emitSyncReport,
@@ -78,10 +83,13 @@ async function removeIds(
   ids: readonly string[],
   options: RemoveOptions,
 ): Promise<number> {
-  const registry =
-    options.registryDir === undefined
-      ? await loadRegistry()
-      : await loadRegistry(options.registryDir);
+  const loaded = await loadProjectRegistry({
+    projectRoot: ctx.cwd,
+    ...(options.registryDir === undefined ? {} : { registryDir: options.registryDir }),
+    ...(options.now === undefined ? {} : { now: options.now }),
+  });
+  const registry = requireValidTeamRegistry(loaded);
+  logTeamFragmentWarnings(logger, loaded.warnings);
 
   let manifest: Manifest | null;
   try {
@@ -186,6 +194,8 @@ async function removeAll(
   options: RemoveOptions,
 ): Promise<number> {
   const root = ctx.cwd;
+  // Teardown must succeed even with broken team fragments still on disk.
+
   let manifest: Awaited<ReturnType<typeof readManifest>>;
   try {
     manifest = await readManifest(root, pkg.version);

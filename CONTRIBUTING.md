@@ -35,6 +35,8 @@ Hand-written agent docs for this repo: [`AGENTS.md`](AGENTS.md) and [`ARCHITECTU
 4. **Check** — `pnpm registry:check`
 5. **Open a PR** — one fragment (or a small related set) per PR. `registry/` changes need CODEOWNERS review.
 
+Team fragments in a user's `.agentinit/fragments/` use the same registry schema and content checks as bundled fragments (with optional `sources` / `verifiedAt`). When contributing to `registry/`, the rules below still apply in full.
+
 ### Rules for fragments (PRD §10)
 
 1. **No CLI code required** — a library or framework is one `.md` under `registry/` with valid frontmatter.
