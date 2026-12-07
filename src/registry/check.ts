@@ -428,7 +428,10 @@ function placeholderProblems(fragment: Fragment): RegistryProblem[] {
 }
 
 function freshnessProblem(fragment: Fragment, today: string): RegistryProblem | undefined {
+  // Team fragments skip the six-month warning even when verifiedAt is set.
+  if (fragment.source === 'team') return undefined;
   const verifiedAt = fragment.meta.verifiedAt;
+  if (verifiedAt === undefined) return undefined;
   if (addCalendarMonths(verifiedAt, FRESHNESS_MONTHS) < today) {
     return problem(fragment, 'warning', `verifiedAt ${verifiedAt} is older than 6 months`);
   }

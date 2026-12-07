@@ -100,7 +100,7 @@ Size: **S** ≈ under 1 hour of agent work · **M** ≈ 1–3 hours · **L** ≈
 | [T78](T78-update-command.md) | `update` command | M14 | T77 | M | done |
 | [T79](T79-add-command.md) | `add <id...>` command | M14 | T77 | M | done |
 | [T80](T80-remove-ids.md) | `remove <id...>` | M14 | T77 | M | done |
-| [T81](T81-team-fragments-load.md) | Team fragments: load, validate, and merge | M15 | — | M | todo |
+| [T81](T81-team-fragments-load.md) | Team fragments: load, validate, and merge | M15 | — | M | done |
 | [T82](T82-team-fragments-commands.md) | Team fragments in `init`, `doctor`, and `list` | M15 | T81 | M | todo |
 | [T83](T83-project-domain-block.md) | User-owned `project-domain` block | M15 | — | M | todo |
 | [T84](T84-doctor-version-aware-missing.md) | Version-aware `missing` for new outputs | M15 | — | S | todo |

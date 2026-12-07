@@ -1,14 +1,33 @@
 import { parse as parseYaml } from 'yaml';
 import type { ZodError } from 'zod';
 import { AgentInitError } from '../errors.js';
-import { fragmentMetaSchema, type Fragment } from './schema.js';
+import {
+  fragmentMetaSchema,
+  teamFragmentMetaSchema,
+  type Fragment,
+  type FragmentSource,
+} from './schema.js';
 
 const OPENING_FENCE = /^---\r?\n/;
 const FRONTMATTER = /^(?:([\s\S]*?)\r?\n)?---(?:\r?\n|$)([\s\S]*)$/;
 const SECTION_HEADING = /^## (?!#)(.*)$/;
 const CODE_FENCE = /^ {0,3}(?:`{3,}|~{3,})/;
 
-export type { Fragment, FragmentMeta, RuleFragmentMeta, WorkflowFragmentMeta } from './schema.js';
+export type {
+  Fragment,
+  FragmentMeta,
+  FragmentSource,
+  RuleFragmentMeta,
+  WorkflowFragmentMeta,
+} from './schema.js';
+
+export interface ParseFragmentOptions {
+  /**
+   * `bundled` (default) requires `sources` and `verifiedAt`.
+   * `team` makes those fields optional.
+   */
+  readonly source?: FragmentSource;
+}
 
 /**
  * `##` headings inside a fence stay in the parent section. Duplicate headings
@@ -88,15 +107,21 @@ export function omitSection(body: string, title: string): string {
   return kept.join('\n').trim();
 }
 
-export function parseFragment(text: string, sourcePath: string): Fragment {
+export function parseFragment(
+  text: string,
+  sourcePath: string,
+  options: ParseFragmentOptions = {},
+): Fragment {
+  const source = options.source ?? 'bundled';
   const normalized = text.replace(/^\uFEFF/, '');
   const split = splitFrontmatter(normalized, sourcePath);
   const data = readFrontmatter(split.raw, sourcePath);
-  const result = fragmentMetaSchema.safeParse(data);
+  const schema = source === 'team' ? teamFragmentMetaSchema : fragmentMetaSchema;
+  const result = schema.safeParse(data);
   if (!result.success) {
     throw new AgentInitError(formatIssues(sourcePath, result.error));
   }
-  return { meta: result.data, body: split.body, sourcePath };
+  return { meta: result.data, body: split.body, sourcePath, source };
 }
 
 function splitFrontmatter(text: string, sourcePath: string): { raw: string; body: string } {

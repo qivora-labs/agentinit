@@ -191,6 +191,20 @@ describe('remove --all', () => {
     expect(await listFiles(dir)).not.toContain(MANIFEST_PATH);
   });
 
+  it('keeps .agentinit/ when team fragments remain after --all', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
+    const teamFile = path.join(dir, '.agentinit/fragments', 'team-note.md');
+    await mkdir(path.dirname(teamFile), { recursive: true });
+    await writeFile(teamFile, '# team owned\n');
+
+    const result = await runCli(['remove', '--all', '--yes', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    expect(await readFile(teamFile, 'utf8')).toBe('# team owned\n');
+    expect(await listFiles(dir)).not.toContain(MANIFEST_PATH);
+    expect(await listFiles(dir)).toContain('.agentinit/fragments/team-note.md');
+  });
+
   it('writes nothing on --dry-run', async () => {
     const dir = await temp.copyFixture('next15-src');
     expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);

@@ -167,7 +167,8 @@ export async function applyChanges(
 /**
  * Delete every owned file and managed block from a remove plan. Edited entries
  * prompt (or follow `--yes` / `--force`). Then drop the manifest and
- * `.agentinit/.gitignore`, keeping `.agentinit/backups/` when it still holds files.
+ * `.agentinit/.gitignore`, keeping `.agentinit/` when it still holds files
+ * (backups or team `fragments/`).
  */
 export async function applyRemoveAll(
   root: string,
@@ -740,7 +741,8 @@ async function commit(
 
 /**
  * Same atomic staging as `commit`, then delete the manifest and gitignore.
- * Keeps `.agentinit/backups/` when it still has files; otherwise removes `.agentinit/`.
+ * Keeps `.agentinit/` when anything remains (backups or team fragments);
+ * otherwise removes it. Returns the backups path when backups were kept.
  */
 async function commitRemove(
   root: string,
@@ -800,7 +802,10 @@ async function rmOwned(root: string, relPath: string): Promise<void> {
 }
 
 async function finishAgentinitDir(root: string): Promise<string | undefined> {
-  if (await backupsDirHasFiles(root)) return BACKUPS_DIR;
+  const hasBackups = await backupsDirHasFiles(root);
+  if (await agentinitDirHasFiles(root)) {
+    return hasBackups ? BACKUPS_DIR : undefined;
+  }
   try {
     await rm(resolveProjectPath(root, AGENTINIT_DIR), { recursive: true, force: true });
   } catch (error) {
@@ -812,6 +817,10 @@ async function finishAgentinitDir(root: string): Promise<string | undefined> {
 async function backupsDirHasFiles(root: string): Promise<boolean> {
   const abs = resolveProjectPath(root, BACKUPS_DIR);
   return hasFilesRecursive(abs);
+}
+
+async function agentinitDirHasFiles(root: string): Promise<boolean> {
+  return hasFilesRecursive(resolveProjectPath(root, AGENTINIT_DIR));
 }
 
 async function hasFilesRecursive(dir: string): Promise<boolean> {
