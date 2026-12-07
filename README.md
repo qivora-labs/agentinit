@@ -202,6 +202,10 @@ npx @agentinit/cli add zustand     # add fragments to the saved selection
 
 Detected a library you don't want rules for? Run `remove <id>`, or run `init`, choose *Customize*, and deselect it. agentinit records the id under `selections.excluded` in `.agentinit/manifest.json`. Re-runs won't add it back and `doctor` won't report it. Select it again in *Customize*, or run `add <id>`, to undo. `--yes` never changes the excluded list on its own.
 
+### Team fragments
+
+Add project-local rules under `.agentinit/fragments/<id>.md` (flat layout; `category` comes from frontmatter). They use the same frontmatter schema as bundled registry fragments (`sources` / `verifiedAt` optional), compile to every selected agent, and appear in `list` with a `source` of `team` or `replaces bundled`. A team framework/library fragment without `detect` is selected automatically; ones with `detect` follow the usual package/file matching. Invalid team files make write commands exit `1`; `doctor` reports `team-fragment-invalid` and still runs the other checks on the valid ones. Edit a team fragment and re-run `init` or `update` when `doctor` reports `outdated`.
+
 ### `doctor` in CI
 
 `doctor` checks the manifest, managed files, detected packages, package versions, token budget, and legacy rule files. It never writes.
@@ -210,7 +214,7 @@ Each issue is an **error** or a **warning**. Only errors exit `2`:
 
 | Severity | Exit | Issues |
 | :--- | :---: | :--- |
-| Error | `2` | No manifest; a generated file or block that is missing, edited, outdated, unmanaged, or stale; a detected fragment that isn't selected or excluded (when CLI versions match); a selected fragment whose package was removed or whose version left the fragment's range |
+| Error | `2` | No manifest; invalid team fragment (`team-fragment-invalid`); a generated file or block that is missing, edited, outdated, unmanaged, or stale; a detected fragment that isn't selected or excluded (when CLI versions match); a selected fragment whose package was removed or whose version left the fragment's range |
 | Warning | `0` | Generated rules that differ because another CLI version wrote them (`rules-update`); a matching fragment not selected under a different CLI version (`unselected`); legacy `.cursorrules` / `.windsurfrules` still present; always-on content over the 1,500-token budget |
 
 ```text
@@ -219,7 +223,7 @@ Legacy files
     Fix: Remove .cursorrules if you no longer need it.
 ```
 
-`doctor --json` adds `severity` to each issue, and `ok` is `true` when there are no errors.
+`doctor --json` adds `severity` to each issue (including `team-fragment-invalid`), and `ok` is `true` when there are no errors.
 
 ```yaml
 # .github/workflows/agentinit-doctor.yml

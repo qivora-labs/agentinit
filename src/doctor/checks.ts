@@ -29,6 +29,7 @@ export function editedFix(change: Pick<DriftChange, 'path' | 'blockId'>): string
 export const DOCTOR_ISSUE_KINDS = [
   'not-initialized',
   'manifest-invalid',
+  'team-fragment-invalid',
   'missing',
   'edited',
   'outdated',
@@ -94,6 +95,7 @@ const CHECK_LABEL: Record<DoctorCheckId, string> = {
 const CHECK_FOR_KIND: Record<DoctorIssueKind, DoctorCheckId> = {
   'not-initialized': 'manifest',
   'manifest-invalid': 'manifest',
+  'team-fragment-invalid': 'manifest',
   missing: 'managed-files',
   edited: 'managed-files',
   outdated: 'managed-files',
@@ -117,6 +119,7 @@ const CHECK_FOR_KIND: Record<DoctorIssueKind, DoctorCheckId> = {
 const SEVERITY_FOR_KIND = {
   'not-initialized': 'error',
   'manifest-invalid': 'error',
+  'team-fragment-invalid': 'error',
   missing: 'error',
   edited: 'error',
   outdated: 'error',
@@ -135,6 +138,7 @@ function severityFor(kind: DoctorIssueKind): DoctorSeverity {
   switch (kind) {
     case 'not-initialized':
     case 'manifest-invalid':
+    case 'team-fragment-invalid':
     case 'missing':
     case 'edited':
     case 'outdated':
@@ -198,6 +202,11 @@ export interface DoctorLanguageInput {
   readonly detected: Language;
 }
 
+export interface TeamFragmentProblem {
+  readonly path: string;
+  readonly message: string;
+}
+
 export interface DoctorInput {
   readonly initialized: boolean;
   readonly changes: readonly DriftChange[];
@@ -208,11 +217,14 @@ export interface DoctorInput {
   readonly legacyFiles: readonly string[];
   readonly cliVersions: DoctorCliVersions;
   readonly language?: DoctorLanguageInput;
+  /** Invalid `.agentinit/fragments` files; other checks still use valid team fragments. */
+  readonly teamFragmentErrors?: readonly TeamFragmentProblem[];
 }
 
 const GROUP_TITLE: Record<DoctorIssueKind, string> = {
   'not-initialized': 'Not initialized',
   'manifest-invalid': 'Invalid manifest',
+  'team-fragment-invalid': 'Invalid team fragment',
   missing: 'Missing',
   edited: 'Edited',
   outdated: 'Out of date',
@@ -227,14 +239,18 @@ const GROUP_TITLE: Record<DoctorIssueKind, string> = {
   'legacy-file': 'Legacy files',
 };
 
+const TEAM_FRAGMENT_FIX = 'Fix the team fragment file, then re-run `npx @agentinit/cli doctor`.';
+
 /**
  * A project with no supported framework is not an issue (PRD §3.6).
  * An empty framework list is simply omitted; nothing here turns that into an issue.
  * Without a manifest, later checks are skipped so every detected package is not reported.
  */
 export function collectDoctorIssues(input: DoctorInput): DoctorIssue[] {
-  if (!input.initialized) return [notInitializedIssue()];
+  const teamIssues = checkTeamFragments(input.teamFragmentErrors ?? []);
+  if (!input.initialized) return [...teamIssues, notInitializedIssue()];
   return [
+    ...teamIssues,
     ...checkChanges(input.changes, input.cliVersions),
     ...checkUnselected(input.unselected, input.cliVersions),
     ...checkLanguageChange(input.language),
@@ -275,17 +291,24 @@ export function countBySeverity(issues: readonly DoctorIssue[]): {
  * Without a manifest, later checks never ran — list only the failed manifest row.
  */
 export function doctorChecklist(issues: readonly DoctorIssue[]): DoctorCheck[] {
-  // Without a usable manifest, later checks never ran — list only the failed row.
-  const manifestOnly = issues.filter(
+  // Without a usable manifest, later checks never ran — list only the failed row
+  // (plus any team-fragment-invalid issues under the same check group).
+  const blocking = issues.filter(
     (issue) => issue.kind === 'not-initialized' || issue.kind === 'manifest-invalid',
   );
-  if (manifestOnly.length > 0) {
+  if (blocking.length > 0) {
+    const manifestIssues = issues.filter(
+      (issue) =>
+        issue.kind === 'not-initialized' ||
+        issue.kind === 'manifest-invalid' ||
+        issue.kind === 'team-fragment-invalid',
+    );
     return [
       {
         id: 'manifest',
         label: CHECK_LABEL.manifest,
         ok: false,
-        issues: manifestOnly,
+        issues: manifestIssues,
       },
     ];
   }
@@ -344,6 +367,19 @@ export function notInitializedIssue(): DoctorIssue {
 /** Corrupt or unreadable manifest; `detail` is the parse/read error message. */
 export function manifestInvalidIssue(detail: string, fix: string): DoctorIssue {
   return issue('manifest-invalid', { message: detail, fix });
+}
+
+/** One issue per invalid `.agentinit/fragments` file (PRD §6.5). */
+export function checkTeamFragments(
+  errors: readonly TeamFragmentProblem[],
+): DoctorIssue[] {
+  return errors.map((error) =>
+    issue('team-fragment-invalid', {
+      path: error.path,
+      message: error.message,
+      fix: TEAM_FRAGMENT_FIX,
+    }),
+  );
 }
 
 export function checkChanges(

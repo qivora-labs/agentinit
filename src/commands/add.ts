@@ -6,7 +6,7 @@ import type { DetectionResult } from '../detect/index.js';
 import { INIT_FIX } from '../doctor/checks.js';
 import { AgentInitError, NewerUnreadableManifestError } from '../errors.js';
 import { readManifest, type Manifest } from '../io/manifest.js';
-import { loadRegistry, type Registry } from '../registry/load.js';
+import type { Registry } from '../registry/load.js';
 import { matchFragmentIds } from '../registry/match-ids.js';
 import type { Fragment } from '../registry/parse.js';
 import {
@@ -19,6 +19,11 @@ import { fragmentName } from '../ui/catalog.js';
 import type { Logger } from '../ui/logger.js';
 import type { Prompter } from '../ui/prompter.js';
 import type { SavedSelections } from '../ui/saved-selection.js';
+import {
+  loadProjectRegistry,
+  logTeamFragmentWarnings,
+  requireValidTeamRegistry,
+} from './load-project-registry.js';
 import {
   asSavedSelections,
   detectForSync,
@@ -78,10 +83,13 @@ export async function add(
     throw new AgentInitError('Specify at least one fragment id to add.');
   }
 
-  const registry =
-    options.registryDir === undefined
-      ? await loadRegistry()
-      : await loadRegistry(options.registryDir);
+  const loaded = await loadProjectRegistry({
+    projectRoot: ctx.cwd,
+    ...(options.registryDir === undefined ? {} : { registryDir: options.registryDir }),
+    ...(options.now === undefined ? {} : { now: options.now }),
+  });
+  const registry = requireValidTeamRegistry(loaded);
+  logTeamFragmentWarnings(logger, loaded.warnings);
 
   let manifest: Manifest | null;
   try {

@@ -265,9 +265,17 @@ async function dispatch(
     case 'init':
       return await init(ctx, logger, { ...writeOpts, ...registryOpts });
     case 'list':
-      return await list(ctx, logger, { ...listOptions(io), ...registryOpts });
+      return await list(ctx, logger, {
+        ...listOptions(io),
+        ...registryOpts,
+        ...(io.now === undefined ? {} : { now: io.now }),
+      });
     case 'doctor':
-      return await doctor(ctx, logger, { stdout: io.stdout, ...registryOpts });
+      return await doctor(ctx, logger, {
+        stdout: io.stdout,
+        ...registryOpts,
+        ...(io.now === undefined ? {} : { now: io.now }),
+      });
     case 'remove':
       return await remove(ctx, logger, {
         ...writeOpts,

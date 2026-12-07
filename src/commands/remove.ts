@@ -8,7 +8,7 @@ import { SUCCESS } from '../exit-codes.js';
 import { applyRemoveAll, type ApplyReportEntry } from '../io/apply.js';
 import { computeRemoveChanges } from '../io/changes.js';
 import { readManifest, type Manifest } from '../io/manifest.js';
-import { loadRegistry, type Registry } from '../registry/load.js';
+import type { Registry } from '../registry/load.js';
 import { matchFragmentIds } from '../registry/match-ids.js';
 import type { Fragment } from '../registry/parse.js';
 import { fragmentName } from '../ui/catalog.js';
@@ -17,6 +17,11 @@ import { paintFileTree } from '../ui/paint.js';
 import { createClackPrompter, type Prompter } from '../ui/prompter.js';
 import { formatDiffs, formatFileTree, type ReportFile } from '../ui/report.js';
 import type { SavedSelections } from '../ui/saved-selection.js';
+import {
+  loadProjectRegistry,
+  logTeamFragmentWarnings,
+  requireValidTeamRegistry,
+} from './load-project-registry.js';
 import {
   asSavedSelections,
   emitSyncReport,
@@ -78,10 +83,13 @@ async function removeIds(
   ids: readonly string[],
   options: RemoveOptions,
 ): Promise<number> {
-  const registry =
-    options.registryDir === undefined
-      ? await loadRegistry()
-      : await loadRegistry(options.registryDir);
+  const loaded = await loadProjectRegistry({
+    projectRoot: ctx.cwd,
+    ...(options.registryDir === undefined ? {} : { registryDir: options.registryDir }),
+    ...(options.now === undefined ? {} : { now: options.now }),
+  });
+  const registry = requireValidTeamRegistry(loaded);
+  logTeamFragmentWarnings(logger, loaded.warnings);
 
   let manifest: Manifest | null;
   try {
@@ -114,8 +122,11 @@ async function removeIds(
 
 /**
  * Validate ids and compute the selection transform. Throws before any write
- * when an id is unknown, the wrong category, or still required by a selected
- * fragment that is not also being removed.
+ * when an id is unknown (and not a sticky saved selection), the wrong category,
+ * or still required by a selected fragment that is not also being removed.
+ *
+ * A sticky id that left the registry (deleted team file) can still be removed
+ * from the manifest so projects are not stuck on `Unknown fragment`.
  */
 export function planRemovals(
   registry: Registry,
@@ -123,27 +134,35 @@ export function planRemovals(
   ids: readonly string[],
 ): RemovePlan {
   const matched = matchFragmentIds(registry, ids);
-  const fragments: Fragment[] = [];
+  const removable: { readonly id: string; readonly category: 'framework' | 'library' }[] = [];
   for (const result of matched) {
     if (result.kind === 'unknown') {
-      throw unknownFragmentError(result.id, result.suggestion);
+      const category = stickyRemovableCategory(saved, result.id);
+      if (category === undefined) {
+        throw unknownFragmentError(result.id, result.suggestion);
+      }
+      removable.push({ id: result.id, category });
+      continue;
     }
-    assertRemovableCategory(result.fragment);
-    fragments.push(result.fragment);
+    removable.push({
+      id: result.fragment.meta.id,
+      category: removableCategory(result.fragment),
+    });
   }
 
   const selected = selectedIds(saved);
   const excluded = new Set(saved.excluded);
   const notSelected: string[] = [];
   const toRemoveSet = new Set<string>();
+  const categoryById = new Map<string, 'framework' | 'library'>();
 
-  for (const fragment of fragments) {
-    const id = fragment.meta.id;
-    if (!selected.has(id) || excluded.has(id)) {
-      notSelected.push(id);
+  for (const entry of removable) {
+    if (!selected.has(entry.id) || excluded.has(entry.id)) {
+      notSelected.push(entry.id);
       continue;
     }
-    toRemoveSet.add(id);
+    toRemoveSet.add(entry.id);
+    categoryById.set(entry.id, entry.category);
   }
 
   assertNoOrphanDependents(registry, saved, toRemoveSet);
@@ -151,10 +170,9 @@ export function planRemovals(
   const frameworks: string[] = [];
   const libraries: string[] = [];
   for (const id of toRemoveSet) {
-    const fragment = registry.byId.get(id);
-    if (fragment === undefined) continue;
-    if (fragment.meta.category === 'framework') frameworks.push(id);
-    else if (fragment.meta.category === 'library') libraries.push(id);
+    const category = categoryById.get(id);
+    if (category === 'framework') frameworks.push(id);
+    else if (category === 'library') libraries.push(id);
   }
 
   return {
@@ -163,6 +181,16 @@ export function planRemovals(
     libraries: libraries.sort(compareText),
     toRemove: [...toRemoveSet].sort(compareText),
   };
+}
+
+/** Category for a sticky saved id that is no longer in the registry. */
+function stickyRemovableCategory(
+  saved: SavedSelections,
+  id: string,
+): 'framework' | 'library' | undefined {
+  if (saved.frameworks.includes(id)) return 'framework';
+  if (saved.libraries.includes(id)) return 'library';
+  return undefined;
 }
 
 export function applyRemoveTransform(saved: SavedSelections, plan: RemovePlan): SavedSelections {
@@ -186,6 +214,8 @@ async function removeAll(
   options: RemoveOptions,
 ): Promise<number> {
   const root = ctx.cwd;
+  // Teardown must succeed even with broken team fragments still on disk.
+
   let manifest: Awaited<ReturnType<typeof readManifest>>;
   try {
     manifest = await readManifest(root, pkg.version);
@@ -311,12 +341,12 @@ function assertNoOrphanDependents(
   throw new AgentInitError(`Cannot remove ${clauses.join('; cannot remove ')}.`);
 }
 
-function assertRemovableCategory(fragment: Fragment): void {
+function removableCategory(fragment: Fragment): 'framework' | 'library' {
   const category = fragment.meta.category;
   switch (category) {
     case 'framework':
     case 'library':
-      return;
+      return category;
     case 'language':
     case 'architecture':
       throw new AgentInitError(

@@ -126,6 +126,7 @@ export function suggestFragments(registry: Registry, facts: ProjectFacts): Sugge
   const libraries: string[] = [];
   const notices: RegistryNotice[] = [...ambiguousNotices];
   const matchedPackages = new Set<string>();
+  const selected = new Set<string>();
 
   for (const fragment of kept) {
     const meta = detectableMeta(fragment);
@@ -134,6 +135,21 @@ export function suggestFragments(registry: Registry, facts: ProjectFacts): Sugge
     for (const notice of versionNoticesFor(meta, facts.packages)) notices.push(notice);
     if (meta.category === 'framework') frameworks.push(meta.id);
     else libraries.push(meta.id);
+    selected.add(meta.id);
+  }
+
+  // Team framework/library fragments without detect are selected on purpose
+  // (PRD §4.4); ones with detect follow the same matching rules as bundled.
+  for (const fragment of registry.fragments) {
+    if (fragment.source !== 'team') continue;
+    const meta = ruleMeta(fragment);
+    if (meta === undefined) continue;
+    if (meta.category !== 'framework' && meta.category !== 'library') continue;
+    if (meta.detect !== undefined) continue;
+    if (selected.has(meta.id)) continue;
+    if (meta.category === 'framework') frameworks.push(meta.id);
+    else libraries.push(meta.id);
+    selected.add(meta.id);
   }
 
   for (const [name, notice] of unsupportedByPackage) {

@@ -110,6 +110,23 @@ describe('planRemovals', () => {
     expect(plan.toRemove).toEqual([]);
   });
 
+  it('removes a sticky saved id that left the registry', () => {
+    const plan = planRemovals(
+      removeRegistry,
+      saved({ libraries: ['tailwind', 'gone-team-rule'] }),
+      ['gone-team-rule'],
+    );
+    expect(plan.toRemove).toEqual(['gone-team-rule']);
+    expect(plan.libraries).toEqual(['gone-team-rule']);
+    expect(plan.notSelected).toEqual([]);
+  });
+
+  it('still rejects an unknown id that was never selected', () => {
+    expect(() => planRemovals(removeRegistry, saved({ libraries: ['tailwind'] }), ['gone-team-rule'])).toThrow(
+      /Unknown fragment "gone-team-rule"/u,
+    );
+  });
+
   it('treats an excluded id as not selected', () => {
     const plan = planRemovals(
       removeRegistry,

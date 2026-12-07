@@ -3,6 +3,7 @@ import {
   draftWithSavedSelections,
   formatSelectionChanges,
   pruneExcluded,
+  pruneRegistryIds,
   selectionsMatchDetection,
   updateExcluded,
 } from '../../src/ui/saved-selection.js';
@@ -114,6 +115,15 @@ describe('updateExcluded', () => {
         selected: ['vitest'],
       }),
     ).toEqual(['zustand']);
+  });
+});
+
+describe('pruneRegistryIds', () => {
+  it('keeps known ids and lists dropped ones', () => {
+    expect(pruneRegistryIds(['zustand', 'gone-lib', 'vitest'], registry)).toEqual({
+      kept: ['vitest', 'zustand'],
+      dropped: ['gone-lib'],
+    });
   });
 });
 
