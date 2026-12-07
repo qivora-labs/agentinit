@@ -56,6 +56,13 @@ describe('team fragments in commands', () => {
     const dir = await temp.copyFixture('next15-src');
     await writeTeamFragment(dir, 'team-conventions', teamLibrary());
 
+    const listed = await runCli(['list', '--category', 'library', '--json', '--cwd', dir]);
+    expect(listed.code).toBe(0);
+    const entries = JSON.parse(listed.stdout) as { id: string; source: string }[];
+    expect(entries.find((entry) => entry.id === 'team-conventions')).toEqual(
+      expect.objectContaining({ id: 'team-conventions', source: 'team' }),
+    );
+
     const result = await runCli(['init', '--yes', '--cwd', dir]);
     expect(result.code).toBe(0);
     expect(result.stdout + result.stderr).toMatch(/Including 1 team fragment/u);
@@ -194,5 +201,26 @@ describe('team fragments in commands', () => {
     const afterAdd = await readManifest(dir, pkg.version);
     expect(afterAdd?.selections.libraries).toContain('team-conventions');
     expect(afterAdd?.selections.excluded).not.toContain('team-conventions');
+  });
+
+  it('still completes remove --all when a team fragment file is invalid', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
+
+    await writeTeamFragment(dir, 'broken-team', {
+      id: 'broken-team',
+      name: 'Broken',
+      category: 'library',
+      version: 'not-semver',
+      order: 40,
+      description: 'Invalid version.',
+      scope: 'glob',
+      globs: ['{{src}}**/*.ts'],
+    });
+
+    const removed = await runCli(['remove', '--all', '--yes', '--cwd', dir]);
+    expect(removed.code).toBe(0);
+    expect(await listFiles(dir)).toContain('.agentinit/fragments/broken-team.md');
+    expect(await listFiles(dir)).not.toContain('.agentinit/manifest.json');
   });
 });

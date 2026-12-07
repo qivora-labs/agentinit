@@ -59,7 +59,10 @@ import {
 } from '../ui/saved-selection.js';
 import type { Theme } from '../ui/theme.js';
 import { resolveWithConflicts } from './resolve-conflicts.js';
-import { teamFragmentsLine } from './load-project-registry.js';
+import {
+  countResolvedTeamFragments,
+  teamFragmentsLine,
+} from './load-project-registry.js';
 import pkg from '../../package.json' with { type: 'json' };
 
 export interface SyncOptions {
@@ -241,21 +244,6 @@ export function emitSyncReport(
     fragmentChanges,
     teamFragments: countResolvedTeamFragments(result.resolved, result.workflows),
   });
-}
-
-function countResolvedTeamFragments(
-  resolved: ResolvedSelection,
-  includeWorkflows: boolean,
-): number {
-  let count = 0;
-  for (const fragment of resolved.fragments) {
-    if (fragment.source === 'team') count += 1;
-  }
-  if (!includeWorkflows) return count;
-  for (const fragment of resolved.workflows) {
-    if (fragment.source === 'team') count += 1;
-  }
-  return count;
 }
 
 export function asSavedSelections(selections: Manifest['selections']): SavedSelections {

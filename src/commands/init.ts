@@ -34,7 +34,7 @@ import { reviewPlan } from '../ui/review.js';
 import type { Theme } from '../ui/theme.js';
 import { runGreenfieldWizard, type GreenfieldInitial } from '../ui/wizard.js';
 import {
-  countTeamFragments,
+  countResolvedTeamFragments,
   loadProjectRegistry,
   logTeamFragmentWarnings,
   requireValidTeamRegistry,
@@ -320,7 +320,7 @@ async function runReviewLoop(input: {
   const { ctx, logger, options, registry, detection, manifest, prompts, root } = input;
 
   for (;;) {
-    const teamFragments = countTeamFragments(registry);
+    const teamFragments = countResolvedTeamFragments(prepared.resolved, setup.workflows);
     const choice = await reviewPlan(prompts(), {
       plan: prepared.plan,
       changes: prepared.changes,

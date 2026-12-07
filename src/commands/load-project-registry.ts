@@ -6,6 +6,7 @@ import {
   type TeamRegistryResult,
 } from '../registry/load-team.js';
 import type { RegistryProblem } from '../registry/check.js';
+import type { ResolvedSelection } from '../registry/resolve.js';
 import type { Logger } from '../ui/logger.js';
 
 export interface LoadProjectRegistryOptions {
@@ -54,10 +55,20 @@ export function logTeamFragmentWarnings(
   }
 }
 
-/** Count compiled team rule + workflow fragments (after merge). */
-export function countTeamFragments(registry: Registry): number {
+/**
+ * Team fragments that will land in this write: selected rules, plus workflows
+ * when workflows are enabled. Matches the TTY report and the review card.
+ */
+export function countResolvedTeamFragments(
+  resolved: ResolvedSelection,
+  includeWorkflows: boolean,
+): number {
   let count = 0;
-  for (const fragment of registry.fragments) {
+  for (const fragment of resolved.fragments) {
+    if (fragment.source === 'team') count += 1;
+  }
+  if (!includeWorkflows) return count;
+  for (const fragment of resolved.workflows) {
     if (fragment.source === 'team') count += 1;
   }
   return count;
