@@ -17,35 +17,49 @@ export interface MergeRegistriesResult {
 /**
  * Pure merge of bundled and team fragments. A team id replaces the bundled
  * fragment completely and records `replaces`. `requires` / `conflictsWith` /
- * `compatibleWith` on team rule fragments are checked against the merged id set.
+ * `compatibleWith` on team rule fragments are checked against the merged id
+ * set; fragments with unknown references are reported and omitted (so a bad
+ * replacement leaves the bundled fragment in place). Dropping one team
+ * fragment can invalidate others that required it; those are dropped too.
  */
 export function mergeRegistries(bundled: Registry, team: readonly Fragment[]): MergeRegistriesResult {
-  const teamById = new Map<string, Fragment>();
-  for (const fragment of team) {
-    teamById.set(fragment.meta.id, fragment);
+  const errors: MergeIssue[] = [];
+  let remaining = [...team];
+
+  for (;;) {
+    const ids = new Set<string>([
+      ...bundled.fragments.map((fragment) => fragment.meta.id),
+      ...remaining.map((fragment) => fragment.meta.id),
+    ]);
+    const next: Fragment[] = [];
+    let rejectedAny = false;
+    for (const fragment of remaining) {
+      const issues = referenceIssues(fragment, ids);
+      if (issues.length > 0) {
+        errors.push(...issues);
+        rejectedAny = true;
+        continue;
+      }
+      next.push(fragment);
+    }
+    remaining = next;
+    if (!rejectedAny) break;
   }
 
+  const teamById = new Map(remaining.map((fragment) => [fragment.meta.id, fragment]));
   const merged: Fragment[] = [];
   for (const fragment of bundled.fragments) {
     if (teamById.has(fragment.meta.id)) continue;
     merged.push(fragment.source === 'bundled' ? fragment : { ...fragment, source: 'bundled' });
   }
 
-  const errors: MergeIssue[] = [];
-  const mergedIds = new Set<string>([
-    ...bundled.fragments.map((fragment) => fragment.meta.id),
-    ...team.map((fragment) => fragment.meta.id),
-  ]);
-
-  for (const fragment of team) {
+  for (const fragment of remaining) {
     const replaces = bundled.byId.has(fragment.meta.id) ? fragment.meta.id : undefined;
-    const tagged: Fragment = {
+    merged.push({
       ...fragment,
       source: 'team',
       ...(replaces === undefined ? {} : { replaces }),
-    };
-    errors.push(...referenceIssues(tagged, mergedIds));
-    merged.push(tagged);
+    });
   }
 
   return { registry: createRegistry(merged), errors };

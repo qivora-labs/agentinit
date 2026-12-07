@@ -154,6 +154,7 @@ describe('loadTeamFragments', () => {
       },
     ]);
   });
+
   it('reports a file name that does not match the id', async () => {
     const root = await tempDir();
     await writeTeamFragment(root, 'wrong.md', teamRule({ id: 'team-rule' }), RULE_BODY);
@@ -223,12 +224,70 @@ describe('validateAndMergeTeamRegistry / mergeRegistries', () => {
 
     const result = validateAndMergeTeamRegistry(bundled, team, TODAY);
     expect(result.team).toEqual([]);
+    expect(result.registry.byId.has('team-rule')).toBe(false);
     expect(result.errors).toEqual([
       {
         path: '.agentinit/fragments/team-rule.md',
         message: 'requires: unknown id "missing-dep"',
       },
     ]);
+  });
+
+  it('keeps the bundled fragment when a replacing team fragment has a dangling requires', async () => {
+    const bundled = await loadRegistry(SAMPLE);
+    const originalName = bundled.byId.get('zustand')?.meta.name;
+    const team = [
+      parseFragment(
+        `---\n${stringify(
+          teamRule({ id: 'zustand', name: 'Broken Team Zustand', requires: ['missing-dep'] }),
+        )}---\n${RULE_BODY}\n`,
+        '.agentinit/fragments/zustand.md',
+        { source: 'team' },
+      ),
+    ];
+
+    const result = validateAndMergeTeamRegistry(bundled, team, TODAY);
+    expect(result.team).toEqual([]);
+    expect(result.registry.byId.get('zustand')?.source).toBe('bundled');
+    expect(result.registry.byId.get('zustand')?.meta.name).toBe(originalName);
+    expect(result.errors).toEqual([
+      {
+        path: '.agentinit/fragments/zustand.md',
+        message: 'requires: unknown id "missing-dep"',
+      },
+    ]);
+  });
+
+  it('drops a team fragment whose requires pointed at another rejected team id', () => {
+    const bundled = createRegistry([]);
+    const team = [
+      parseFragment(
+        `---\n${stringify(teamRule({ id: 'dep-lib', requires: ['missing-dep'] }))}---\n${RULE_BODY}\n`,
+        '.agentinit/fragments/dep-lib.md',
+        { source: 'team' },
+      ),
+      parseFragment(
+        `---\n${stringify(teamRule({ id: 'team-lib', requires: ['dep-lib'] }))}---\n${RULE_BODY}\n`,
+        '.agentinit/fragments/team-lib.md',
+        { source: 'team' },
+      ),
+    ];
+
+    const result = validateAndMergeTeamRegistry(bundled, team, TODAY);
+    expect(result.team).toEqual([]);
+    expect(result.registry.fragments).toEqual([]);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        {
+          path: '.agentinit/fragments/dep-lib.md',
+          message: 'requires: unknown id "missing-dep"',
+        },
+        {
+          path: '.agentinit/fragments/team-lib.md',
+          message: 'requires: unknown id "dep-lib"',
+        },
+      ]),
+    );
   });
 
   it('skips the freshness warning for team fragments', () => {
@@ -281,6 +340,25 @@ describe('validateAndMergeTeamRegistry / mergeRegistries', () => {
     const merged = mergeRegistries(bundled, team);
     expect(merged.errors).toEqual([]);
     expect(merged.registry.byId.get('vitest')?.replaces).toBe('vitest');
+  });
+
+  it('mergeRegistries omits team fragments with unknown references', async () => {
+    const bundled = await loadRegistry(SAMPLE);
+    const team = [
+      parseFragment(
+        `---\n${stringify(teamRule({ id: 'zustand', requires: ['nope'] }))}---\n${RULE_BODY}\n`,
+        '.agentinit/fragments/zustand.md',
+        { source: 'team' },
+      ),
+    ];
+    const merged = mergeRegistries(bundled, team);
+    expect(merged.errors).toEqual([
+      {
+        path: '.agentinit/fragments/zustand.md',
+        message: 'requires: unknown id "nope"',
+      },
+    ]);
+    expect(merged.registry.byId.get('zustand')?.source).toBe('bundled');
   });
 });
 

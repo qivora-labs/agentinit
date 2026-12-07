@@ -125,16 +125,11 @@ export function validateAndMergeTeamRegistry(
 
   const contentValid = team.filter((fragment) => !errorPaths.has(fragment.sourcePath));
   const merged = mergeRegistries(bundled, contentValid);
-  const refErrorPaths = new Set(merged.errors.map((issue) => issue.path));
-  const refValid = contentValid.filter((fragment) => !refErrorPaths.has(fragment.sourcePath));
-  const registry =
-    refValid.length === contentValid.length
-      ? merged.registry
-      : mergeRegistries(bundled, refValid).registry;
+  const teamAccepted = merged.registry.fragments.filter((fragment) => fragment.source === 'team');
 
   return {
-    registry,
-    team: refValid,
+    registry: merged.registry,
+    team: teamAccepted,
     errors: [...priorErrors, ...contentErrors, ...toTeamIssues(merged.errors)],
     warnings,
   };
