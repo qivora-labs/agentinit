@@ -332,6 +332,49 @@ describe('doctor', () => {
     });
   });
 
+  it('warns with missing when an unrecorded planned file appears under an older cliVersion', async () => {
+    const dir = await initYes('next15-src');
+    const file = '.cursor/rules/agentinit-nextjs-app-router.mdc';
+    await unlink(path.join(dir, file));
+    const manifest = await readAgentInitManifest(dir);
+    manifest.files = Object.fromEntries(
+      Object.entries(manifest.files).filter(([key]) => key !== file),
+    );
+    manifest.cliVersion = '0.0.9';
+    await writeAgentInitManifest(dir, manifest);
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(true);
+    expect(report.issues).toContainEqual({
+      kind: 'missing',
+      severity: 'warning',
+      path: file,
+      message: `${file} is new in agentinit ${pkg.version} and hasn't been generated yet.`,
+      fix: `npx @agentinit/cli@${pkg.version} init`,
+    });
+  });
+
+  it('errors with missing when a recorded file is deleted under an older cliVersion', async () => {
+    const dir = await initYes('next15-src');
+    const file = '.cursor/rules/agentinit-nextjs-app-router.mdc';
+    await unlink(path.join(dir, file));
+    await setManifestCliVersion(dir, '0.0.9');
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(2);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(false);
+    expect(report.issues).toContainEqual({
+      kind: 'missing',
+      severity: 'error',
+      path: file,
+      message: `${file} is missing.`,
+      fix: FIX,
+    });
+  });
+
   it('reports a managed file edited by hand', async () => {
     const dir = await initYes('next15-src');
     const file = '.cursor/rules/agentinit-nextjs-app-router.mdc';

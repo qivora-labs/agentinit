@@ -166,6 +166,7 @@ function uninitializedInput(
     warnings: [],
     legacyFiles: [],
     cliVersions: { running: pkg.version, manifest: pkg.version },
+    manifestFiles: new Set<string>(),
     teamFragmentErrors: teamErrors,
   };
 }
@@ -200,6 +201,7 @@ async function issuesForManifest(
     warnings: plan.warnings,
     legacyFiles: findLegacyFiles(root),
     cliVersions: { running: pkg.version, manifest: manifest.cliVersion },
+    manifestFiles: new Set(Object.keys(manifest.files)),
     teamFragmentErrors: teamErrors,
     ...(existing
       ? {

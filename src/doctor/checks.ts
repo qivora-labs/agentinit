@@ -113,7 +113,7 @@ const CHECK_FOR_KIND: Record<DoctorIssueKind, DoctorCheckId> = {
 /**
  * Default severity per issue kind (PRD §6.5). A new kind must pick a severity —
  * the `never` branch fails the typecheck until it does.
- * `unselected` stays `error` here; `checkUnselected` overrides to `warning`
+ * `missing` and `unselected` stay `error` here; callers override to `warning`
  * when CLI versions differ (passed via `issue(..., { severity })`).
  */
 const SEVERITY_FOR_KIND = {
@@ -190,7 +190,7 @@ export interface CheckedFragment {
   readonly appliesTo: Readonly<Record<string, string>>;
 }
 
-/** Running CLI vs the version that wrote the manifest (`rules-update`, `unselected`). */
+/** Running CLI vs the version that wrote the manifest (`rules-update`, `unselected`, `missing`). */
 export interface DoctorCliVersions {
   readonly running: string;
   readonly manifest: string;
@@ -216,6 +216,12 @@ export interface DoctorInput {
   readonly warnings: readonly PlanWarning[];
   readonly legacyFiles: readonly string[];
   readonly cliVersions: DoctorCliVersions;
+  /**
+   * Keys from `manifest.files` (`path` or `path#blockId`). Distinguishes a
+   * deleted recorded output (error) from a path that is new in this CLI (warning
+   * when versions differ).
+   */
+  readonly manifestFiles: ReadonlySet<string>;
   readonly language?: DoctorLanguageInput;
   /** Invalid `.agentinit/fragments` files; other checks still use valid team fragments. */
   readonly teamFragmentErrors?: readonly TeamFragmentProblem[];
@@ -251,7 +257,7 @@ export function collectDoctorIssues(input: DoctorInput): DoctorIssue[] {
   if (!input.initialized) return [...teamIssues, notInitializedIssue()];
   return [
     ...teamIssues,
-    ...checkChanges(input.changes, input.cliVersions),
+    ...checkChanges(input.changes, input.cliVersions, input.manifestFiles),
     ...checkUnselected(input.unselected, input.cliVersions),
     ...checkLanguageChange(input.language),
     ...checkFragmentPackages(input.fragments, input.packages),
@@ -385,10 +391,11 @@ export function checkTeamFragments(
 export function checkChanges(
   changes: readonly DriftChange[],
   cliVersions: DoctorCliVersions,
+  manifestFiles: ReadonlySet<string>,
 ): DoctorIssue[] {
   const issues: DoctorIssue[] = [];
   for (const change of changes) {
-    const next = issueForChange(change, cliVersions);
+    const next = issueForChange(change, cliVersions, manifestFiles);
     if (next !== undefined) issues.push(next);
   }
   return issues;
@@ -514,7 +521,7 @@ function issue(
     readonly message: string;
     readonly fix: string;
     readonly path?: string;
-    /** Override when a kind's severity depends on inputs (e.g. version-aware `unselected`). */
+    /** Override when a kind's severity depends on inputs (e.g. version-aware `missing` / `unselected`). */
     readonly severity?: DoctorSeverity;
   },
 ): DoctorIssue {
@@ -530,13 +537,14 @@ function issue(
 function issueForChange(
   change: DriftChange,
   cliVersions: DoctorCliVersions,
+  manifestFiles: ReadonlySet<string>,
 ): DoctorIssue | undefined {
-  if (change.blockMissing === true) return missingBlock(change);
+  if (change.blockMissing === true) return missingBlock(change, cliVersions, manifestFiles);
   switch (change.kind) {
     case 'unchanged':
       return undefined;
     case 'create':
-      return missingFile(change);
+      return missingFile(change, cliVersions, manifestFiles);
     case 'conflict-edited':
       return edited(change);
     case 'update':
@@ -550,20 +558,66 @@ function issueForChange(
   }
 }
 
-function missingFile(change: DriftChange): DoctorIssue {
+/**
+ * Planned path absent on disk. Warning when CLI versions differ and the key was
+ * never recorded — a newer CLI's new output must not fail unpinned CI. A key
+ * present in `manifest.files` that was deleted stays an error.
+ */
+function missingFile(
+  change: DriftChange,
+  cliVersions: DoctorCliVersions,
+  manifestFiles: ReadonlySet<string>,
+): DoctorIssue {
+  const key = location(change);
+  if (cliVersionsDiffer(cliVersions) && !manifestFiles.has(key)) {
+    return missingVersionAware(change, cliVersions, change.path);
+  }
   return issue('missing', {
-    path: location(change),
+    path: key,
     message: `${change.path} is missing.`,
     fix: INIT_FIX,
   });
 }
 
-function missingBlock(change: DriftChange): DoctorIssue {
+function missingBlock(
+  change: DriftChange,
+  cliVersions: DoctorCliVersions,
+  manifestFiles: ReadonlySet<string>,
+): DoctorIssue {
+  const key = location(change);
   const blockId = change.blockId ?? 'unknown';
+  if (cliVersionsDiffer(cliVersions) && !manifestFiles.has(key)) {
+    return missingVersionAware(change, cliVersions, `${change.path} managed block "${blockId}"`);
+  }
   return issue('missing', {
-    path: location(change),
+    path: key,
     message: `${change.path} is missing managed block "${blockId}".`,
     fix: INIT_FIX,
+  });
+}
+
+function missingVersionAware(
+  change: DriftChange,
+  cliVersions: DoctorCliVersions,
+  subject: string,
+): DoctorIssue {
+  const running = cliVersions.running;
+  const manifest = cliVersions.manifest;
+  const runningValid = valid(running) !== null;
+  const manifestValid = valid(manifest) !== null;
+  if (runningValid && manifestValid && lt(running, manifest)) {
+    return issue('missing', {
+      severity: 'warning',
+      path: location(change),
+      message: `${subject} is expected under a newer agentinit (${manifest}).`,
+      fix: `Run doctor with \`@agentinit/cli@${manifest}\` or newer.`,
+    });
+  }
+  return issue('missing', {
+    severity: 'warning',
+    path: location(change),
+    message: `${subject} is new in agentinit ${running} and hasn't been generated yet.`,
+    fix: `npx @agentinit/cli@${running} init`,
   });
 }
 

@@ -28,6 +28,7 @@ const EDITED_RULE_FIX = editedFix({ path: '.cursor/rules/agentinit-zustand.mdc' 
 const EDITED_BLOCK_FIX = editedFix({ path: 'AGENTS.md', blockId: 'core' });
 
 const SAME_VERSIONS: DoctorCliVersions = { running: '0.1.0', manifest: '0.1.0' };
+const EMPTY_MANIFEST_FILES = new Set<string>();
 
 const zustand = {
   id: 'zustand',
@@ -48,6 +49,7 @@ describe('collectDoctorIssues', () => {
         warnings: [{ kind: 'always-on-tokens', tokens: 2000, limit: 1500 }],
         legacyFiles: ['.cursorrules'],
         cliVersions: SAME_VERSIONS,
+        manifestFiles: EMPTY_MANIFEST_FILES,
       }),
     ).toEqual([
       { kind: 'not-initialized', severity: 'error', message: 'Not initialized', fix: FIX },
@@ -69,6 +71,7 @@ describe('collectDoctorIssues', () => {
         warnings: [],
         legacyFiles: [],
         cliVersions: SAME_VERSIONS,
+        manifestFiles: EMPTY_MANIFEST_FILES,
         teamFragmentErrors: [teamError],
       }),
     ).toEqual([
@@ -85,6 +88,7 @@ describe('collectDoctorIssues', () => {
       warnings: [],
       legacyFiles: [],
       cliVersions: SAME_VERSIONS,
+      manifestFiles: EMPTY_MANIFEST_FILES,
       teamFragmentErrors: [teamError],
     });
     expect(initialized.some((issue) => issue.kind === 'team-fragment-invalid')).toBe(true);
@@ -104,6 +108,7 @@ describe('collectDoctorIssues', () => {
         warnings: [],
         legacyFiles: [],
         cliVersions: SAME_VERSIONS,
+        manifestFiles: EMPTY_MANIFEST_FILES,
       }),
     ).toEqual([]);
   });
@@ -119,6 +124,7 @@ describe('collectDoctorIssues', () => {
         warnings: [],
         legacyFiles: [],
         cliVersions: SAME_VERSIONS,
+        manifestFiles: EMPTY_MANIFEST_FILES,
         language: { saved: 'javascript', detected: 'typescript-strict' },
       }),
     ).toEqual([
@@ -255,21 +261,26 @@ describe('checkChanges', () => {
       },
     ],
   ])('%s', (_name, change, expected) => {
-    expect(checkChanges([change], SAME_VERSIONS)).toEqual([expected]);
+    expect(checkChanges([change], SAME_VERSIONS, EMPTY_MANIFEST_FILES)).toEqual([expected]);
   });
 
   it('skips unchanged files', () => {
-    expect(checkChanges([{ kind: 'unchanged', path: 'AGENTS.md', blockId: 'core' }], SAME_VERSIONS)).toEqual(
-      [],
-    );
+    expect(
+      checkChanges(
+        [{ kind: 'unchanged', path: 'AGENTS.md', blockId: 'core' }],
+        SAME_VERSIONS,
+        EMPTY_MANIFEST_FILES,
+      ),
+    ).toEqual([]);
   });
 
   it('reports rules-update when the running CLI is newer than the manifest', () => {
     expect(
-      checkChanges([{ kind: 'update', path: 'AGENTS.md', blockId: 'core' }], {
-        running: '0.1.1',
-        manifest: '0.1.0',
-      }),
+      checkChanges(
+        [{ kind: 'update', path: 'AGENTS.md', blockId: 'core' }],
+        { running: '0.1.1', manifest: '0.1.0' },
+        EMPTY_MANIFEST_FILES,
+      ),
     ).toEqual([
       {
         kind: 'rules-update',
@@ -284,10 +295,11 @@ describe('checkChanges', () => {
 
   it('reports rules-update when the running CLI is older than the manifest', () => {
     expect(
-      checkChanges([{ kind: 'update', path: '.cursor/rules/agentinit-zustand.mdc' }], {
-        running: '0.1.1',
-        manifest: '0.2.0',
-      }),
+      checkChanges(
+        [{ kind: 'update', path: '.cursor/rules/agentinit-zustand.mdc' }],
+        { running: '0.1.1', manifest: '0.2.0' },
+        EMPTY_MANIFEST_FILES,
+      ),
     ).toEqual([
       {
         kind: 'rules-update',
@@ -301,10 +313,11 @@ describe('checkChanges', () => {
 
   it('treats an invalid manifest cliVersion as a rules-update', () => {
     expect(
-      checkChanges([{ kind: 'update', path: 'ARCHITECTURE.md' }], {
-        running: '0.1.0',
-        manifest: 'not-a-version',
-      }),
+      checkChanges(
+        [{ kind: 'update', path: 'ARCHITECTURE.md' }],
+        { running: '0.1.0', manifest: 'not-a-version' },
+        EMPTY_MANIFEST_FILES,
+      ),
     ).toEqual([
       {
         kind: 'rules-update',
@@ -319,10 +332,11 @@ describe('checkChanges', () => {
 
   it('keeps edited as an error when cli versions differ', () => {
     expect(
-      checkChanges([{ kind: 'conflict-edited', path: '.cursor/rules/agentinit-zustand.mdc' }], {
-        running: '0.1.1',
-        manifest: '0.1.0',
-      }),
+      checkChanges(
+        [{ kind: 'conflict-edited', path: '.cursor/rules/agentinit-zustand.mdc' }],
+        { running: '0.1.1', manifest: '0.1.0' },
+        EMPTY_MANIFEST_FILES,
+      ),
     ).toEqual([
       {
         kind: 'edited',
@@ -330,6 +344,81 @@ describe('checkChanges', () => {
         path: '.cursor/rules/agentinit-zustand.mdc',
         message: '.cursor/rules/agentinit-zustand.mdc was edited by hand.',
         fix: EDITED_RULE_FIX,
+      },
+    ]);
+  });
+
+  it('warns with missing when an unrecorded path is planned under a different CLI version', () => {
+    const versions: DoctorCliVersions = { running: '0.2.0', manifest: '0.1.0' };
+    const path = '.claude/skills/agentinit-customize/SKILL.md';
+    expect(checkChanges([{ kind: 'create', path }], versions, EMPTY_MANIFEST_FILES)).toEqual([
+      {
+        kind: 'missing',
+        severity: 'warning',
+        path,
+        message: `${path} is new in agentinit 0.2.0 and hasn't been generated yet.`,
+        fix: 'npx @agentinit/cli@0.2.0 init',
+      },
+    ]);
+  });
+
+  it('errors with missing when the same unrecorded path is planned under matching CLI versions', () => {
+    const path = '.claude/skills/agentinit-customize/SKILL.md';
+    expect(checkChanges([{ kind: 'create', path }], SAME_VERSIONS, EMPTY_MANIFEST_FILES)).toEqual([
+      {
+        kind: 'missing',
+        severity: 'error',
+        path,
+        message: `${path} is missing.`,
+        fix: FIX,
+      },
+    ]);
+  });
+
+  it('errors with missing when a recorded file is deleted even if CLI versions differ', () => {
+    const path = '.cursor/rules/agentinit-zustand.mdc';
+    const versions: DoctorCliVersions = { running: '0.2.0', manifest: '0.1.0' };
+    expect(checkChanges([{ kind: 'create', path }], versions, new Set([path]))).toEqual([
+      {
+        kind: 'missing',
+        severity: 'error',
+        path,
+        message: `${path} is missing.`,
+        fix: FIX,
+      },
+    ]);
+  });
+
+  it('warns with missing for an unrecorded managed block under a different CLI version', () => {
+    const versions: DoctorCliVersions = { running: '0.2.0', manifest: '0.1.0' };
+    expect(
+      checkChanges(
+        [{ kind: 'conflict-edited', path: 'AGENTS.md', blockId: 'project-domain', blockMissing: true }],
+        versions,
+        EMPTY_MANIFEST_FILES,
+      ),
+    ).toEqual([
+      {
+        kind: 'missing',
+        severity: 'warning',
+        path: 'AGENTS.md#project-domain',
+        message:
+          'AGENTS.md managed block "project-domain" is new in agentinit 0.2.0 and hasn\'t been generated yet.',
+        fix: 'npx @agentinit/cli@0.2.0 init',
+      },
+    ]);
+  });
+
+  it('tells the user to upgrade doctor when a missing path is expected under a newer CLI', () => {
+    const versions: DoctorCliVersions = { running: '0.1.0', manifest: '0.2.0' };
+    const path = '.claude/skills/agentinit-customize/SKILL.md';
+    expect(checkChanges([{ kind: 'create', path }], versions, EMPTY_MANIFEST_FILES)).toEqual([
+      {
+        kind: 'missing',
+        severity: 'warning',
+        path,
+        message: `${path} is expected under a newer agentinit (0.2.0).`,
+        fix: 'Run doctor with `@agentinit/cli@0.2.0` or newer.',
       },
     ]);
   });
@@ -646,6 +735,7 @@ describe('formatDoctorReport', () => {
       warnings: [],
       legacyFiles: [],
       cliVersions: SAME_VERSIONS,
+      manifestFiles: EMPTY_MANIFEST_FILES,
     });
     expect(formatDoctorReport(issues)).toBe(`Missing
   AGENTS.md is missing.
