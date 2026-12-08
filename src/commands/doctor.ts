@@ -359,11 +359,13 @@ async function driftChanges(root: string, changes: readonly Change[]): Promise<D
 }
 
 /**
- * `computeChanges` reports a removed owned block as `conflict-edited`.
- * The file is still there; the block id is not.
+ * A planned block that is absent from the file. `computeChanges` reports that
+ * as `conflict-edited` when the key is in the manifest, and as
+ * `conflict-unmanaged` when it was never recorded (new output from a newer CLI).
  */
 async function isMissingBlock(root: string, change: Change): Promise<boolean> {
-  if (change.kind !== 'conflict-edited' || change.blockId === undefined) return false;
+  if (change.blockId === undefined) return false;
+  if (change.kind !== 'conflict-edited' && change.kind !== 'conflict-unmanaged') return false;
   const text = await readProjectText(root, change.path);
   if (text === null) return true;
   return !findBlocks(text, change.path).some((block) => block.id === change.blockId);

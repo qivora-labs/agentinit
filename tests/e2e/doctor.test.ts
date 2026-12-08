@@ -543,6 +543,50 @@ describe('doctor', () => {
     });
   });
 
+  it('warns with missing when an unrecorded planned block appears under an older cliVersion', async () => {
+    const dir = await initYes('next15-src');
+    const absolute = path.join(dir, 'AGENTS.md');
+    const current = await readFile(absolute, 'utf8');
+    await writeFile(absolute, removeBlock(current, 'core', 'AGENTS.md'));
+    const key = 'AGENTS.md#core';
+    const manifest = await readAgentInitManifest(dir);
+    manifest.files = Object.fromEntries(Object.entries(manifest.files).filter(([entry]) => entry !== key));
+    manifest.cliVersion = '0.0.9';
+    await writeAgentInitManifest(dir, manifest);
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(true);
+    expect(report.issues).toContainEqual({
+      kind: 'missing',
+      severity: 'warning',
+      path: key,
+      message: `AGENTS.md managed block "core" is new in agentinit ${pkg.version} and hasn't been generated yet.`,
+      fix: `npx @agentinit/cli@${pkg.version} init`,
+    });
+  });
+
+  it('errors with missing when a recorded block is deleted under an older cliVersion', async () => {
+    const dir = await initYes('next15-src');
+    const absolute = path.join(dir, 'AGENTS.md');
+    const current = await readFile(absolute, 'utf8');
+    await writeFile(absolute, removeBlock(current, 'core', 'AGENTS.md'));
+    await setManifestCliVersion(dir, '0.0.9');
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(2);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(false);
+    expect(report.issues).toContainEqual({
+      kind: 'missing',
+      severity: 'error',
+      path: 'AGENTS.md#core',
+      message: 'AGENTS.md is missing managed block "core".',
+      fix: FIX,
+    });
+  });
+
   it('reports a required fragment whose package was removed', async () => {
     const dir = await copyFixture('next15-src');
     const before = await readPackage(dir);

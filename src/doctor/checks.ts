@@ -161,8 +161,10 @@ function severityFor(kind: DoctorIssueKind): DoctorSeverity {
 
 /**
  * A slice of `Change` from `computeChanges`. This module cannot import `io/`.
- * `blockMissing` is set by the command: a removed owned block is classified
- * as `conflict-edited`, and doctor reports that case as missing.
+ * `blockMissing` is set by the command when a planned block is absent from the
+ * file (`conflict-edited` if recorded, `conflict-unmanaged` if never recorded).
+ * `conflict-unmanaged` with a `blockId` is also treated as missing even without
+ * the flag — that is how classifyBlock labels a new block on an existing file.
  */
 export interface DriftChange {
   readonly kind:
@@ -552,6 +554,10 @@ function issueForChange(
         ? rulesUpdate(change, cliVersions)
         : drifted(change, 'outdated', 'does not match the generated rules');
     case 'conflict-unmanaged':
+      // classifyBlock: planned block absent and never in manifest.files.
+      if (change.blockId !== undefined) {
+        return missingBlock(change, cliVersions, manifestFiles);
+      }
       return drifted(change, 'unmanaged', 'is not managed');
     case 'delete-stale':
       return drifted(change, 'stale', 'is no longer generated');

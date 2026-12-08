@@ -240,12 +240,23 @@ describe('checkChanges', () => {
     ],
     [
       'unmanaged file',
-      { kind: 'conflict-unmanaged', path: 'CLAUDE.md', blockId: 'claude' },
+      { kind: 'conflict-unmanaged', path: 'CLAUDE.md' },
       {
         kind: 'unmanaged',
         severity: 'error',
-        path: 'CLAUDE.md#claude',
-        message: 'CLAUDE.md managed block "claude" is not managed.',
+        path: 'CLAUDE.md',
+        message: 'CLAUDE.md is not managed.',
+        fix: FIX,
+      },
+    ],
+    [
+      'unrecorded managed block on an existing file',
+      { kind: 'conflict-unmanaged', path: 'AGENTS.md', blockId: 'core' },
+      {
+        kind: 'missing',
+        severity: 'error',
+        path: 'AGENTS.md#core',
+        message: 'AGENTS.md is missing managed block "core".',
         fix: FIX,
       },
     ],
@@ -390,10 +401,12 @@ describe('checkChanges', () => {
   });
 
   it('warns with missing for an unrecorded managed block under a different CLI version', () => {
+    // Production shape: classifyBlock emits conflict-unmanaged when the block
+    // is absent and the key was never in manifest.files.
     const versions: DoctorCliVersions = { running: '0.2.0', manifest: '0.1.0' };
     expect(
       checkChanges(
-        [{ kind: 'conflict-edited', path: 'AGENTS.md', blockId: 'core', blockMissing: true }],
+        [{ kind: 'conflict-unmanaged', path: 'AGENTS.md', blockId: 'core' }],
         versions,
         EMPTY_MANIFEST_FILES,
       ),
