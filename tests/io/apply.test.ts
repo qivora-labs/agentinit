@@ -595,6 +595,26 @@ describe('applyChanges safety', () => {
     expect(result.manifestFiles['AGENTS.md#commands']?.sha256).toBe(previousCommands);
   });
 
+  it('keeps a project-domain block when adopting core into an unmanaged file', async () => {
+    const root = await tempDir();
+    const domain = '## Domain\nKeep these rules.\n';
+    const user = `# Mine\n\nKeep this.\n\n${createWithBlock('project-domain', domain)}`;
+    await writeFile(path.join(root, 'AGENTS.md'), user);
+
+    const result = await applyChanges(
+      root,
+      await planChanges(root, [block('AGENTS.md', 'core', 'adopted core\n')], null),
+      applyOptions(),
+    );
+
+    expect(reportAction(result, 'AGENTS.md')).toBe('adopted');
+    const next = await readFile(path.join(root, 'AGENTS.md'), 'utf8');
+    expect(next.startsWith('# Mine\n\nKeep this.\n')).toBe(true);
+    expect(next).toContain('adopted core\n');
+    expect(next).toContain(domain);
+    expect(result.manifestFiles['AGENTS.md#project-domain']).toBeUndefined();
+  });
+
   it('keeps a project-domain block when upserting or backup-replacing core', async () => {
     const root = await tempDir();
     const domain = '## Domain\nKeep these rules.\n';

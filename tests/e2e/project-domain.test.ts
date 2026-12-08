@@ -30,6 +30,24 @@ describe('project-domain user-owned block', () => {
     expect(agents).not.toContain('id=project-domain');
   });
 
+  it('keeps a pre-existing domain block when adopting AGENTS.md', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    const agentsPath = path.join(dir, 'AGENTS.md');
+    await writeFile(agentsPath, `# Mine\n\nKeep this.\n\n${DOMAIN_BLOCK}`);
+
+    expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
+    const next = await readFile(agentsPath, 'utf8');
+    expect(next.startsWith('# Mine\n\nKeep this.\n')).toBe(true);
+    expect(next).toContain('id=core');
+    const domain = findBlocks(next, 'AGENTS.md').find((block) => block.id === 'project-domain');
+    expect(domain?.inner).toBe(DOMAIN_INNER);
+
+    const manifest = await readManifest(dir, pkg.version);
+    expect(manifest).not.toBeNull();
+    if (manifest === null) return;
+    expect(manifest.files['AGENTS.md#project-domain']).toBeUndefined();
+  });
+
   it('leaves the domain block unchanged across init and update', async () => {
     const { dir, agentsBefore } = await initWithDomain();
     expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
