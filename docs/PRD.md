@@ -639,7 +639,7 @@ Compares the manifest, the current project, and the files on disk. Never writes.
 | Severity | Exit | Kinds |
 | :--- | :---: | :--- |
 | **error** | `2` | `not-initialized`, `manifest-invalid`, `team-fragment-invalid`, `missing` (when CLI versions match, or the path / `path#block` is in `manifest.files`), `edited`, `outdated`, `unmanaged`, `stale`, `unselected` (when CLI versions match), `language-changed`, `package-removed`, `unsupported-version` |
-| **warning** | `0` | `rules-update`, `missing` (when CLI versions differ and the path is not in `manifest.files`), `unselected` (when CLI versions differ), `legacy-file`, `always-on-tokens` |
+| **warning** | `0` | `rules-update`, `missing` (when CLI versions differ and the path / `path#block` is not in `manifest.files`), `unselected` (when CLI versions differ), `legacy-file`, `always-on-tokens` |
 
 Checks:
 - No manifest found (suggests `init`).

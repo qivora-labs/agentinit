@@ -393,7 +393,7 @@ describe('checkChanges', () => {
     const versions: DoctorCliVersions = { running: '0.2.0', manifest: '0.1.0' };
     expect(
       checkChanges(
-        [{ kind: 'conflict-edited', path: 'AGENTS.md', blockId: 'project-domain', blockMissing: true }],
+        [{ kind: 'conflict-edited', path: 'AGENTS.md', blockId: 'core', blockMissing: true }],
         versions,
         EMPTY_MANIFEST_FILES,
       ),
@@ -401,9 +401,9 @@ describe('checkChanges', () => {
       {
         kind: 'missing',
         severity: 'warning',
-        path: 'AGENTS.md#project-domain',
+        path: 'AGENTS.md#core',
         message:
-          'AGENTS.md managed block "project-domain" is new in agentinit 0.2.0 and hasn\'t been generated yet.',
+          'AGENTS.md managed block "core" is new in agentinit 0.2.0 and hasn\'t been generated yet.',
         fix: 'npx @agentinit/cli@0.2.0 init',
       },
     ]);
