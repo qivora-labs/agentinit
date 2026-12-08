@@ -595,6 +595,84 @@ describe('applyChanges safety', () => {
     expect(result.manifestFiles['AGENTS.md#commands']?.sha256).toBe(previousCommands);
   });
 
+  it('keeps a project-domain block when adopting core into an unmanaged file', async () => {
+    const root = await tempDir();
+    const domain = '## Domain\nKeep these rules.\n';
+    const user = `# Mine\n\nKeep this.\n\n${createWithBlock('project-domain', domain)}`;
+    await writeFile(path.join(root, 'AGENTS.md'), user);
+
+    const result = await applyChanges(
+      root,
+      await planChanges(root, [block('AGENTS.md', 'core', 'adopted core\n')], null),
+      applyOptions(),
+    );
+
+    expect(reportAction(result, 'AGENTS.md')).toBe('adopted');
+    const next = await readFile(path.join(root, 'AGENTS.md'), 'utf8');
+    expect(next.startsWith('# Mine\n\nKeep this.\n')).toBe(true);
+    expect(next).toContain('adopted core\n');
+    expect(next).toContain(domain);
+    expect(result.manifestFiles['AGENTS.md#project-domain']).toBeUndefined();
+  });
+
+  it('keeps a project-domain block when upserting or backup-replacing core', async () => {
+    const root = await tempDir();
+    const domain = '## Domain\nKeep these rules.\n';
+    const original = `${createWithBlock('core', 'old core\n')}${createWithBlock('project-domain', domain)}`;
+    await writeFile(path.join(root, 'AGENTS.md'), original);
+
+    const update = await applyChanges(
+      root,
+      await planChanges(
+        root,
+        [block('AGENTS.md', 'core', 'new core\n')],
+        manifest({ 'AGENTS.md#core': contentHash('old core\n') }),
+      ),
+      applyOptions(),
+    );
+    const afterUpdate = await readFile(path.join(root, 'AGENTS.md'), 'utf8');
+    expect(afterUpdate).toContain('new core\n');
+    expect(afterUpdate).toContain(domain);
+    expect(update.manifestFiles['AGENTS.md#project-domain']).toBeUndefined();
+
+    await writeFile(path.join(root, 'AGENTS.md'), original);
+    const replaced = await applyChanges(
+      root,
+      await planChanges(
+        root,
+        [block('AGENTS.md', 'core', 'forced core\n')],
+        manifest({ 'AGENTS.md#core': contentHash('recorded\n') }),
+      ),
+      applyOptions({ force: true }),
+    );
+    const afterReplace = await readFile(path.join(root, 'AGENTS.md'), 'utf8');
+    expect(afterReplace).toContain('forced core\n');
+    expect(afterReplace).toContain(domain);
+    expect(await readFile(path.join(root, `.agentinit/backups/${STAMP}/AGENTS.md`), 'utf8')).toBe(original);
+    expect(replaced.manifestFiles['AGENTS.md#project-domain']).toBeUndefined();
+  });
+
+  it('refuses to apply a forged project-domain change', async () => {
+    const root = await tempDir();
+    await writeFile(path.join(root, 'AGENTS.md'), createWithBlock('project-domain', 'domain\n'));
+    await expect(
+      applyChanges(
+        root,
+        [
+          {
+            kind: 'update',
+            path: 'AGENTS.md',
+            opKind: 'managed-block',
+            blockId: 'project-domain',
+            content: 'rewritten\n',
+            target: 'shared',
+          },
+        ],
+        applyOptions(),
+      ),
+    ).rejects.toThrow(/Refusing to modify/);
+  });
+
   it('does not create a directory through a symlink that leaves the project', async () => {
     const root = await tempDir();
     const outside = await tempDir();

@@ -36,6 +36,11 @@ export interface BuildPlanOptions {
    * the managed block already has an ATX H1. Adapters omit the block H1 there.
    */
   readonly omitBlockH1?: ReadonlySet<string>;
+  /**
+   * Inner text of user-owned `AGENTS.md` blocks (e.g. `project-domain`). Counts
+   * toward the always-on token estimate; the planner never emits ops for them.
+   */
+  readonly userOwnedBlocks?: ReadonlyMap<string, string>;
 }
 
 export function buildPlan(
@@ -69,12 +74,16 @@ export function buildPlan(
   if (alwaysOn === undefined) {
     throw new AgentInitError('Plan is missing the AGENTS.md core block.');
   }
-  const alwaysOnTokens = estimateTokens(alwaysOn.content);
-  const warning = alwaysOnTokenWarning(alwaysOnTokens);
+  const domainInner = options.userOwnedBlocks?.get('project-domain') ?? '';
+  const domainTokens = domainInner.length === 0 ? 0 : estimateTokens(domainInner);
+  const alwaysOnTokens = estimateTokens(alwaysOn.content) + domainTokens;
+  const warning = alwaysOnTokenWarning(
+    alwaysOnTokens,
+    domainTokens > 0 ? domainTokens : undefined,
+  );
   const warnings: PlanWarning[] = warning === undefined ? [] : [warning];
   return { ops, alwaysOnTokens, warnings };
 }
-
 function compareOps(left: FileOp, right: FileOp): number {
   const byPath = compareText(left.path, right.path);
   if (byPath !== 0) return byPath;

@@ -355,6 +355,21 @@ describe('readManifest', () => {
     await expect(readManifest(root, RUNNING)).resolves.toEqual(sampleManifest());
   });
 
+  it('ignores a hand-edited AGENTS.md#project-domain file key', async () => {
+    const root = await tempDir();
+    const body = JSON.parse(serializeManifest(sampleManifest())) as {
+      files: Record<string, { sha256: string }>;
+    };
+    body.files['AGENTS.md#project-domain'] = { sha256: HASH_A };
+    await writeManifest(root, `${JSON.stringify(body)}\n`);
+    const manifest = await readManifest(root, RUNNING);
+    expect(manifest).not.toBeNull();
+    if (manifest === null) return;
+    expect(manifest.files['AGENTS.md#project-domain']).toBeUndefined();
+    expect(manifest.files['AGENTS.md#core']).toEqual({ sha256: HASH_C });
+    expect(serializeManifest(manifest)).not.toContain('project-domain');
+  });
+
   it('parses a manifest without excluded and defaults to an empty list', async () => {
     const root = await tempDir();
     const withoutExcluded = SERIALIZED.replace(/,\n {4}"excluded": \[\]/u, '');

@@ -13,7 +13,12 @@ import { findGitRoot } from '../detect/workspace.js';
 import { AgentInitError } from '../errors.js';
 import { CANCELLED, SUCCESS } from '../exit-codes.js';
 import { applyChanges, type ApplyReportEntry } from '../io/apply.js';
-import { computeChanges, sharedFilesWithOutsideH1, type Change } from '../io/changes.js';
+import {
+  computeChanges,
+  readUserOwnedBlocks,
+  sharedFilesWithOutsideH1,
+  type Change,
+} from '../io/changes.js';
 import { withPreservedExtras, type Manifest } from '../io/manifest.js';
 import { languageFamily } from '../language-family.js';
 import { buildPlan } from '../plan/build-plan.js';
@@ -733,11 +738,13 @@ async function planForDisk(
   resolved: ResolvedSelection,
   workflows: boolean,
 ): Promise<Plan> {
-  const options = { includeWorkflows: workflows };
-  const draft = buildPlan(profile, resolved, options);
   const omitBlockH1 = await sharedFilesWithOutsideH1(root);
-  if (omitBlockH1.size === 0) return draft;
-  return buildPlan(profile, resolved, { ...options, omitBlockH1 });
+  const userOwnedBlocks = await readUserOwnedBlocks(root);
+  return buildPlan(profile, resolved, {
+    includeWorkflows: workflows,
+    ...(omitBlockH1.size > 0 ? { omitBlockH1 } : {}),
+    ...(userOwnedBlocks.size > 0 ? { userOwnedBlocks } : {}),
+  });
 }
 
 /** Current registry versions for the resolved set (manifest `fragments` shape). */
@@ -941,10 +948,16 @@ function reportFile(entry: ApplyReportEntry): ReportFile {
   return { path: entry.path, action: entry.action, diff: entry.diff };
 }
 
-function tokenBudget(warnings: readonly PlanWarning[]): { tokens: number; limit: number } | undefined {
+function tokenBudget(
+  warnings: readonly PlanWarning[],
+): { tokens: number; limit: number; domainTokens?: number } | undefined {
   const warning = warnings[0];
   if (warning === undefined) return undefined;
-  return { tokens: warning.tokens, limit: warning.limit };
+  return {
+    tokens: warning.tokens,
+    limit: warning.limit,
+    ...(warning.domainTokens === undefined ? {} : { domainTokens: warning.domainTokens }),
+  };
 }
 
 function writeStdout(options: SyncOptions, text: string): void {

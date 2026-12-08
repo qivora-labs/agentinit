@@ -28,7 +28,13 @@ import {
 } from '../doctor/checks.js';
 import { AgentInitError, NewerUnreadableManifestError } from '../errors.js';
 import { DOCTOR_ISSUES, SUCCESS } from '../exit-codes.js';
-import { computeChanges, readProjectText, sharedFilesWithOutsideH1, type Change } from '../io/changes.js';
+import {
+  computeChanges,
+  readProjectText,
+  readUserOwnedBlocks,
+  sharedFilesWithOutsideH1,
+  type Change,
+} from '../io/changes.js';
 import { findBlocks } from '../io/managed-block.js';
 import { MANIFEST_RECOVER_HINT, readManifest, type Manifest } from '../io/manifest.js';
 import { buildPlan } from '../plan/build-plan.js';
@@ -177,9 +183,11 @@ async function issuesForManifest(
   const resolved = resolveSelection(registry, selection, factsFor(detection));
   const profile = profileFor(root, detection, manifest, selection);
   const omitBlockH1 = await sharedFilesWithOutsideH1(root);
+  const userOwnedBlocks = await readUserOwnedBlocks(root);
   const plan = buildPlan(profile, resolved, {
     includeWorkflows: manifest.selections.workflows,
     ...(omitBlockH1.size > 0 ? { omitBlockH1 } : {}),
+    ...(userOwnedBlocks.size > 0 ? { userOwnedBlocks } : {}),
   });
   const changes = await driftChanges(root, await computeChanges(root, plan, manifest));
   const existing = detection.mode === 'existing';

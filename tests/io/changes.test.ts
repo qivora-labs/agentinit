@@ -156,6 +156,28 @@ describe('computeChanges', () => {
     ]);
   });
 
+  it('ignores a hand-edited AGENTS.md#project-domain manifest key', async () => {
+    const root = await tempDir();
+    const domain = 'domain rules\n';
+    await writeFile(
+      path.join(root, 'AGENTS.md'),
+      `${createWithBlock('core', 'rules\n')}${createWithBlock('project-domain', domain)}`,
+    );
+    const recorded = manifest({
+      'AGENTS.md#core': contentHash('rules\n'),
+      'AGENTS.md#project-domain': contentHash(domain),
+    });
+    const changes = await computeChanges(root, { ops: [block('AGENTS.md', 'core', 'rules\n')] }, recorded);
+    expect(changes.map((change) => [change.kind, change.blockId])).toEqual([['unchanged', 'core']]);
+  });
+
+  it('rejects a plan op for a user-owned block', async () => {
+    const root = await tempDir();
+    await expect(
+      computeChanges(root, { ops: [block('AGENTS.md', 'project-domain', 'domain\n')] }, null),
+    ).rejects.toThrow(/user-owned block/);
+  });
+
   it('classifies a stale edited file as conflict-edited and ignores a file that is already gone', async () => {
     const root = await tempDir();
     await writeFile(path.join(root, 'rule.md'), 'edited\n');

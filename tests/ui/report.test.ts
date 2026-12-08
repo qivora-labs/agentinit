@@ -58,6 +58,9 @@ describe('formatTokenLine', () => {
     expect(formatTokenLine(1600, { tokens: 1600, limit: 1500 })).toBe(
       'Always-on tokens: 1600, over the 1500 token budget.',
     );
+    expect(formatTokenLine(1600, { tokens: 1600, limit: 1500, domainTokens: 200 })).toBe(
+      'Always-on tokens: 1600 (including 200 in the project-domain block), over the 1500 token budget.',
+    );
   });
 
   it('spells out context cost on a TTY', () => {

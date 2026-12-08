@@ -1,6 +1,7 @@
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import * as path from 'node:path';
 import { AgentInitError } from '../errors.js';
+import { isUserOwnedBlockId } from '../owned-paths.js';
 import type { AgentTarget, FileOp } from '../types.js';
 import { contentHash } from './hash.js';
 import { findBlocks, hasOutsideAtxH1 } from './managed-block.js';
@@ -54,15 +55,30 @@ export async function sharedFilesWithOutsideH1(root: string): Promise<ReadonlySe
 }
 
 /**
+ * Inner text of user-owned blocks in `AGENTS.md` (PRD §6.1). Used for the
+ * always-on token estimate; the planner never emits ops for these ids.
+ */
+export async function readUserOwnedBlocks(root: string): Promise<ReadonlyMap<string, string>> {
+  const text = await readProjectText(root, 'AGENTS.md');
+  const found = new Map<string, string>();
+  if (text === null) return found;
+  for (const block of findBlocks(text, 'AGENTS.md')) {
+    if (isUserOwnedBlockId(block.id)) found.set(block.id, block.inner);
+  }
+  return found;
+}
+
+/**
  * Read-only classification of a plan against the manifest and the files on disk.
  * Ownership is the manifest key (`path` or `path#blockId`), not the presence of markers.
+ * User-owned block keys are ignored even if a hand edit left them in the manifest.
  */
 export async function computeChanges(
   root: string,
   plan: PlanInput,
   manifest: Manifest | null,
 ): Promise<Change[]> {
-  const files = manifest?.files ?? {};
+  const files = withoutUserOwnedFiles(manifest?.files ?? {});
   const seen = new Set<string>();
   for (const op of plan.ops) {
     assertOp(op);
@@ -371,9 +387,26 @@ function assertOp(op: FileOp): void {
   if (op.kind === 'managed-block' && (op.blockId === undefined || op.blockId.length === 0)) {
     throw new AgentInitError(`${op.path}: managed-block operations need a block id.`);
   }
+  if (op.kind === 'managed-block' && op.blockId !== undefined && isUserOwnedBlockId(op.blockId)) {
+    throw new AgentInitError(
+      `${op.path}: "${op.blockId}" is a user-owned block and cannot be planned.`,
+    );
+  }
   if (op.kind === 'file' && op.blockId !== undefined) {
     throw new AgentInitError(`${op.path}: file operations cannot include a block id.`);
   }
+}
+
+function withoutUserOwnedFiles(
+  files: Readonly<Record<string, { readonly sha256: string }>>,
+): Record<string, { readonly sha256: string }> {
+  const next: Record<string, { readonly sha256: string }> = {};
+  for (const [key, entry] of Object.entries(files)) {
+    const blockId = splitManifestKey(key).blockId;
+    if (blockId !== undefined && isUserOwnedBlockId(blockId)) continue;
+    next[key] = entry;
+  }
+  return next;
 }
 
 function opKey(op: FileOp): string {

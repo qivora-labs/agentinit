@@ -499,6 +499,20 @@ describe('checkAlwaysOn', () => {
     ]);
   });
 
+  it('names the project-domain block when domainTokens are present', () => {
+    expect(
+      checkAlwaysOn([{ kind: 'always-on-tokens', tokens: 1600, limit: 1500, domainTokens: 200 }]),
+    ).toEqual([
+      {
+        kind: 'always-on-tokens',
+        severity: 'warning',
+        message:
+          'Always-on content is 1,600 tokens (including 200 in the project-domain block), over the 1,500 token budget.',
+        fix: 'Reduce always-on rules below 1,500 tokens.',
+      },
+    ]);
+  });
+
   it('stays quiet when the plan has no budget warning', () => {
     expect(checkAlwaysOn([])).toEqual([]);
   });
