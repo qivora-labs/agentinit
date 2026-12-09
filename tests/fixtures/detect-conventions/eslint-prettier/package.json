@@ -1,0 +1,8 @@
+{
+  "name": "eslint-prettier",
+  "devDependencies": {
+    "typescript": "5.9.0",
+    "eslint": "9.0.0",
+    "prettier": "3.0.0"
+  }
+}

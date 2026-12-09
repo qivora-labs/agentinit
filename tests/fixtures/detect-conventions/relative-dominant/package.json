@@ -1,0 +1,4 @@
+{
+  "name": "relative-dominant",
+  "devDependencies": { "typescript": "5.9.0" }
+}

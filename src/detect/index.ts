@@ -9,6 +9,7 @@ import {
   type RegistryNotice,
 } from '../registry/resolve.js';
 import type { AgentTarget, ProjectProfile } from '../types.js';
+import { detectConventions } from './conventions.js';
 import { findExistingAgentFiles, findLegacyFiles, preselectAgents } from './existing-agents.js';
 import {
   detectNextRouters,
@@ -117,6 +118,7 @@ export function detectProject(root: string, registry: Registry): DetectionResult
       libraries: compatible.libraries,
       architecture: inferArchitecture(folders),
       folders,
+      conventions: detectConventions(projectRoot, pkgJson),
       existingAgentFiles,
       suggestedAgents: preselectAgents(existingAgentFiles),
       isMonorepo: monorepo.isRoot,

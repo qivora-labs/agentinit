@@ -26,6 +26,10 @@ export interface PackageJson {
   readonly packageManager?: string;
   readonly scripts?: Readonly<Record<string, string>>;
   readonly workspaces?: PackageWorkspaces;
+  /** Present when `package.json` has an `eslintConfig` key (T86). */
+  readonly hasEslintConfig?: boolean;
+  /** Present when `package.json` has a `prettier` key (T86). */
+  readonly hasPrettierConfig?: boolean;
 }
 
 /** `null` when `package.json` is absent. Invalid JSON or a non-object manifest throws. */
@@ -51,6 +55,8 @@ export function readPackageJson(root: string): PackageJson | null {
   const packageManager = readOptionalString(record.packageManager, manifestPath);
   const scripts = readStringRecord(record.scripts, manifestPath);
   const workspaces = readWorkspaces(record.workspaces, manifestPath);
+  const hasEslintConfig = Object.hasOwn(record, 'eslintConfig') ? true : undefined;
+  const hasPrettierConfig = Object.hasOwn(record, 'prettier') ? true : undefined;
 
   return {
     ...(name !== undefined ? { name } : {}),
@@ -60,6 +66,8 @@ export function readPackageJson(root: string): PackageJson | null {
     ...(packageManager !== undefined ? { packageManager } : {}),
     ...(scripts !== undefined ? { scripts } : {}),
     ...(workspaces !== undefined ? { workspaces } : {}),
+    ...(hasEslintConfig !== undefined ? { hasEslintConfig } : {}),
+    ...(hasPrettierConfig !== undefined ? { hasPrettierConfig } : {}),
   };
 }
 

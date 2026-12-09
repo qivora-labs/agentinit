@@ -105,7 +105,7 @@ Size: **S** ≈ under 1 hour of agent work · **M** ≈ 1–3 hours · **L** ≈
 | [T83](T83-project-domain-block.md) | User-owned `project-domain` block | M15 | — | M | done |
 | [T84](T84-doctor-version-aware-missing.md) | Version-aware `missing` for new outputs | M15 | — | S | done |
 | [T85](T85-customize-workflow.md) | Content: `/agentinit-customize` workflow | M15 | T83, T84 | M | done |
-| [T86](T86-detect-conventions.md) | Detect project conventions | M16 | — | L | todo |
+| [T86](T86-detect-conventions.md) | Detect project conventions | M16 | — | L | done |
 | [T87](T87-render-conventions.md) | Project conventions section in `AGENTS.md` | M16 | T86 | M | todo |
 | [T88](T88-doctor-github-format-strict.md) | `doctor --format github` and `--strict` | M17 | — | M | todo |
 | [T89](T89-doctor-fragment-update.md) | `doctor` reports newer fragment versions | M17 | T78 | S | todo |
