@@ -31,7 +31,7 @@ backups/
       "sha256": "a1768e0653ab95f4d7a1d97166f1cc92399ec4b96b8da229de4be309d3891163"
     },
     ".claude/skills/agentinit-customize/SKILL.md": {
-      "sha256": "c388fd5ba3794c23829d97df53b427f7ea1b42acba60bd7341a577e65f7a4945"
+      "sha256": "fde4b3ceadacccc758166923d74064b12069667808604c1814dece88ec608053"
     },
     ".claude/skills/new-feature/SKILL.md": {
       "sha256": "2c1b764058cd8e4cdbd1cce7c713116addd846fedca5047ebe146b5d7ffb0e7e"
@@ -55,7 +55,7 @@ backups/
       "sha256": "f34313daff04723f601fbc6aa2d00ebc7e6db54d13aeb8241108038f0ec58dc1"
     },
     ".github/prompts/agentinit-customize.prompt.md": {
-      "sha256": "5bc9af53187334a7e1f91cb5effebbf184ca4622a3e31cc58017a5df4e7ebe2c"
+      "sha256": "216ff2bfafedf25b95b0de11cff790867022dd4000e0a82746fab84b21339968"
     },
     ".github/prompts/new-feature.prompt.md": {
       "sha256": "ba431f5d0492e4f904ca59baf86d1f0422211ce4bcbd2b17f213045bdc945df1"
@@ -73,7 +73,7 @@ backups/
       "sha256": "d637d3562e0122275f87a1e779c712bb44a97b48968785dfabbe0dd9623a69fe"
     },
     ".windsurf/workflows/agentinit-customize.md": {
-      "sha256": "5bc9af53187334a7e1f91cb5effebbf184ca4622a3e31cc58017a5df4e7ebe2c"
+      "sha256": "216ff2bfafedf25b95b0de11cff790867022dd4000e0a82746fab84b21339968"
     },
     ".windsurf/workflows/new-feature.md": {
       "sha256": "1703238a125f061c0b8ad2f44b0f8c135d1fe8b8c36a759c3f52af1cd2c4dbbe"
@@ -163,7 +163,15 @@ This workflow takes no arguments. Start the interview when invoked.
    7. What edge cases or failure modes are easy to get wrong?
    8. Anything else agents must know before changing domain behavior?
 3. Draft the `project-domain` block body: short directives using `ALWAYS` / `NEVER` / `PREFER`. Keep the whole block under about 300 tokens. Show the draft and **wait for the user to approve**. Silence is not approval.
-4. After approval, write **only** between the `project-domain` markers in `AGENTS.md`. If the markers are missing, append them at the end of `AGENTS.md` with the approved body inside. Do not change any other agentinit block or any other file.
+4. After approval, write **only** between the `project-domain` markers in `AGENTS.md`. If the markers are missing, append this wrapper at the end of `AGENTS.md` with the approved body inside:
+
+   ```markdown
+   <!-- agentinit:begin id=project-domain -->
+   …approved body…
+   <!-- agentinit:end id=project-domain -->
+   ```
+
+   Do not change any other agentinit block or any other file.
 
 ## Output
 Confirm whether the block was created or updated, quote the final markers path (`AGENTS.md#project-domain`), and list any questions that were skipped.
@@ -398,7 +406,15 @@ This workflow takes no arguments. Start the interview when invoked.
    7. What edge cases or failure modes are easy to get wrong?
    8. Anything else agents must know before changing domain behavior?
 3. Draft the `project-domain` block body: short directives using `ALWAYS` / `NEVER` / `PREFER`. Keep the whole block under about 300 tokens. Show the draft and **wait for the user to approve**. Silence is not approval.
-4. After approval, write **only** between the `project-domain` markers in `AGENTS.md`. If the markers are missing, append them at the end of `AGENTS.md` with the approved body inside. Do not change any other agentinit block or any other file.
+4. After approval, write **only** between the `project-domain` markers in `AGENTS.md`. If the markers are missing, append this wrapper at the end of `AGENTS.md` with the approved body inside:
+
+   ```markdown
+   <!-- agentinit:begin id=project-domain -->
+   …approved body…
+   <!-- agentinit:end id=project-domain -->
+   ```
+
+   Do not change any other agentinit block or any other file.
 
 ## Output
 Confirm whether the block was created or updated, quote the final markers path (`AGENTS.md#project-domain`), and list any questions that were skipped.
@@ -579,7 +595,15 @@ This workflow takes no arguments. Start the interview when invoked.
    7. What edge cases or failure modes are easy to get wrong?
    8. Anything else agents must know before changing domain behavior?
 3. Draft the `project-domain` block body: short directives using `ALWAYS` / `NEVER` / `PREFER`. Keep the whole block under about 300 tokens. Show the draft and **wait for the user to approve**. Silence is not approval.
-4. After approval, write **only** between the `project-domain` markers in `AGENTS.md`. If the markers are missing, append them at the end of `AGENTS.md` with the approved body inside. Do not change any other agentinit block or any other file.
+4. After approval, write **only** between the `project-domain` markers in `AGENTS.md`. If the markers are missing, append this wrapper at the end of `AGENTS.md` with the approved body inside:
+
+   ```markdown
+   <!-- agentinit:begin id=project-domain -->
+   …approved body…
+   <!-- agentinit:end id=project-domain -->
+   ```
+
+   Do not change any other agentinit block or any other file.
 
 ## Output
 Confirm whether the block was created or updated, quote the final markers path (`AGENTS.md#project-domain`), and list any questions that were skipped.
