@@ -245,17 +245,19 @@ function isCrossFolderRelative(specifier: string): boolean {
 type AliasMatcher = (specifier: string) => boolean;
 
 function aliasMatchers(patterns: readonly string[]): AliasMatcher[] {
-  return patterns.map((pattern) => {
-    if (pattern.endsWith('/*')) {
+  const matchers: AliasMatcher[] = [];
+  for (const pattern of patterns) {
+    if (pattern.endsWith('/*') || pattern.endsWith('*')) {
+      // Bare `*` yields an empty prefix; `startsWith('')` is always true and
+      // would force every import to count as alias.
       const prefix = pattern.slice(0, -1);
-      return (specifier) => specifier.startsWith(prefix);
+      if (prefix.length === 0) continue;
+      matchers.push((specifier) => specifier.startsWith(prefix));
+      continue;
     }
-    if (pattern.endsWith('*')) {
-      const prefix = pattern.slice(0, -1);
-      return (specifier) => specifier.startsWith(prefix);
-    }
-    return (specifier) => specifier === pattern || specifier.startsWith(`${pattern}/`);
-  });
+    matchers.push((specifier) => specifier === pattern || specifier.startsWith(`${pattern}/`));
+  }
+  return matchers;
 }
 
 function extractSpecifiers(text: string): string[] {

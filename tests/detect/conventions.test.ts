@@ -122,6 +122,28 @@ describe('detectConventions', () => {
     ).toBe('separate');
   });
 
+  it('does not treat a bare * path mapping as matching every import', async () => {
+    const root = await tempDir();
+    await mkdir(path.join(root, 'src', 'lib'), { recursive: true });
+    await writeFile(
+      path.join(root, 'package.json'),
+      JSON.stringify({ name: 'star-paths', devDependencies: { typescript: '5.9.0' } }),
+    );
+    await writeFile(
+      path.join(root, 'tsconfig.json'),
+      JSON.stringify({ compilerOptions: { strict: true, paths: { '*': ['./*'] } } }),
+    );
+    await writeFile(path.join(root, 'src', 'lib', 'n.ts'), 'export const n = 1;\n');
+    await writeFile(
+      path.join(root, 'src', 'index.ts'),
+      "import { n } from './lib/n';\nexport { n };\n",
+    );
+
+    const conventions = detectConventions(root, pkg(root));
+    expect(conventions.pathAliases).toEqual(['*']);
+    expect(conventions.importStyle).toBe('relative');
+  });
+
   it('reports ESLint and Prettier with config paths', async () => {
     const root = await copyFixture('eslint-prettier');
     expect(detectConventions(root, pkg(root))).toEqual({
