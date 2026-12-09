@@ -177,21 +177,17 @@ function detectImportStyle(
   const matchers = aliasMatchers(pathAliases);
   let alias = 0;
   let relative = 0;
-  let maxImportsInFile = 0;
 
   for (let index = 0; index < sources.length; index += 1) {
     const text = readCapped(path.join(root, sources[index] ?? ''), limits.maxBytesPerFile);
-    const specifiers = extractSpecifiers(text);
-    if (specifiers.length > maxImportsInFile) maxImportsInFile = specifiers.length;
-
-    for (const specifier of specifiers) {
+    for (const specifier of extractSpecifiers(text)) {
       const kind = classifySpecifier(specifier, matchers);
       if (kind === 'alias') alias += 1;
       else if (kind === 'relative') relative += 1;
     }
 
     const remainingFiles = sources.length - index - 1;
-    if (isImportStyleSettled(alias, relative, remainingFiles, maxImportsInFile)) break;
+    if (isImportStyleSettled(alias, relative, remainingFiles)) break;
   }
 
   return chooseImportStyle(alias, relative);
@@ -207,18 +203,14 @@ function chooseImportStyle(alias: number, relative: number): ImportStyle | undef
 
 /**
  * Settled when the eventual report cannot change even if every remaining file
- * is packed with imports of the losing style (capped per file).
+ * has MAX_IMPORTS_PER_FILE imports of the losing style. Always use that
+ * worst-case capacity — observed density underestimates remaining files and
+ * can falsely omit a style that a later dense file would settle.
  */
-function isImportStyleSettled(
-  alias: number,
-  relative: number,
-  remainingFiles: number,
-  maxImportsInFile: number,
-): boolean {
+function isImportStyleSettled(alias: number, relative: number, remainingFiles: number): boolean {
   const total = alias + relative;
   if (total === 0) return false;
-  const perFile = Math.max(maxImportsInFile, 1);
-  const capacity = remainingFiles * Math.min(perFile, MAX_IMPORTS_PER_FILE);
+  const capacity = remainingFiles * MAX_IMPORTS_PER_FILE;
   if (capacity === 0) return true;
 
   const majority = Math.max(alias, relative);

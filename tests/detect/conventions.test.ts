@@ -202,4 +202,73 @@ describe('detectConventions', () => {
     expect(capped.pathAliases).toEqual(['@/*']);
     expect(capped.importStyle).toBeUndefined();
   });
+
+  it('keeps scanning when a later dense file can still settle import style', async () => {
+    // Five sparse tied files, then one dense alias file last in sort order.
+    // Observed density of 2 imports/file would falsely omit under the old capacity
+    // heuristic; worst-case capacity must keep reading z-dense.ts.
+    const root = await tempDir();
+    await mkdir(path.join(root, 'src', 'lib'), { recursive: true });
+    await writeFile(
+      path.join(root, 'package.json'),
+      JSON.stringify({ name: 'early-stop', devDependencies: { typescript: '5.9.0' } }),
+    );
+    await writeFile(
+      path.join(root, 'tsconfig.json'),
+      JSON.stringify({ compilerOptions: { strict: true, paths: { '@/*': ['./src/*'] } } }),
+    );
+    await writeFile(path.join(root, 'src', 'lib', 'n.ts'), 'export const n = 1;\n');
+    for (let index = 0; index < 5; index += 1) {
+      const name = `a${String(index)}.ts`;
+      await writeFile(
+        path.join(root, 'src', name),
+        "import { n as rel } from './lib/n';\nimport { n as alias } from '@/lib/n';\nexport { rel, alias };\n",
+      );
+    }
+    const denseImports = Array.from(
+      { length: 50 },
+      (_, index) => `import { n as a${String(index)} } from '@/lib/n';`,
+    ).join('\n');
+    await writeFile(
+      path.join(root, 'src', 'z-dense.ts'),
+      `${denseImports}\nexport const dense = true;\n`,
+    );
+
+    expect(detectConventions(root, pkg(root)).importStyle).toBe('alias');
+  });
+
+  it('stops early once a winning import style cannot be overturned', async () => {
+    const root = await tempDir();
+    await mkdir(path.join(root, 'src'), { recursive: true });
+    await writeFile(
+      path.join(root, 'package.json'),
+      JSON.stringify({ name: 'settled-early', devDependencies: { typescript: '5.9.0' } }),
+    );
+    await writeFile(
+      path.join(root, 'tsconfig.json'),
+      JSON.stringify({ compilerOptions: { strict: true, paths: { '@/*': ['./src/*'] } } }),
+    );
+    // 117 alias-only imports → even one unread file at 50 relative cannot drop below 70%.
+    // Only two sources so remainingFiles is 1 after the first; an extra empty module
+    // would keep capacity high enough that the scan would not stop early.
+    const settledImports = Array.from(
+      { length: 117 },
+      (_, index) => `import { n as a${String(index)} } from '@/lib/n';`,
+    ).join('\n');
+    await writeFile(
+      path.join(root, 'src', 'a-settled.ts'),
+      `${settledImports}\nexport const settled = true;\n`,
+    );
+    // 273 cross-folder relatives would flip the style if this file were read.
+    const overturnImports = Array.from(
+      { length: 273 },
+      (_, index) => `import { n as r${String(index)} } from './lib/n';`,
+    ).join('\n');
+    await writeFile(
+      path.join(root, 'src', 'z-relative.ts'),
+      `${overturnImports}\nexport const relative = true;\n`,
+    );
+
+    expect(detectConventions(root, pkg(root)).importStyle).toBe('alias');
+  });
 });
