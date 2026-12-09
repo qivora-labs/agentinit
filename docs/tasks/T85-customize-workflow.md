@@ -33,11 +33,11 @@ Record the answers under **Notes** and in the PRD §5.5.
 - Hand-test once in at least one agent (Claude Code or Cursor) and record the result under **Notes**.
 
 ## Acceptance criteria
-- [ ] Decisions recorded under **Notes** and in the PRD.
-- [ ] Content Tasks checklist complete; `pnpm registry:check` passes.
-- [ ] Workflow files are generated for all four targets and skipped with `--no-workflows`.
-- [ ] Hand test recorded under **Notes**.
-- [ ] A `minor` changeset exists.
+- [x] Decisions recorded under **Notes** and in the PRD.
+- [x] Content Tasks checklist complete; `pnpm registry:check` passes.
+- [x] Workflow files are generated for all four targets and skipped with `--no-workflows`.
+- [x] Hand test recorded under **Notes**.
+- [x] A `minor` changeset exists.
 
 ## Verify
 ```bash
@@ -49,3 +49,7 @@ pnpm registry:check
 `feat(registry): add agentinit-customize workflow`
 
 ## Notes
+- **Decisions (2026-12-08):** id/slash `agentinit-customize`; ≤~8 questions then draft approval; ≤~300 tokens with `ALWAYS` / `NEVER` / `PREFER`. Recorded in PRD §5.5.
+- **`order: 60`** so next-steps still suggest `/new-feature` (order 50) after init; customize is later in the list.
+- **Hand test (Cursor, 2026-12-08):** `init --yes` on `next15-src` wrote Claude/Windsurf/Copilot customize files (Cursor deferred with Claude selected); no `argument-hint`; `--no-workflows` omitted them. Followed the skill body against this repo: read `AGENTS.md` / `ARCHITECTURE.md`, confirmed the eight questions and draft-before-write guardrails are clear; stopped before writing a `project-domain` block (no approved draft).
+- E2e doctor test confirms unrecorded customize paths warn under an older cliVersion (T84).

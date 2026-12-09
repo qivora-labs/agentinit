@@ -27,9 +27,9 @@
 │  we use?
 │  Flat / Minimal
 │
-◇  Ready to write 8 files ────────────────────────────────────────╮
+◇  Ready to write 9 files ────────────────────────────────────────╮
 │                                                                 │
-│  Claude Code  6 files  .claude/                                 │
+│  Claude Code  7 files  .claude/                                 │
 │  Shared       AGENTS.md  ARCHITECTURE.md                        │
 │  Context cost  ~893 tokens loaded in every chat (budget 1,500)  │
 │  1 existing file needs your decision                            │
@@ -59,8 +59,8 @@
 │  What should we do?
 │  Adopt
 ◆  Wrote the rules
-│  Wrote 8 files for 1 agent
-│  Claude Code  6 files · 1 adopted  .claude/
+│  Wrote 9 files for 1 agent
+│  Claude Code  7 files · 1 adopted  .claude/
 │  Shared       AGENTS.md  ARCHITECTURE.md
 │  Context cost  ~893 tokens loaded in every chat (budget 1,500)
 │  Next steps

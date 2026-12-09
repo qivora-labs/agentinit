@@ -41,7 +41,7 @@ Requires Node.js `^22.18.0 || ^24.11.0 || >=26.0.0`.
 | `AGENTS.md` | Always-on rules once (budget ~1,500 tokens), shared by every agent |
 | `ARCHITECTURE.md` | Current layout, ownership, and dependency direction |
 | Per-agent rules | Scoped fragments in each tool's native format |
-| Workflows | `/new-feature`, `/refactor`, `/review-arch`, `/write-tests` (skip with `--no-workflows`) |
+| Workflows | `/new-feature`, `/refactor`, `/review-arch`, `/write-tests`, `/agentinit-customize` (skip with `--no-workflows`) |
 | `.agentinit/manifest.json` | Committed record of selections and content hashes |
 
 Re-run `init` after dependencies or layout change. When nothing drifted, it prints **Already up to date** and writes nothing. Use `doctor` in CI to catch drift.
@@ -51,11 +51,11 @@ Re-run `init` after dependencies or layout change. When nothing drifted, it prin
 On a terminal, `npx @agentinit/cli init --yes` on the `next15-src` fixture (Next.js 16.3 App Router, strict TypeScript, only `src/app`) ends with a short per-agent report:
 
 ```text
-Wrote 24 files for 4 agents
-Cursor          5 files  .cursor/
-Claude Code     6 files  .claude/
-Windsurf        5 files  .windsurf/
-GitHub Copilot  6 files  .github/
+Wrote 23 files for 4 agents
+Cursor          1 file   .cursor/
+Claude Code     7 files  .claude/
+Windsurf        6 files  .windsurf/
+GitHub Copilot  7 files  .github/
 Shared          AGENTS.md  ARCHITECTURE.md
 Context cost  ~854 tokens loaded in every chat (budget 1,500)
 Architecture confidence is 0.625, below 0.7. Using Flat / Minimal.
@@ -75,6 +75,8 @@ Piped or CI output (and `--dry-run`) keeps the full file tree. New files are lis
 │   ├── rules
 │   │   └── agentinit-nextjs-app-router.md (created)
 │   └── skills
+│       ├── agentinit-customize
+│       │   └── SKILL.md (created)
 │       ├── new-feature
 │       │   └── SKILL.md (created)
 │       ├── refactor
@@ -84,11 +86,6 @@ Piped or CI output (and `--dry-run`) keeps the full file tree. New files are lis
 │       └── write-tests
 │           └── SKILL.md (created)
 ├── .cursor
-│   ├── commands
-│   │   ├── new-feature.md (created)
-│   │   ├── refactor.md (created)
-│   │   ├── review-arch.md (created)
-│   │   └── write-tests.md (created)
 │   └── rules
 │       └── agentinit-nextjs-app-router.mdc (created)
 ├── .github
@@ -96,6 +93,7 @@ Piped or CI output (and `--dry-run`) keeps the full file tree. New files are lis
 │   ├── instructions
 │   │   └── agentinit-nextjs-app-router.instructions.md (created)
 │   └── prompts
+│       ├── agentinit-customize.prompt.md (created)
 │       ├── new-feature.prompt.md (created)
 │       ├── refactor.prompt.md (created)
 │       ├── review-arch.prompt.md (created)
@@ -104,6 +102,7 @@ Piped or CI output (and `--dry-run`) keeps the full file tree. New files are lis
 │   ├── rules
 │   │   └── agentinit-nextjs-app-router.md (created)
 │   └── workflows
+│       ├── agentinit-customize.md (created)
 │       ├── new-feature.md (created)
 │       ├── refactor.md (created)
 │       ├── review-arch.md (created)
@@ -115,7 +114,7 @@ Always-on tokens: 854
 Architecture confidence is 0.625, below 0.7. Using Flat / Minimal.
 ```
 
-Always-on content lives once in `AGENTS.md`. Scoped rules and workflows go only to each agent's native files. 16 of the 24 files are the four workflows in each agent's format. `init --no-workflows` writes the other 8: one rule file per agent, `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, and `.github/copilot-instructions.md`.
+Always-on content lives once in `AGENTS.md`. Scoped rules and workflows go only to each agent's native files. With Claude Code selected, Cursor defers workflow skills so each slash command appears once: five workflows become fifteen workflow files across Claude, Windsurf, and Copilot. `init --no-workflows` writes the other eight: one rule file per agent, `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, and `.github/copilot-instructions.md`.
 
 ## Supported stack
 
@@ -140,7 +139,7 @@ From `npx @agentinit/cli list` (TypeScript and JavaScript web projects). A fragm
 | | Playwright (`playwright`) | `@playwright/test >=1.40` |
 | **Languages** | TypeScript, TypeScript Strict, JavaScript, JavaScript with JSDoc | — |
 | **Architectures** | Flat / Minimal, Feature-Based, Layered / Clean, Atomic Design, Modular / By Concern | — |
-| **Workflows** | `/new-feature`, `/refactor`, `/review-arch`, `/write-tests` | included unless `--no-workflows` |
+| **Workflows** | `/new-feature`, `/refactor`, `/review-arch`, `/write-tests`, `/agentinit-customize` | included unless `--no-workflows` |
 
 No matching framework? agentinit still writes base rules (language, architecture, compatible libraries, workflows, and `ARCHITECTURE.md`). A version outside every range (for example Next.js 14) gets the same base rules and a notice.
 

@@ -356,6 +356,40 @@ describe('doctor', () => {
     });
   });
 
+  it('warns for unrecorded agentinit-customize workflow files under an older (0.2-era) manifest', async () => {
+    const dir = await initYes('next15-src');
+    const customizePaths = [
+      '.claude/skills/agentinit-customize/SKILL.md',
+      '.windsurf/workflows/agentinit-customize.md',
+      '.github/prompts/agentinit-customize.prompt.md',
+    ];
+    for (const file of customizePaths) {
+      await unlink(path.join(dir, file));
+    }
+    const manifest = await readAgentInitManifest(dir);
+    manifest.files = Object.fromEntries(
+      Object.entries(manifest.files).filter(([key]) => !customizePaths.includes(key)),
+    );
+    // Pre-customize release. Prefer 0.2.0 once the running CLI is 0.3+; while
+    // package.json is still 0.2.0 during 0.3 development, use 0.1.0 so versions differ (T84).
+    manifest.cliVersion = pkg.version === '0.2.0' ? '0.1.0' : '0.2.0';
+    await writeAgentInitManifest(dir, manifest);
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(true);
+    for (const file of customizePaths) {
+      expect(report.issues).toContainEqual({
+        kind: 'missing',
+        severity: 'warning',
+        path: file,
+        message: `${file} is new in agentinit ${pkg.version} and hasn't been generated yet.`,
+        fix: `npx @agentinit/cli@${pkg.version} init`,
+      });
+    }
+  });
+
   it('errors with missing when a recorded file is deleted under an older cliVersion', async () => {
     const dir = await initYes('next15-src');
     const file = '.cursor/rules/agentinit-nextjs-app-router.mdc';

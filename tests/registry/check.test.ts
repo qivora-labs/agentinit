@@ -604,6 +604,7 @@ describe('runRegistryCheck', () => {
       'refactor',
       'review-arch',
       'write-tests',
+      'agentinit-customize',
     ]);
   });
 
@@ -904,7 +905,7 @@ describe('runRegistryCheck', () => {
     ]);
   });
 
-  it('ships the four workflows with arguments, stops, and project scripts', async () => {
+  it('ships the five workflows with arguments, stops, and project scripts', async () => {
     const registry = await loadRegistry(defaultRegistryDir());
     const workflows = registry.byCategory('workflow').map((fragment) => {
       if (fragment.meta.category !== 'workflow') throw new Error('expected a workflow');
@@ -941,9 +942,19 @@ describe('runRegistryCheck', () => {
         argumentHint: '<target>',
         sections,
       },
+      {
+        id: 'agentinit-customize',
+        order: 60,
+        argumentHint: undefined,
+        sections,
+      },
     ]);
 
     const body = (id: string): string => registry.byId.get(id)?.body ?? '';
+    expect(body('agentinit-customize')).toMatch(/project-domain/);
+    expect(body('agentinit-customize')).toMatch(/wait for the user to approve/i);
+    expect(body('agentinit-customize')).toMatch(/300 tokens/);
+    expect(body('agentinit-customize')).toMatch(/\*\*NEVER\*\* include secrets/);
     expect(body('new-feature')).toMatch(/stop and wait for the user to confirm/i);
     expect(body('new-feature')).toContain('each path to create or edit');
     expect(body('new-feature')).toContain("closest `AGENTS.md` in that file's directory tree");
@@ -958,7 +969,13 @@ describe('runRegistryCheck', () => {
     expect(body('refactor')).toContain('{{scripts.test}}');
     expect(body('write-tests')).toMatch(/\*\*NEVER\*\* mock the unit under test/);
     expect(body('write-tests')).toContain('{{scripts.test}}');
-    for (const id of ['new-feature', 'refactor', 'review-arch', 'write-tests']) {
+    for (const id of [
+      'agentinit-customize',
+      'new-feature',
+      'refactor',
+      'review-arch',
+      'write-tests',
+    ]) {
       const text = body(id);
       expect(text).not.toContain('$ARGUMENTS');
       expect(text).not.toContain('@AGENTS.md');

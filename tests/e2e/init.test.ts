@@ -107,6 +107,14 @@ function interactive(answers: readonly FakeAnswer[]) {
 }
 
 describe('init', () => {
+  it('writes agentinit-customize under .cursor/skills when Cursor is the only agent', async () => {
+    const dir = await copyFixture('next15-src');
+    expect((await runCli(['init', '--yes', '--agents', 'cursor', '--cwd', dir])).code).toBe(0);
+    const files = await listFiles(dir);
+    expect(files).toContain('.cursor/skills/agentinit-customize/SKILL.md');
+    expect(files).not.toContain('.claude/skills/agentinit-customize/SKILL.md');
+  });
+
   it('writes the next15-src tree for every agent', async () => {
     const dir = await copyFixture('next15-src');
     const result = await runCli(['init', '--yes', '--cwd', dir]);
