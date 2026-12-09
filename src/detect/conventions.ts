@@ -84,7 +84,9 @@ export function detectConventions(
   const projectRoot = path.resolve(root);
   const pathAliases = detectPathAliases(projectRoot);
   const sources = listSourceFiles(projectRoot, limits.maxFiles);
-  const testLocation = detectTestLocation(sources);
+  // Test files use a dedicated walk so a large `src/` cannot fill the source
+  // cap before `tests/` / `test/` / `__tests__/` are visited.
+  const testLocation = detectTestLocation(listTestFiles(projectRoot, limits.maxFiles));
   const lintFormatTools = detectLintFormatTools(projectRoot, pkgJson);
   const importStyle = detectImportStyle(projectRoot, sources, pathAliases ?? [], limits);
 
@@ -279,6 +281,34 @@ export function listSourceFiles(root: string, maxFiles: number = MAX_SOURCE_FILE
   return files.slice(0, maxFiles);
 }
 
+/**
+ * `*.test.*` / `*.spec.*` files only. Visits known separate test roots first,
+ * then the rest of the tree, so non-test sources never consume the cap and a
+ * large `src/` cannot hide `tests/`.
+ */
+function listTestFiles(root: string, maxFiles: number): string[] {
+  const files: string[] = [];
+  const walkedRoots = new Set<string>();
+
+  for (const rel of preferredSeparateTestRoots()) {
+    if (files.length >= maxFiles) break;
+    collectTestFiles(path.join(root, rel), rel, files, maxFiles);
+    walkedRoots.add(rel);
+  }
+  collectTestFiles(root, '', files, maxFiles, walkedRoots);
+  files.sort(compareText);
+  return files.slice(0, maxFiles);
+}
+
+function preferredSeparateTestRoots(): string[] {
+  const roots: string[] = [];
+  for (const name of SEPARATE_TEST_ROOTS) {
+    roots.push(name);
+    roots.push(`src/${name}`);
+  }
+  return roots.sort(compareText);
+}
+
 function collectSourceFiles(
   directory: string,
   relative: string,
@@ -297,6 +327,30 @@ function collectSourceFiles(
       continue;
     }
     if (!entry.isFile() || !isSourceFile(entry.name)) continue;
+    files.push(relative === '' ? entry.name : `${relative}/${entry.name}`);
+  }
+}
+
+function collectTestFiles(
+  directory: string,
+  relative: string,
+  files: string[],
+  maxFiles: number,
+  skipRoots: ReadonlySet<string> = new Set(),
+): void {
+  if (files.length >= maxFiles) return;
+  if (relative !== '' && skipRoots.has(relative)) return;
+  const entries = readDirectory(directory).sort((left, right) => compareText(left.name, right.name));
+  for (const entry of entries) {
+    if (files.length >= maxFiles) return;
+    if (entry.isDirectory()) {
+      if (isSkippedDirectory(entry.name)) continue;
+      const next = relative === '' ? entry.name : `${relative}/${entry.name}`;
+      if (skipRoots.has(next)) continue;
+      collectTestFiles(path.join(directory, entry.name), next, files, maxFiles, skipRoots);
+      continue;
+    }
+    if (!entry.isFile() || !isSourceFile(entry.name) || !isTestFile(entry.name)) continue;
     files.push(relative === '' ? entry.name : `${relative}/${entry.name}`);
   }
 }

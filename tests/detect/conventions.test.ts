@@ -92,6 +92,36 @@ describe('detectConventions', () => {
     expect(detectConventions(root, pkg(root)).testLocation).toBeUndefined();
   });
 
+  it('still finds tests/ when a large src/ would fill the source-file cap', async () => {
+    const root = await tempDir();
+    await writeFile(
+      path.join(root, 'package.json'),
+      JSON.stringify({ name: 'capped-tests', devDependencies: { typescript: '5.9.0' } }),
+    );
+    await mkdir(path.join(root, 'src'), { recursive: true });
+    await mkdir(path.join(root, 'tests'), { recursive: true });
+    // Cap of 10 would fill with src/* before tests/ if test location reused the
+    // source walk (src sorts before tests). One colocated file must not win.
+    for (let index = 0; index < 12; index += 1) {
+      const name = `f${String(index).padStart(2, '0')}.ts`;
+      await writeFile(path.join(root, 'src', name), `export const n = ${String(index)};\n`);
+    }
+    await writeFile(path.join(root, 'src', 'sum.test.ts'), "import { n } from './f00';\n");
+    for (let index = 0; index < 5; index += 1) {
+      await writeFile(
+        path.join(root, 'tests', `t${String(index)}.test.ts`),
+        "import { n } from '../src/f00';\n",
+      );
+    }
+
+    expect(
+      detectConventions(root, pkg(root), {
+        maxFiles: 10,
+        maxBytesPerFile: DEFAULT_CONVENTION_LIMITS.maxBytesPerFile,
+      }).testLocation,
+    ).toBe('separate');
+  });
+
   it('reports ESLint and Prettier with config paths', async () => {
     const root = await copyFixture('eslint-prettier');
     expect(detectConventions(root, pkg(root))).toEqual({
