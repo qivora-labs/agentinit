@@ -30,6 +30,9 @@ backups/
     ".claude/rules/agentinit-nextjs-app-router.md": {
       "sha256": "9af400564da84b363900619664a1ae6a584af15764ff971831bd65f3a4293e0a"
     },
+    ".claude/skills/agentinit-customize/SKILL.md": {
+      "sha256": "c388fd5ba3794c23829d97df53b427f7ea1b42acba60bd7341a577e65f7a4945"
+    },
     ".claude/skills/new-feature/SKILL.md": {
       "sha256": "2c1b764058cd8e4cdbd1cce7c713116addd846fedca5047ebe146b5d7ffb0e7e"
     },
@@ -51,6 +54,9 @@ backups/
     ".github/instructions/agentinit-nextjs-app-router.instructions.md": {
       "sha256": "01eb136a141627655230072b9f8f3808d0514370c3867a613420b526be7de97a"
     },
+    ".github/prompts/agentinit-customize.prompt.md": {
+      "sha256": "5bc9af53187334a7e1f91cb5effebbf184ca4622a3e31cc58017a5df4e7ebe2c"
+    },
     ".github/prompts/new-feature.prompt.md": {
       "sha256": "ba431f5d0492e4f904ca59baf86d1f0422211ce4bcbd2b17f213045bdc945df1"
     },
@@ -65,6 +71,9 @@ backups/
     },
     ".windsurf/rules/agentinit-nextjs-app-router.md": {
       "sha256": "69fd4b08ca9fba70fde9f555a25de742772087c3858ffade99d4f62c23acaff1"
+    },
+    ".windsurf/workflows/agentinit-customize.md": {
+      "sha256": "5bc9af53187334a7e1f91cb5effebbf184ca4622a3e31cc58017a5df4e7ebe2c"
     },
     ".windsurf/workflows/new-feature.md": {
       "sha256": "1703238a125f061c0b8ad2f44b0f8c135d1fe8b8c36a759c3f52af1cd2c4dbbe"
@@ -131,6 +140,43 @@ export default function Page() {
   return null;
 }
 ```
+
+===== .claude/skills/agentinit-customize/SKILL.md
+---
+name: agentinit-customize
+description: Interview about the business domain and write short rules into AGENTS.md.
+disable-model-invocation: true
+---
+
+## Purpose
+Interview the user about this project's business domain, then write short domain rules into the `project-domain` block in `AGENTS.md`.
+
+## Input
+This workflow takes no arguments. Start the interview when invoked.
+
+## Steps
+1. Read `AGENTS.md` and `ARCHITECTURE.md` first. Note any existing `project-domain` block (`<!-- agentinit:begin id=project-domain -->` … `<!-- agentinit:end id=project-domain -->`).
+2. Ask these questions **one at a time**. Skip a question when the answer is already clear from those files. Stop after at most eight questions:
+   1. What does this product do, in one or two sentences?
+   2. Which domain terms must agents use exactly (and which synonyms to avoid)?
+   3. What invariants must always hold (especially money, time, identity, or permissions)?
+   4. Which external systems or APIs does the domain depend on, and what must never be assumed about them?
+   5. Which actions are forbidden for agents in this codebase?
+   6. What naming conventions apply to domain types, ids, and events?
+   7. What edge cases or failure modes are easy to get wrong?
+   8. Anything else agents must know before changing domain behavior?
+3. Draft the `project-domain` block body: short directives using `ALWAYS` / `NEVER` / `PREFER`. Keep the whole block under about 300 tokens. Show the draft and **wait for the user to approve**. Silence is not approval.
+4. After approval, write **only** between the `project-domain` markers in `AGENTS.md`. If the markers are missing, append them at the end of `AGENTS.md` with the approved body inside. Do not change any other agentinit block or any other file.
+
+## Output
+Confirm whether the block was created or updated, quote the final markers path (`AGENTS.md#project-domain`), and list any questions that were skipped.
+
+## Guardrails
+- **NEVER** edit any agentinit-managed block other than `project-domain`.
+- **NEVER** write outside the `project-domain` markers once they exist.
+- **NEVER** include secrets, credentials, API keys, tokens, connection strings, or customer data.
+- **NEVER** run network commands, install packages, or read secrets.
+- **NEVER** write the block before the user approves the draft.
 
 ===== .claude/skills/new-feature/SKILL.md
 ---
@@ -337,6 +383,41 @@ export default function Page() {
 }
 ```
 
+===== .github/prompts/agentinit-customize.prompt.md
+---
+description: Interview about the business domain and write short rules into AGENTS.md.
+---
+
+## Purpose
+Interview the user about this project's business domain, then write short domain rules into the `project-domain` block in `AGENTS.md`.
+
+## Input
+This workflow takes no arguments. Start the interview when invoked.
+
+## Steps
+1. Read `AGENTS.md` and `ARCHITECTURE.md` first. Note any existing `project-domain` block (`<!-- agentinit:begin id=project-domain -->` … `<!-- agentinit:end id=project-domain -->`).
+2. Ask these questions **one at a time**. Skip a question when the answer is already clear from those files. Stop after at most eight questions:
+   1. What does this product do, in one or two sentences?
+   2. Which domain terms must agents use exactly (and which synonyms to avoid)?
+   3. What invariants must always hold (especially money, time, identity, or permissions)?
+   4. Which external systems or APIs does the domain depend on, and what must never be assumed about them?
+   5. Which actions are forbidden for agents in this codebase?
+   6. What naming conventions apply to domain types, ids, and events?
+   7. What edge cases or failure modes are easy to get wrong?
+   8. Anything else agents must know before changing domain behavior?
+3. Draft the `project-domain` block body: short directives using `ALWAYS` / `NEVER` / `PREFER`. Keep the whole block under about 300 tokens. Show the draft and **wait for the user to approve**. Silence is not approval.
+4. After approval, write **only** between the `project-domain` markers in `AGENTS.md`. If the markers are missing, append them at the end of `AGENTS.md` with the approved body inside. Do not change any other agentinit block or any other file.
+
+## Output
+Confirm whether the block was created or updated, quote the final markers path (`AGENTS.md#project-domain`), and list any questions that were skipped.
+
+## Guardrails
+- **NEVER** edit any agentinit-managed block other than `project-domain`.
+- **NEVER** write outside the `project-domain` markers once they exist.
+- **NEVER** include secrets, credentials, API keys, tokens, connection strings, or customer data.
+- **NEVER** run network commands, install packages, or read secrets.
+- **NEVER** write the block before the user approves the draft.
+
 ===== .github/prompts/new-feature.prompt.md
 ---
 description: Plan a feature, wait for confirmation, then implement it and run the project checks.
@@ -484,6 +565,41 @@ export default function Page() {
   return null;
 }
 ```
+
+===== .windsurf/workflows/agentinit-customize.md
+---
+description: Interview about the business domain and write short rules into AGENTS.md.
+---
+
+## Purpose
+Interview the user about this project's business domain, then write short domain rules into the `project-domain` block in `AGENTS.md`.
+
+## Input
+This workflow takes no arguments. Start the interview when invoked.
+
+## Steps
+1. Read `AGENTS.md` and `ARCHITECTURE.md` first. Note any existing `project-domain` block (`<!-- agentinit:begin id=project-domain -->` … `<!-- agentinit:end id=project-domain -->`).
+2. Ask these questions **one at a time**. Skip a question when the answer is already clear from those files. Stop after at most eight questions:
+   1. What does this product do, in one or two sentences?
+   2. Which domain terms must agents use exactly (and which synonyms to avoid)?
+   3. What invariants must always hold (especially money, time, identity, or permissions)?
+   4. Which external systems or APIs does the domain depend on, and what must never be assumed about them?
+   5. Which actions are forbidden for agents in this codebase?
+   6. What naming conventions apply to domain types, ids, and events?
+   7. What edge cases or failure modes are easy to get wrong?
+   8. Anything else agents must know before changing domain behavior?
+3. Draft the `project-domain` block body: short directives using `ALWAYS` / `NEVER` / `PREFER`. Keep the whole block under about 300 tokens. Show the draft and **wait for the user to approve**. Silence is not approval.
+4. After approval, write **only** between the `project-domain` markers in `AGENTS.md`. If the markers are missing, append them at the end of `AGENTS.md` with the approved body inside. Do not change any other agentinit block or any other file.
+
+## Output
+Confirm whether the block was created or updated, quote the final markers path (`AGENTS.md#project-domain`), and list any questions that were skipped.
+
+## Guardrails
+- **NEVER** edit any agentinit-managed block other than `project-domain`.
+- **NEVER** write outside the `project-domain` markers once they exist.
+- **NEVER** include secrets, credentials, API keys, tokens, connection strings, or customer data.
+- **NEVER** run network commands, install packages, or read secrets.
+- **NEVER** write the block before the user approves the draft.
 
 ===== .windsurf/workflows/new-feature.md
 ---

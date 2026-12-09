@@ -562,7 +562,7 @@ applyTo: "src/app/**/*.ts,src/app/**/*.tsx"
 ### 5.5 Workflow Specifications
 Every workflow fragment has the sections **Purpose**, **Input**, **Steps**, **Output**, and **Guardrails**, and references project commands through placeholders (e.g. `{{scripts.test}}`).
 
-By default v0.1 writes all four workflows for every selected agent. Teams that do not want slash-command files can pass `--no-workflows` (or answer *No* in *Customize*), which sets `selections.workflows: false` and omits workflow `FileOp`s. Re-runs keep that setting. Next steps do not suggest `/new-feature` when workflows are off.
+By default agentinit writes every bundled workflow for every selected agent. Teams that do not want slash-command files can pass `--no-workflows` (or answer *No* in *Customize*), which sets `selections.workflows: false` and omits workflow `FileOp`s. Re-runs keep that setting. Next steps do not suggest `/new-feature` when workflows are off.
 
 | Workflow | Input | Steps | Output |
 | :--- | :--- | :--- | :--- |
@@ -570,6 +570,9 @@ By default v0.1 writes all four workflows for every selected agent. Teams that d
 | `/review-arch` | optional `[path]` (default: uncommitted changes) | Read `ARCHITECTURE.md` and active rules → check boundaries, dependency directions, naming, and rule violations | Findings grouped by severity with `file:line` and a suggested fix. **Read-only.** |
 | `/refactor` | `<target>` + goal | Confirm tests cover the target (write characterization tests first if not) → refactor in small steps → run checks after each step | Summary of changes; behavior and public API unchanged unless requested |
 | `/write-tests` | `<target>` | Detect the test library from active rules → cover the happy path, edge cases, and error paths → never mock the unit under test → run tests | Tests written and their results |
+| `/agentinit-customize` | none | Read `AGENTS.md` and `ARCHITECTURE.md` → ask up to ~8 domain questions one at a time → draft a ≤~300-token `project-domain` block (`ALWAYS` / `NEVER` / `PREFER`) and **wait for approval** → write only between those markers (creating them at the end of `AGENTS.md` when absent) | Whether the block was created or updated; skipped questions |
+
+Owner decisions for `/agentinit-customize` (2026-12-08): id and slash name `agentinit-customize` (avoids clashing with a team's `/customize`); interview capped at about eight questions then a draft for approval; output budget about 300 tokens in the same directive style as registry fragments. No secrets, credentials, or customer data in the block.
 
 ---
 
@@ -719,7 +722,7 @@ Item-level tasks are T59–T76 in [`docs/tasks/README.md`](tasks/README.md). Own
 Item-level tasks are T77–T93 in [`docs/tasks/README.md`](tasks/README.md); work lands on a `release/0.3` branch that merges to `main` once for `0.3.0`. Scope and decisions by the owner on 2026-11-30:
 - [ ] `add`, `remove <id...>`, `update` (§6.6), sharing one non-interactive sync path with `init --yes`.
 - [ ] Team fragments in `.agentinit/fragments/*.md` (flat; category from frontmatter), validated with the registry schema (`sources` / `verifiedAt` optional; freshness skipped) and compiled to every target alongside registry fragments, including workflows. `scope: always` is allowed and counts toward the always-on budget. A team fragment with the same `id` as a bundled fragment **replaces** it. Invalid files fail commands with the path; `doctor` reports `team-fragment-invalid` (T82).
-- [ ] `/agentinit-customize` workflow (Pillar 5) writing into a user-owned `project-domain` block that `doctor` never reports as edited.
+- [x] `/agentinit-customize` workflow (Pillar 5) writing into a user-owned `project-domain` block that `doctor` never reports as edited.
 - [ ] **Project conventions** (new for 0.3): path aliases, test location, lint and format tools, and import style, found by static analysis and rendered as a short always-on section of `AGENTS.md`.
 - [ ] **`doctor` for CI** (new for 0.3): GitHub annotations (`--format github`), `--strict` (warnings fail), and a warning when fragment versions changed since the manifest was written. SARIF and a separate GitHub Action are not planned.
 - [ ] Opt-in inline mode for Copilot surfaces that ignore `AGENTS.md`.
