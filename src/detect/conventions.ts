@@ -9,11 +9,9 @@ import type {
   ProjectConventions,
   TestLocation,
 } from '../types.js';
+import { isSkippedDirectory } from './ignored-directories.js';
 import type { PackageJson } from './packages.js';
 import { readJsConfig, readTsConfig } from './typescript.js';
-
-/** Same skip list as `layout.ts` (typical build/gitignored folders and dot-dirs). */
-const IGNORED_DIRECTORIES = new Set(['node_modules', 'dist', 'build', '.next', 'coverage']);
 
 const MAX_SOURCE_FILES = 200;
 const MAX_BYTES_PER_FILE = 64 * 1024;
@@ -331,10 +329,6 @@ function isSourceFile(name: string): boolean {
   if (name.endsWith('.mjs') || name.endsWith('.cjs')) return true;
   if (name.endsWith('.ts') && !name.endsWith('.d.ts')) return true;
   return name.endsWith('.js');
-}
-
-function isSkippedDirectory(name: string): boolean {
-  return name.startsWith('.') || IGNORED_DIRECTORIES.has(name);
 }
 
 function firstExisting(root: string, candidates: readonly string[]): string | undefined {
