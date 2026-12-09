@@ -519,7 +519,12 @@ export default function Page() { /* useEffect(() => fetch('/api/posts')) */ }
 ### 5.1 Layered Output Model
 Most agents read `AGENTS.md` **and** their own files. To avoid loading the same rules twice:
 
-1. **Always-on core → `AGENTS.md` only.** Project commands, the architecture summary (with a link to `ARCHITECTURE.md`), language rules, and other `scope: always` fragments, sorted by `order`, with a short table of contents. For JavaScript projects, the language rules name the module system (`ES modules` or `CommonJS`) via `{{moduleSystem}}` (§3.3, §4.4); TypeScript language fragments do not.
+1. **Always-on core → `AGENTS.md` only.** Project commands, **Project conventions** (when detection found any; see below), the architecture summary (with a link to `ARCHITECTURE.md`), language rules, and other `scope: always` fragments, sorted by `order`, with a short table of contents. For JavaScript projects, the language rules name the module system (`ES modules` or `CommonJS`) via `{{moduleSystem}}` (§3.3, §4.4); TypeScript language fragments do not.
+
+**Project conventions** (v0.3; rendered from §3.3 detection, not registry fragments):
+- **Placement:** immediately after Project commands (omitted entirely when no fact was detected), heading `## Project conventions`, listed in Contents.
+- **Wording:** one registry-style directive bullet per detected fact (path aliases / import style, test location, lint and format tools). Lint bullets use the same package-manager command form as Project commands (`pnpm lint`, `npm run lint`, …).
+- **Budget:** the section body should stay ≤ **~120 tokens** (`ceil(characters / 4)`); when many path aliases exist, list the first three and say how many more.
 2. **Scoped fragments → each tool's native scoped format only.** Never copied into `AGENTS.md`.
 3. **Tool entry files reference `AGENTS.md`** instead of duplicating it.
 4. **Workflows → each tool's native slash-command format.**
@@ -757,7 +762,7 @@ Item-level tasks are T77–T93 in [`docs/tasks/README.md`](tasks/README.md); wor
 - [ ] `add`, `remove <id...>`, `update` (§6.6), sharing one non-interactive sync path with `init --yes`.
 - [ ] Team fragments in `.agentinit/fragments/*.md` (flat; category from frontmatter), validated with the registry schema (`sources` / `verifiedAt` optional; freshness skipped) and compiled to every target alongside registry fragments, including workflows. `scope: always` is allowed and counts toward the always-on budget. A team fragment with the same `id` as a bundled fragment **replaces** it. Invalid files fail commands with the path; `doctor` reports `team-fragment-invalid` (T82).
 - [x] `/agentinit-customize` workflow (Pillar 5) writing into a user-owned `project-domain` block that `doctor` never reports as edited.
-- [ ] **Project conventions** (new for 0.3): path aliases, test location, lint and format tools, and import style, found by static analysis and rendered as a short always-on section of `AGENTS.md`.
+- [x] **Project conventions** (new for 0.3): path aliases, test location, lint and format tools, and import style, found by static analysis and rendered as a short always-on section of `AGENTS.md`.
 - [ ] **`doctor` for CI** (new for 0.3): GitHub annotations (`--format github`), `--strict` (warnings fail), and a warning when fragment versions changed since the manifest was written. SARIF and a separate GitHub Action are not planned.
 - [ ] Opt-in inline mode for Copilot surfaces that ignore `AGENTS.md`.
 - [x] Unpinned CI keeps passing on upgrade: an output that is new in a newer CLI is a `missing` **warning** while CLI versions differ (§6.5).

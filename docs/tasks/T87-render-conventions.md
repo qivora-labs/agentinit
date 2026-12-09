@@ -32,10 +32,10 @@ Record the answers under **Notes** and in the PRD §5.1.
 - Ordering and wording are fixed strings, not templates in registry content, so they don't need a fragment; keep them in one place so T92 can tune them.
 
 ## Acceptance criteria
-- [ ] Decisions recorded under **Notes** and in the PRD.
-- [ ] Fixtures with conventions get the section; fixtures without them are byte-identical to before.
-- [ ] Always-on estimate stays under budget on every fixture.
-- [ ] A `minor` changeset exists.
+- [x] Decisions recorded under **Notes** and in the PRD.
+- [x] Fixtures with conventions get the section; fixtures without them are byte-identical to before.
+- [x] Always-on estimate stays under budget on every fixture.
+- [x] A `minor` changeset exists.
 
 ## Verify
 ```bash
@@ -47,3 +47,6 @@ node dist/cli.js doctor
 `feat(agents-md): add project conventions section`
 
 ## Notes
+Owner accepted all recommended decisions (2026-12-10); recorded in PRD §5.1 **Project conventions**.
+
+Only `next15-src-js` among the e2e snapshot fixtures gained the section (jsconfig `@/*`). Other snapshot fixtures stayed byte-identical. Soft section budget (~120 tokens) covered by unit test; e2e output asserts always-on ≤ 1,500 on every snapshot fixture.
