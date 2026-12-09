@@ -19,7 +19,7 @@ detect ──► resolve ──► plan ──► apply
 | `src/interrupt.ts` | SIGINT flag. Defers exit while temp files exist so `apply` can delete them | — | — |
 | `src/main.ts` | Argument parsing (`cac`), `RunContext`, error → exit code mapping | `stat` for `--cwd` | via `ui/` |
 | `src/commands/` | One file per command; orchestration only | ✓ | via `ui/` |
-| `src/detect/` | Read the project: packages, tsconfig, layout, workspaces, agent files | ✓ (read-only) | — |
+| `src/detect/` | Read the project: packages, tsconfig, layout, conventions, workspaces, agent files | ✓ (read-only) | — |
 | `src/registry/` | Fragment schema, parsing, loading (`load.ts`, `load-team.ts`, `locate.ts`), pure merge (`merge.ts`), resolution (`resolve.ts`), content checks (`check.ts`) | only `load.ts`, `load-team.ts`, `locate.ts` | — |
 | `src/plan/` | Placeholder rendering, token estimates, `buildPlan` | — | — |
 | `src/targets/` | One adapter per output (`agents-md`, `architecture-md`, `cursor`, `claude`, `windsurf`, `copilot`) | — | — |

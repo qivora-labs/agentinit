@@ -19,6 +19,7 @@ export function profile(overrides: Partial<ProjectProfile> = {}): ProjectProfile
     libraries: [],
     architecture: { id: 'layered', confidence: 1 },
     folders: [],
+    conventions: {},
     agents: [],
     existingAgentFiles: [],
     isMonorepo: false,

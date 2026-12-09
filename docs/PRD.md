@@ -165,8 +165,17 @@ Triggered when `package.json` exists in the target directory.
    - **Scripts:** only scripts that actually exist (`build`, `dev`, `lint`, `test`, `typecheck`) are documented, using the detected package manager.
    - **Compiler config:** prefers `tsconfig.json` when present (JSONC, `extends`, `strict`, `allowJs`, `checkJs`, `paths`); otherwise reads `jsconfig.json` for `paths` and `checkJs`. Records `allowJs`, `checkJs`, and module system from `package.json` `"type"` (`"module"` → esm, `"commonjs"` → cjs, otherwise unset) on the profile every run; these facts are not stored in the manifest. The plan layer states the module system in JavaScript language rules (`{{moduleSystem}}`): bundler frameworks (`nextjs-app-router`, `nextjs-app-router-15`, `nextjs-pages-router`, `react-vite`, `react-vite-18`) count as ES modules; otherwise `"type": "module"` → ES modules and everything else on an existing project → CommonJS (Node's default when `"type"` is absent). Greenfield without a bundler drops the line.
    - **Layout:** `src/` vs. root (`.ts` / `.tsx` / `.js` / `.jsx` / `.mjs` / `.cjs`; declaration files do not count); Next.js `app/` and/or `pages/` (both fragments are selected when both exist); architecture inference with a confidence score.
+   - **Project conventions:** path aliases, test location, lint and format tools, and import style from static analysis (see **Project conventions** below). Re-detected every run; not stored in the manifest.
    - **Existing agent files:** `AGENTS.md`, `CLAUDE.md`, `.cursor/`, `.cursorrules`, `.claude/`, `.windsurfrules`, `.windsurf/`, `.devin/`, `.github/copilot-instructions.md`, `.github/instructions/`. `.devin/` is Windsurf's directory in Devin Desktop and preselects `windsurf`, the same as `.windsurf/` and `.windsurfrules`. v0.1 still writes `.windsurf/` (§5.2).
    - **Subdirectory:** if run below the git root, notes it and offers to use the git root instead.
+
+**Project conventions** (v0.3; detected without an LLM):
+- **Sampling:** at most 200 source files and 64 KB of each; skip `node_modules`, build output, and the same gitignored-style folders the layout scan skips. Stop early once the import-style ratio is settled.
+- **Path aliases:** `compilerOptions.paths` keys from `tsconfig.json` or `jsconfig.json` (after `extends`).
+- **Import style:** among cross-folder imports in the sample, report `alias` or `relative` only when one style is at least 70%; otherwise omit. Same-folder `./foo` and bare package specifiers are ignored.
+- **Test location:** `colocated` (`*.test.*` / `*.spec.*` next to sources), `separate` (a top-level `tests/`, `test/`, or `__tests__/` — including under `src/` — holds most tests), or omit when mixed/unknown.
+- **Lint and format tools:** ESLint (flat or legacy), Biome, Prettier, and oxlint from config files and `package.json` keys / `devDependencies`; each reported with its config file path (`package.json` when that is the only signal).
+- **Manifest:** convention facts are not stored. `doctor` regenerates `AGENTS.md` and reports drift as `outdated` when a convention changes (no new issue kind).
 3. **Version Check:** a detected package whose version is outside every fragment's `appliesTo` range (e.g., Tailwind v3 when only a v4 fragment exists) is skipped with a notice: *"tailwindcss@3 detected — no matching rules yet."*
    - No supported framework detected (e.g., a CLI, library, or an unsupported framework) → continue with base rules (§3.6).
 4. **Summary Confirmation:** a formatted box showing the detected stack, package manager, layout, and architecture. Labels are aligned in one column and values in another. Each framework or library shows the version of the package it was detected from; other package versions are not listed. Architecture confidence is shown in words (*likely* at ≥ 0.7); the number is shown only below 0.7, next to the question it triggers.
@@ -255,6 +264,7 @@ JavaScript and TypeScript libraries, CLIs, scripts, and projects using a framewo
 │   │   ├── packages.ts              # Installed versions, lockfile, package manager, scripts, marker files
 │   │   ├── tsconfig.ts              # JSONC + extends (get-tsconfig)
 │   │   ├── layout.ts                # srcDir, app/pages, architecture + confidence
+│   │   ├── conventions.ts           # Path aliases, tests, lint/format, import style (v0.3)
 │   │   ├── workspace.ts             # Monorepo detection
 │   │   └── existing-agents.ts
 │   ├── registry/
@@ -329,6 +339,28 @@ export type FragmentCategory = 'architecture' | 'language' | 'framework' | 'libr
 /** How a rule is activated; see the mapping in §5.3 */
 export type FragmentScope = 'always' | 'glob' | 'auto' | 'manual';
 
+/** Dominant import style among cross-folder imports. */
+export type ImportStyle = 'alias' | 'relative';
+
+/** Where most test files live. Mixed or unknown is omitted. */
+export type TestLocation = 'colocated' | 'separate';
+
+export type LintFormatToolId = 'eslint' | 'biome' | 'prettier' | 'oxlint';
+
+export interface LintFormatTool {
+  readonly id: LintFormatToolId;
+  /** POSIX path relative to the project root (config file or `package.json`). */
+  readonly configPath: string;
+}
+
+/** Every field optional so an unknown fact renders nothing. Not stored in the manifest. */
+export interface ProjectConventions {
+  readonly pathAliases?: readonly string[];
+  readonly testLocation?: TestLocation;
+  readonly lintFormatTools?: readonly LintFormatTool[];
+  readonly importStyle?: ImportStyle;
+}
+
 export interface ProjectProfile {
   root: string;
   mode: 'existing' | 'greenfield';
@@ -349,6 +381,8 @@ export interface ProjectProfile {
   architecture: { id: string; confidence: number };
   /** Existing folders under srcDir (depth ≤ 2), used for the descriptive ARCHITECTURE.md */
   folders: string[];
+  /** Path aliases, test location, lint/format tools, import style; re-detected every run */
+  conventions: ProjectConventions;
   agents: AgentTarget[];
   existingAgentFiles: string[];
   isMonorepo: boolean;

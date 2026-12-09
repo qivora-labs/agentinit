@@ -167,6 +167,7 @@ describe('every plan path is owned', () => {
         libraries: draft.libraries,
         architecture: draft.architecture,
         folders: draft.folders,
+        conventions: draft.conventions,
         existingAgentFiles: draft.existingAgentFiles,
         isMonorepo: draft.isMonorepo,
         agents: [...AGENTS],
