@@ -109,6 +109,35 @@ describe('detectConventions', () => {
     });
   });
 
+  it('reports oxlint with its config path', async () => {
+    const root = await tempDir();
+    await writeFile(
+      path.join(root, 'package.json'),
+      JSON.stringify({ name: 'oxlint-only', devDependencies: { oxlint: '0.15.0' } }),
+    );
+    await writeFile(path.join(root, '.oxlintrc.json'), '{}\n');
+    await mkdir(path.join(root, 'src'), { recursive: true });
+    await writeFile(path.join(root, 'src', 'index.ts'), 'export const ok = true;\n');
+
+    expect(detectConventions(root, pkg(root)).lintFormatTools).toEqual([
+      { id: 'oxlint', configPath: '.oxlintrc.json' },
+    ]);
+  });
+
+  it('reports oxlint from the dependency when no config file exists', async () => {
+    const root = await tempDir();
+    await writeFile(
+      path.join(root, 'package.json'),
+      JSON.stringify({ name: 'oxlint-dep', devDependencies: { oxlint: '0.15.0' } }),
+    );
+    await mkdir(path.join(root, 'src'), { recursive: true });
+    await writeFile(path.join(root, 'src', 'index.ts'), 'export const ok = true;\n');
+
+    expect(detectConventions(root, pkg(root)).lintFormatTools).toEqual([
+      { id: 'oxlint', configPath: 'package.json' },
+    ]);
+  });
+
   it('reports a tool from package.json keys when no config file exists', async () => {
     const root = await tempDir();
     await writeFile(
