@@ -122,6 +122,9 @@ function lintFormatBullet(
     pm !== null && Object.hasOwn(scripts, 'lint') ? scriptCommand(pm, 'lint') : undefined;
 
   if (tools.length === 1 && tools[0]?.id === 'biome') {
+    if (lintCmd !== undefined) {
+      return `**ALWAYS** run \`${lintCmd}\` (Biome) to lint and format before finishing.`;
+    }
     return '**ALWAYS** lint and format with Biome before finishing.';
   }
 

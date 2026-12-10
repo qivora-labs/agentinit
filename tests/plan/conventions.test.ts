@@ -71,11 +71,17 @@ describe('renderProjectConventions', () => {
     );
   });
 
-  it('renders Biome alone as lint and format', () => {
+  it('renders Biome alone with the package-manager lint command when present', () => {
     expect(
       renderProjectConventions(
         { lintFormatTools: [{ id: 'biome', configPath: 'biome.json' }] },
         ctx,
+      ),
+    ).toBe('- **ALWAYS** run `pnpm lint` (Biome) to lint and format before finishing.');
+    expect(
+      renderProjectConventions(
+        { lintFormatTools: [{ id: 'biome', configPath: 'biome.json' }] },
+        { ...ctx, scripts: {} },
       ),
     ).toBe('- **ALWAYS** lint and format with Biome before finishing.');
   });
