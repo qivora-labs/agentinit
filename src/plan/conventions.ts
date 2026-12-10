@@ -6,6 +6,7 @@ import type {
   ProjectConventions,
   TestLocation,
 } from '../types.js';
+import { markdownInlineCode } from './markdown.js';
 import { scriptCommand } from './placeholders.js';
 
 /** Soft budget for the rendered section body (PRD §5.1 / T87). */
@@ -62,7 +63,7 @@ function importBullet(
     if (listed !== undefined && pathAliases?.length === 1) {
       const only = pathAliases[0];
       if (only !== undefined) {
-        return `**PREFER** the \`${only}\` alias over relative imports across folders.`;
+        return `**PREFER** the ${markdownInlineCode(only)} alias over relative imports across folders.`;
       }
     }
     if (listed !== undefined) {
@@ -79,13 +80,13 @@ function importBullet(
   if (pathAliases.length === 1) {
     const only = pathAliases[0];
     if (only === undefined) return undefined;
-    return `**PREFER** the \`${only}\` alias for cross-folder imports when it fits.`;
+    return `**PREFER** the ${markdownInlineCode(only)} alias for cross-folder imports when it fits.`;
   }
   return `**PREFER** path aliases (${listed}) for cross-folder imports when they fit.`;
 }
 
 function formatAliasList(pathAliases: readonly string[]): string {
-  const shown = pathAliases.slice(0, MAX_ALIASES_LISTED).map((alias) => `\`${alias}\``);
+  const shown = pathAliases.slice(0, MAX_ALIASES_LISTED).map((alias) => markdownInlineCode(alias));
   const remaining = pathAliases.length - shown.length;
   if (remaining > 0) {
     shown.push(`and ${String(remaining)} more`);

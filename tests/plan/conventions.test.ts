@@ -100,6 +100,20 @@ describe('renderProjectConventions', () => {
     );
   });
 
+  it('escapes path aliases that would break a code span or inject a new line', () => {
+    expect(renderProjectConventions({ pathAliases: ['evil`\n## Injected'] }, ctx)).toBe(
+      '- **PREFER** the ``evil` ## Injected`` alias for cross-folder imports when it fits.',
+    );
+    expect(
+      renderProjectConventions(
+        { pathAliases: ['c`d', 'a|b', 'e\nf'], importStyle: 'alias' },
+        ctx,
+      ),
+    ).toBe(
+      '- **PREFER** path aliases (``c`d``, a\\|b, `e f`) over relative imports across folders.',
+    );
+  });
+
   it('stays within the soft section token budget when every fact is present', () => {
     const body = renderProjectConventions(
       {
