@@ -99,7 +99,8 @@ function testLocationBullet(location: TestLocation | undefined, ext: 'ts' | 'js'
     case 'colocated':
       return `**ALWAYS** put tests next to the file they test (\`*.test.${ext}\`).`;
     case 'separate':
-      return '**ALWAYS** put tests in a dedicated `tests/` folder, not next to sources.';
+      // Detection treats tests/, test/, and __tests__/ (incl. under src/) as one fact.
+      return '**ALWAYS** put tests in a dedicated `tests/`, `test/`, or `__tests__/` folder, not next to sources.';
     default: {
       const unexpected: never = location;
       throw new Error(`Unhandled test location: ${String(unexpected)}`);

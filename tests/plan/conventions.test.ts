@@ -47,7 +47,7 @@ describe('renderProjectConventions', () => {
 
   it('renders a separate tests folder', () => {
     expect(renderProjectConventions({ testLocation: 'separate' }, ctx)).toBe(
-      '- **ALWAYS** put tests in a dedicated `tests/` folder, not next to sources.',
+      '- **ALWAYS** put tests in a dedicated `tests/`, `test/`, or `__tests__/` folder, not next to sources.',
     );
   });
 
