@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { ALWAYS_ON_TOKEN_LIMIT } from '../../src/plan/tokens.js';
 import { runCli } from '../helpers/run.js';
 import { createTempProject, listFiles, treeText } from './project.js';
 
@@ -18,10 +19,31 @@ describe('output', () => {
       const result = await runCli(['init', '--yes', '--cwd', dir]);
       expect(result.code, name).toBe(0);
       expect(result.stderr, name).not.toContain('This is a bug');
+      expect(alwaysOnTokens(result.stdout), name).toBeLessThanOrEqual(ALWAYS_ON_TOKEN_LIMIT);
       await assertAgentFormats(dir);
       const tree = await treeText(dir);
       await expect(tree).toMatchFileSnapshot(`../__snapshots__/e2e/${name}.txt`);
     }
+  });
+
+  it('AGENTS.md includes Project conventions only when detection found facts', async () => {
+    const plain = await readFile(path.join(await initFixture('next15-src'), 'AGENTS.md'), 'utf8');
+    expect(plain).not.toContain('## Project conventions');
+
+    const withAlias = await readFile(
+      path.join(await initFixture('next15-src-js'), 'AGENTS.md'),
+      'utf8',
+    );
+    expect(withAlias).toContain('## Project conventions');
+    expect(withAlias).toContain(
+      '- **PREFER** the `@/*` alias for cross-folder imports when it fits.',
+    );
+    const commands = withAlias.indexOf('## Project commands');
+    const conventions = withAlias.indexOf('## Project conventions');
+    const architecture = withAlias.indexOf('## Architecture');
+    expect(commands).toBeGreaterThan(-1);
+    expect(conventions).toBeGreaterThan(commands);
+    expect(architecture).toBeGreaterThan(conventions);
   });
 
   it('Globs resolve correctly for src/ and root layouts and always use forward slashes', async () => {
@@ -131,6 +153,14 @@ async function initFixture(name: string): Promise<string> {
   const result = await runCli(['init', '--yes', '--cwd', dir]);
   expect(result.code, name).toBe(0);
   return dir;
+}
+
+function alwaysOnTokens(stdout: string): number {
+  const match = /Always-on tokens: (\d+)/u.exec(stdout);
+  expect(match, 'Always-on tokens line').not.toBeNull();
+  const raw = match?.[1];
+  expect(raw).toBeDefined();
+  return Number(raw);
 }
 
 async function assertNoBackslashes(root: string): Promise<void> {

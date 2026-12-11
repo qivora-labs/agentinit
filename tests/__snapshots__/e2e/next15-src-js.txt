@@ -88,7 +88,7 @@ backups/
       "sha256": "64b7849490df1002d0fd63b93ec5a81765797f75051c612afa8638f331e946b2"
     },
     "AGENTS.md#core": {
-      "sha256": "f287dc923b27890f5d02c5112d80acc935136c6defe0f3fd9b65600d3457d132"
+      "sha256": "100c709cfe5e553e708964a9cf8e89a9b2f0c006d01990ad0908f892d039633c"
     },
     "ARCHITECTURE.md#architecture": {
       "sha256": "e6ef9d968755916a3707ccdd14f59f4c1acd3fd2931a6ea452b1c94d3b3226de"
@@ -737,6 +737,7 @@ Always-on rules for this project. Scoped rules and workflows stay in each agent'
 ## Contents
 
 - [Project commands](#project-commands)
+- [Project conventions](#project-conventions)
 - [Architecture](#architecture)
 - [JavaScript](#javascript)
 
@@ -745,6 +746,10 @@ Always-on rules for this project. Scoped rules and workflows stay in each agent'
 - `pnpm build`
 - `pnpm dev`
 - `pnpm lint`
+
+## Project conventions
+
+- **PREFER** the `@/*` alias for cross-folder imports when it fits.
 
 ## Architecture
 

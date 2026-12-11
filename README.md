@@ -38,7 +38,7 @@ Requires Node.js `^22.18.0 || ^24.11.0 || >=26.0.0`.
 
 | Artifact | Role |
 | :--- | :--- |
-| `AGENTS.md` | Always-on rules once (budget ~1,500 tokens), shared by every agent |
+| `AGENTS.md` | Always-on rules once (budget ~1,500 tokens), including a short Project conventions section when aliases, tests, or lint/format tools are detected; shared by every agent |
 | `ARCHITECTURE.md` | Current layout, ownership, and dependency direction |
 | Per-agent rules | Scoped fragments in each tool's native format |
 | Workflows | `/new-feature`, `/refactor`, `/review-arch`, `/write-tests`, `/agentinit-customize` (skip with `--no-workflows`) |

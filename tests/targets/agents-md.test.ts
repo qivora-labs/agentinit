@@ -41,4 +41,49 @@ describe('agentsMdAdapter', () => {
     expect(withoutH1.content).toContain('## Contents');
     expect(withoutH1.content).toBe(withH1.content.replace(/^# AGENTS\.md\n\n/u, ''));
   });
+
+  it('omits Project conventions when the profile has no convention facts', () => {
+    const ctx = renderTargetContext(profile({ scripts: {} }), resolved([layeredFragment()]));
+    const op = agentsMdAdapter(ctx)[0];
+    if (op === undefined) throw new Error('missing agents op');
+    expect(op.content).not.toContain('## Project conventions');
+    expect(op.content).not.toContain('project-conventions');
+  });
+
+  it('places Project conventions after Project commands and in the table of contents', () => {
+    const ctx = renderTargetContext(
+      profile({
+        conventions: {
+          pathAliases: ['@/*'],
+          importStyle: 'alias',
+          testLocation: 'colocated',
+          lintFormatTools: [
+            { id: 'eslint', configPath: 'eslint.config.js' },
+            { id: 'prettier', configPath: '.prettierrc' },
+          ],
+        },
+      }),
+      resolved([layeredFragment()]),
+    );
+    const op = agentsMdAdapter(ctx)[0];
+    if (op === undefined) throw new Error('missing agents op');
+    const content = op.content;
+
+    expect(content).toContain('- [Project conventions](#project-conventions)');
+    const commands = content.indexOf('## Project commands');
+    const conventions = content.indexOf('## Project conventions');
+    const architecture = content.indexOf('## Architecture');
+    expect(commands).toBeGreaterThan(-1);
+    expect(conventions).toBeGreaterThan(commands);
+    expect(architecture).toBeGreaterThan(conventions);
+    expect(content).toContain(
+      '- **PREFER** the `@/*` alias over relative imports across folders.',
+    );
+    expect(content).toContain(
+      '- **ALWAYS** put tests next to the file they test (`*.test.ts`).',
+    );
+    expect(content).toContain(
+      '- **ALWAYS** run `pnpm lint` (ESLint) and format with Prettier before finishing.',
+    );
+  });
 });

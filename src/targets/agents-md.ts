@@ -1,5 +1,6 @@
 import { compareText } from '../compare-text.js';
 import { AgentInitError } from '../errors.js';
+import { renderProjectConventions } from '../plan/conventions.js';
 import { escapeMarkdownText, headingSlug, markdownDocument, nestHeadings } from '../plan/markdown.js';
 import { renderBody, scriptCommand, type PlaceholderContext } from '../plan/placeholders.js';
 import { architectureFragment, nonArchitectureAlways } from '../plan/render.js';
@@ -24,6 +25,14 @@ export const agentsMdAdapter: TargetAdapter = (ctx) => {
   const commands = projectCommands(ctx.profile.mode, ctx.placeholders);
   if (commands !== undefined) {
     sections.push({ title: 'Project commands', body: commands });
+  }
+  const conventions = renderProjectConventions(ctx.profile.conventions, {
+    packageManager: ctx.profile.packageManager,
+    scripts: ctx.placeholders.scripts,
+    ext: ctx.placeholders.ext,
+  });
+  if (conventions !== undefined) {
+    sections.push({ title: 'Project conventions', body: conventions });
   }
   sections.push({
     title: 'Architecture',
