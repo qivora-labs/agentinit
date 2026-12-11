@@ -245,10 +245,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npx --yes @agentinit/cli@0.1.2 doctor --format github
+      - run: npx --yes @agentinit/cli@0.3.0 doctor --format github
 ```
 
-**Pin the version in CI** for reproducible checks. From 0.1.1, an unpinned `npx @agentinit/cli doctor` warns (`rules-update`) instead of failing when a newer release generates different rule text than your committed files. From 0.2, new package coverage under a different CLI version also warns (`unselected`) until you re-run `init` or exclude the fragment. Pinning is still recommended so CI and local runs use the same CLI. To upgrade, run `npx @agentinit/cli@<new version> init` locally, commit the result, and bump the pin in the same pull request.
+**Pin the version in CI** for reproducible checks. `--format github` and `--strict` need 0.3.0 or newer. From 0.1.1, an unpinned `npx @agentinit/cli doctor` warns (`rules-update`) instead of failing when a newer release generates different rule text than your committed files. From 0.2, new package coverage under a different CLI version also warns (`unselected`) until you re-run `init` or exclude the fragment. Pinning is still recommended so CI and local runs use the same CLI. To upgrade, run `npx @agentinit/cli@<new version> init` locally, commit the result, and bump the pin in the same pull request.
 
 If you'd rather have Dependabot or Renovate propose upgrades, add the CLI as a dev dependency and run that copy instead: `npm install --save-dev @agentinit/cli`, then `npx --no agentinit doctor` in the workflow, after installing dependencies. `--no` stops npx from downloading the unrelated unscoped `agentinit` package when the local copy is missing.
 
