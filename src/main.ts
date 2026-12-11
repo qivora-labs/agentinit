@@ -3,7 +3,8 @@ import { stat } from 'node:fs/promises';
 import * as path from 'node:path';
 import type { Readable, Writable } from 'node:stream';
 import { add } from './commands/add.js';
-import { doctor } from './commands/doctor.js';
+import { doctor, parseDoctorFormat } from './commands/doctor.js';
+import type { DoctorFormat } from './doctor/github-format.js';
 import { init } from './commands/init.js';
 import { list, type ListOptions } from './commands/list.js';
 import { remove } from './commands/remove.js';
@@ -77,9 +78,16 @@ export async function run(argv: string[], io: CommandIo = defaultIo, options: Ru
     const logger = createLogger(io, ctx.json, chrome);
     logger.open(commandName);
     framed = logger.presented;
+    const doctorFormat =
+      commandName === 'doctor' ? readDoctorFormatFlag(parsed.options.format) : undefined;
+    if (commandName === 'doctor' && ctx.json && doctorFormat === 'github') {
+      throw new AgentInitError('Cannot combine --format github with --json.');
+    }
     return await dispatch(commandName, ctx, logger, {
       stdout: io.stdout,
       category: commandName === 'list' ? readCategoryFlag(parsed.options.category) : undefined,
+      doctorFormat,
+      doctorStrict: commandName === 'doctor' && parsed.options.strict === true,
       removeAll: commandName === 'remove' && parsed.options.all === true,
       removeIds: commandName === 'remove' ? positionalArgs(cli.args) : [],
       addIds: commandName === 'add' ? positionalArgs(cli.args) : [],
@@ -109,7 +117,10 @@ function createCli(): CAC {
   cli
     .command('list', 'Browse available fragments')
     .option('--category <name>', 'Only show fragments in one category');
-  cli.command('doctor', 'Check that generated rules match the project');
+  cli
+    .command('doctor', 'Check that generated rules match the project')
+    .option('--format <name>', 'Output format: text or github (default: text)')
+    .option('--strict', 'Treat warnings as errors (exit 2)');
   cli
     // cac's `[...ids]` / `<...ids>` form is required for true variadics; `[ids...]`
     // only binds the first arg and leaves the rest as "Unused args".
@@ -240,6 +251,8 @@ async function dispatch(
   io: {
     stdout: CommandIo['stdout'];
     category: string | undefined;
+    doctorFormat: DoctorFormat | undefined;
+    doctorStrict: boolean;
     removeAll: boolean;
     removeIds: readonly string[];
     addIds: readonly string[];
@@ -275,6 +288,8 @@ async function dispatch(
         stdout: io.stdout,
         ...registryOpts,
         ...(io.now === undefined ? {} : { now: io.now }),
+        ...(io.doctorFormat === undefined ? {} : { format: io.doctorFormat }),
+        ...(io.doctorStrict ? { strict: true } : {}),
       });
     case 'remove':
       return await remove(ctx, logger, {
@@ -308,6 +323,14 @@ function readCategoryFlag(value: unknown): string | undefined {
     throw new AgentInitError('Flag --category requires a category name.');
   }
   return value;
+}
+
+function readDoctorFormatFlag(value: unknown): DoctorFormat | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') {
+    throw new AgentInitError('Flag --format requires a format name.');
+  }
+  return parseDoctorFormat(value);
 }
 
 function printHelp(cli: CAC, stdout: Writable): void {

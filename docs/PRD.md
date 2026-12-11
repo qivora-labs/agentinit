@@ -89,6 +89,8 @@ npx @agentinit/cli init --agents cursor,claude
 
 # Check that generated rules match the project (read-only; exit 2 on issues)
 npx @agentinit/cli doctor
+npx @agentinit/cli doctor --format github   # GitHub Actions annotations (doctor only)
+npx @agentinit/cli doctor --strict          # warnings fail (doctor only)
 
 # Browse available fragments
 npx @agentinit/cli list
@@ -117,6 +119,13 @@ npx @agentinit/cli update
 | `--force` | Replace unmanaged and edited files after backing them up (§6.4). |
 | `--json` | Machine-readable output (for `init`, `list`, `doctor`, `remove`, `update`, `add`, and `--dry-run`). |
 | `--no-workflows` | On `init`, omit slash-command workflow files and store `selections.workflows: false`. |
+
+**`doctor`-only flags**
+
+| Flag | Behavior |
+| :--- | :--- |
+| `--format <text\|github>` | Output format (default `text`). `github` prints one `::error` / `::warning` workflow command per issue, then the plain-text summary. Not combined with `--json` (exit `1`). No auto-detect from `GITHUB_ACTIONS`. |
+| `--strict` | Warnings count as failures for the exit code (`2`) and for `--json` `ok`; each issue's `severity` field is unchanged. |
 
 **Exit codes:** `0` success · `1` error (including unsupported project) · `2` `doctor` found issues · `130` cancelled by the user.
 
@@ -676,12 +685,12 @@ The conflict prompt names the file by its path. For an unmanaged shared file tha
 - Permission errors produce a readable message, not a stack trace.
 
 ### 6.5 `doctor` (v0.1, read-only)
-Compares the manifest, the current project, and the files on disk. Never writes. Each issue has a severity. Exits `2` only when at least one **error** is found, so warnings do not fail CI:
+Compares the manifest, the current project, and the files on disk. Never writes. Each issue has a severity. Exits `2` only when at least one **error** is found, so warnings do not fail CI — unless `--strict` is passed, in which case warnings also exit `2` and make `--json` `ok` false (each issue's `severity` field stays as reported):
 
 | Severity | Exit | Kinds |
 | :--- | :---: | :--- |
 | **error** | `2` | `not-initialized`, `manifest-invalid`, `team-fragment-invalid`, `missing` (when CLI versions match, or the path / `path#block` is in `manifest.files`), `edited`, `outdated`, `unmanaged`, `stale`, `unselected` (when CLI versions match), `language-changed`, `package-removed`, `unsupported-version` |
-| **warning** | `0` | `rules-update`, `missing` (when CLI versions differ and the path / `path#block` is not in `manifest.files`), `unselected` (when CLI versions differ), `legacy-file`, `always-on-tokens` |
+| **warning** | `0` (or `2` with `--strict`) | `rules-update`, `missing` (when CLI versions differ and the path / `path#block` is not in `manifest.files`), `unselected` (when CLI versions differ), `legacy-file`, `always-on-tokens` |
 
 Checks:
 - No manifest found (suggests `init`).
@@ -695,9 +704,11 @@ Checks:
 - The always-on core is over budget (warning). When a `project-domain` block contributed to the estimate, the message names that block.
 - Legacy rule files (`.cursorrules`, `.windsurfrules`) are still present (warning).
 
-Each issue includes the command that fixes it (usually re-running `init`). `--json` emits a machine-readable report with `severity` on every issue; `ok` is `true` when there are no errors (warnings may still be listed). On a TTY, the report lists every check above with a pass, warning, or fail icon, and the summary line counts errors and warnings separately.
+Each issue includes the command that fixes it (usually re-running `init`). `--json` emits a machine-readable report with `severity` on every issue; `ok` is `true` when there are no errors (warnings may still be listed), or — with `--strict` — when there are no issues at all. On a TTY, the report lists every check above with a pass, warning, or fail icon, and the summary line counts errors and warnings separately.
 
-**Flag errors.** An unknown `--agents` value or `--category` name suggests the closest valid value (for example, *Unknown agent "cursr". Did you mean "cursor"?*).
+**`--format github` (v0.3).** Prints one GitHub Actions workflow command per issue to stdout (`::error` / `::warning`), with `file=` from the issue path without `#blockId` when present, `title=agentinit <kind>`, and a message that includes the fix. Then prints the normal plain-text summary so the job log stays readable. Cannot be combined with `--json` (exit `1`). The format is explicit — `GITHUB_ACTIONS` does not switch it automatically. Unknown `--format` values suggest the closest match (same pattern as `--agents` / `--category`).
+
+**Flag errors.** An unknown `--agents` value, `--category` name, or `doctor --format` value suggests the closest valid value (for example, *Unknown agent "cursr". Did you mean "cursor"?*).
 
 ### 6.6 Lifecycle Commands
 **v0.1**

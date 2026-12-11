@@ -644,6 +644,16 @@ describe('doctorReport', () => {
     const issues = [...checkLegacy(['.cursorrules']), notInitializedIssue()];
     expect(doctorReport(issues).ok).toBe(false);
   });
+
+  it('is not ok under strict when there are only warnings', () => {
+    const issues = checkLegacy(['.cursorrules']);
+    expect(doctorReport(issues, [], { strict: true })).toEqual({
+      ok: false,
+      issues,
+      notices: [],
+    });
+    expect(issues.every((next) => next.severity === 'warning')).toBe(true);
+  });
 });
 
 describe('doctorChecklist', () => {

@@ -268,13 +268,21 @@ export function collectDoctorIssues(input: DoctorInput): DoctorIssue[] {
   ];
 }
 
-/** `ok` is true when there are no error-severity issues (warnings are fine). */
+/**
+ * `ok` is true when there are no error-severity issues (warnings are fine).
+ * With `strict: true`, warnings also make `ok` false (PRD §6.5 `--strict`);
+ * each issue's `severity` field is unchanged.
+ */
 export function doctorReport(
   issues: readonly DoctorIssue[],
   notices: readonly string[] = [],
+  options: { readonly strict?: boolean } = {},
 ): DoctorReport {
+  const hasError = issues.some((issue) => issue.severity === 'error');
+  const hasWarning = issues.some((issue) => issue.severity === 'warning');
+  const ok = options.strict === true ? !hasError && !hasWarning : !hasError;
   return {
-    ok: !issues.some((issue) => issue.severity === 'error'),
+    ok,
     issues,
     notices,
   };
