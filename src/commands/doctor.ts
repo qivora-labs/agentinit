@@ -60,6 +60,7 @@ import {
   loadProjectRegistry,
   logTeamFragmentWarnings,
 } from './load-project-registry.js';
+import { fragmentVersions } from './sync.js';
 // Inlined by tsdown — same source `init` uses for the manifest `cliVersion`.
 import pkg from '../../package.json' with { type: 'json' };
 
@@ -242,6 +243,8 @@ async function issuesForManifest(
     cliVersions: { running: pkg.version, manifest: manifest.cliVersion },
     manifestFiles: new Set(Object.keys(manifest.files)),
     teamFragmentErrors: teamErrors,
+    manifestFragments: manifest.fragments,
+    resolvedFragments: fragmentVersions(resolved),
     ...(existing
       ? {
           language: {

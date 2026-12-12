@@ -108,7 +108,7 @@ Size: **S** ≈ under 1 hour of agent work · **M** ≈ 1–3 hours · **L** ≈
 | [T86](T86-detect-conventions.md) | Detect project conventions | M16 | — | L | done |
 | [T87](T87-render-conventions.md) | Project conventions section in `AGENTS.md` | M16 | T86 | M | done |
 | [T88](T88-doctor-github-format-strict.md) | `doctor --format github` and `--strict` | M17 | — | M | done |
-| [T89](T89-doctor-fragment-update.md) | `doctor` reports newer fragment versions | M17 | T78 | S | todo |
+| [T89](T89-doctor-fragment-update.md) | `doctor` reports newer fragment versions | M17 | T78 | S | done |
 | [T90](T90-copilot-inline.md) | Copilot inline mode | M18 | — | M | todo |
 | [T91](T91-lifecycle-fixtures-docs.md) | 0.3 fixtures, acceptance tests, and docs | M19 | T78–T80, T82, T85, T87–T90 | M | todo |
 | [T92](T92-effectiveness-eval-0-3.md) | Effectiveness eval: conventions and customize | M19 | T85, T87 | M | todo |

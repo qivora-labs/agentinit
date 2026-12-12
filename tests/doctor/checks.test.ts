@@ -3,6 +3,7 @@ import {
   checkAlwaysOn,
   checkChanges,
   checkFragmentPackages,
+  checkFragmentUpdates,
   checkLanguageChange,
   checkLegacy,
   checkTeamFragments,
@@ -17,6 +18,7 @@ import {
   issuesFoundMessage,
   manifestInvalidIssue,
   notInitializedIssue,
+  UPDATE_FIX,
   type DoctorCliVersions,
   type DriftChange,
 } from '../../src/doctor/checks.js';
@@ -629,6 +631,55 @@ describe('checkLegacy', () => {
         path: filePath,
         message: `${filePath} still loads alongside the new rules.`,
         fix: `Remove ${filePath} if you no longer need it.`,
+      },
+    ]);
+  });
+});
+
+describe('checkFragmentUpdates', () => {
+  it('stays quiet when versions match', () => {
+    expect(
+      checkFragmentUpdates({ zustand: '1.0.0', nextjs: '1.2.0' }, { zustand: '1.0.0', nextjs: '1.2.0' }),
+    ).toEqual([]);
+  });
+
+  it('reports a warning per bumped version with an update fix', () => {
+    expect(
+      checkFragmentUpdates({ zustand: '1.0.0', nextjs: '1.2.0' }, { zustand: '1.1.0', nextjs: '1.2.0' }),
+    ).toEqual([
+      {
+        kind: 'fragment-update',
+        severity: 'warning',
+        message: 'zustand 1.0.0 → 1.1.0',
+        fix: UPDATE_FIX,
+      },
+    ]);
+  });
+
+  it('ignores added and removed ids', () => {
+    expect(
+      checkFragmentUpdates({ zustand: '1.0.0' }, { nextjs: '1.2.0' }),
+    ).toEqual([]);
+  });
+
+  it('sorts multiple bumps by id', () => {
+    expect(
+      checkFragmentUpdates(
+        { zustand: '1.0.0', nextjs: '1.0.0' },
+        { zustand: '1.1.0', nextjs: '1.2.0' },
+      ),
+    ).toEqual([
+      {
+        kind: 'fragment-update',
+        severity: 'warning',
+        message: 'nextjs 1.0.0 → 1.2.0',
+        fix: UPDATE_FIX,
+      },
+      {
+        kind: 'fragment-update',
+        severity: 'warning',
+        message: 'zustand 1.0.0 → 1.1.0',
+        fix: UPDATE_FIX,
       },
     ]);
   });

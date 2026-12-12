@@ -7,10 +7,17 @@ import {
 } from '../language-family.js';
 import { ownedRuleId } from '../owned-paths.js';
 import type { PlanWarning } from '../plan/types.js';
+import {
+  formatFragmentChangeLine,
+  fragmentChanges,
+} from '../registry/fragment-changes.js';
 import type { Language } from '../types.js';
 
 /** Same command `init` prints for users who have not generated rules yet. */
 export const INIT_FIX = 'npx @agentinit/cli init';
+
+/** Fix for a `fragment-update` warning (PRD §6.5 / §6.6). */
+export const UPDATE_FIX = 'npx @agentinit/cli update';
 
 export const NO_ISSUES = 'No issues found.';
 
@@ -34,6 +41,7 @@ export const DOCTOR_ISSUE_KINDS = [
   'edited',
   'outdated',
   'rules-update',
+  'fragment-update',
   'unmanaged',
   'stale',
   'unselected',
@@ -100,6 +108,7 @@ const CHECK_FOR_KIND: Record<DoctorIssueKind, DoctorCheckId> = {
   edited: 'managed-files',
   outdated: 'managed-files',
   'rules-update': 'managed-files',
+  'fragment-update': 'managed-files',
   unmanaged: 'managed-files',
   stale: 'managed-files',
   unselected: 'detected-packages',
@@ -124,6 +133,7 @@ const SEVERITY_FOR_KIND = {
   edited: 'error',
   outdated: 'error',
   'rules-update': 'warning',
+  'fragment-update': 'warning',
   unmanaged: 'error',
   stale: 'error',
   unselected: 'error',
@@ -143,6 +153,7 @@ function severityFor(kind: DoctorIssueKind): DoctorSeverity {
     case 'edited':
     case 'outdated':
     case 'rules-update':
+    case 'fragment-update':
     case 'unmanaged':
     case 'stale':
     case 'unselected':
@@ -227,6 +238,10 @@ export interface DoctorInput {
   readonly language?: DoctorLanguageInput;
   /** Invalid `.agentinit/fragments` files; other checks still use valid team fragments. */
   readonly teamFragmentErrors?: readonly TeamFragmentProblem[];
+  /** Manifest `fragments` map (id → version) when the project was last written. */
+  readonly manifestFragments?: Readonly<Record<string, string>>;
+  /** Resolved fragment versions from the current registry (same shape). */
+  readonly resolvedFragments?: Readonly<Record<string, string>>;
 }
 
 const GROUP_TITLE: Record<DoctorIssueKind, string> = {
@@ -237,6 +252,7 @@ const GROUP_TITLE: Record<DoctorIssueKind, string> = {
   edited: 'Edited',
   outdated: 'Out of date',
   'rules-update': 'Rules update',
+  'fragment-update': 'Fragment update',
   unmanaged: 'Unmanaged',
   stale: 'Stale',
   unselected: 'Not selected',
@@ -260,6 +276,7 @@ export function collectDoctorIssues(input: DoctorInput): DoctorIssue[] {
   return [
     ...teamIssues,
     ...checkChanges(input.changes, input.cliVersions, input.manifestFiles),
+    ...checkFragmentUpdates(input.manifestFragments ?? {}, input.resolvedFragments ?? {}),
     ...checkUnselected(input.unselected, input.cliVersions),
     ...checkLanguageChange(input.language),
     ...checkFragmentPackages(input.fragments, input.packages),
@@ -407,6 +424,28 @@ export function checkChanges(
   for (const change of changes) {
     const next = issueForChange(change, cliVersions, manifestFiles);
     if (next !== undefined) issues.push(next);
+  }
+  return issues;
+}
+
+/**
+ * Fragment ids whose version changed since the manifest was written. Added and
+ * removed ids are covered by `unselected` / `stale`; only version bumps report
+ * here (PRD §6.5). Independent of `rules-update` (file text vs rule versions).
+ */
+export function checkFragmentUpdates(
+  previous: Readonly<Record<string, string>>,
+  next: Readonly<Record<string, string>>,
+): DoctorIssue[] {
+  const issues: DoctorIssue[] = [];
+  for (const change of fragmentChanges(previous, next)) {
+    if (change.from === null || change.to === null) continue;
+    issues.push(
+      issue('fragment-update', {
+        message: formatFragmentChangeLine(change),
+        fix: UPDATE_FIX,
+      }),
+    );
   }
   return issues;
 }

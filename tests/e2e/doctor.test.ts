@@ -26,10 +26,12 @@ const doctorIssueSchema = z
     kind: z.enum([
       'not-initialized',
       'manifest-invalid',
+      'team-fragment-invalid',
       'missing',
       'edited',
       'outdated',
       'rules-update',
+      'fragment-update',
       'unmanaged',
       'stale',
       'unselected',
@@ -734,6 +736,70 @@ describe('doctor', () => {
     };
     expect(report.ok).toBe(false);
     expect(report.issues.every((issue) => issue.severity === 'warning')).toBe(true);
+  });
+
+  it('stays quiet when fragment versions match the manifest', async () => {
+    const dir = await initYes('next15-src');
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = doctorReportSchema.parse(JSON.parse(result.stdout));
+    expect(report.issues.filter((issue) => issue.kind === 'fragment-update')).toEqual([]);
+  });
+
+  it('warns with fragment-update when a manifest fragment version is older', async () => {
+    const dir = await initYes('next15-src');
+    const manifestPath = path.join(dir, '.agentinit/manifest.json');
+    const raw = JSON.parse(await readFile(manifestPath, 'utf8')) as {
+      fragments: Record<string, string>;
+    };
+    const [id, current] = Object.entries(raw.fragments)[0] ?? [];
+    expect(id).toBeDefined();
+    expect(current).toBeDefined();
+    if (id === undefined || current === undefined) return;
+
+    const older = '0.0.1';
+    raw.fragments[id] = older;
+    await writeFile(manifestPath, `${JSON.stringify(raw, null, 2)}\n`);
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = doctorReportSchema.parse(JSON.parse(result.stdout));
+    expect(report.ok).toBe(true);
+    expect(report.issues).toContainEqual({
+      kind: 'fragment-update',
+      severity: 'warning',
+      message: `${id} ${older} → ${current}`,
+      fix: 'npx @agentinit/cli update',
+    });
+  });
+
+  it('fails fragment-update under --strict', async () => {
+    const dir = await initYes('next15-src');
+    const manifestPath = path.join(dir, '.agentinit/manifest.json');
+    const raw = JSON.parse(await readFile(manifestPath, 'utf8')) as {
+      fragments: Record<string, string>;
+    };
+    const [id, current] = Object.entries(raw.fragments)[0] ?? [];
+    expect(id).toBeDefined();
+    expect(current).toBeDefined();
+    if (id === undefined || current === undefined) return;
+
+    raw.fragments[id] = '0.0.1';
+    await writeFile(manifestPath, `${JSON.stringify(raw, null, 2)}\n`);
+
+    const result = await runCli(['doctor', '--strict', '--json', '--cwd', dir]);
+    expect(result.code).toBe(2);
+    const report = JSON.parse(result.stdout) as {
+      ok: boolean;
+      issues: { kind: string; severity: string }[];
+    };
+    expect(report.ok).toBe(false);
+    expect(report.issues.some((issue) => issue.kind === 'fragment-update')).toBe(true);
+    expect(
+      report.issues
+        .filter((issue) => issue.kind === 'fragment-update')
+        .every((issue) => issue.severity === 'warning'),
+    ).toBe(true);
   });
 
   it('prints GitHub workflow commands then the plain-text summary', async () => {
