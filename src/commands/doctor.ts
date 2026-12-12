@@ -26,6 +26,11 @@ import {
   type DriftChange,
   type NamedFragment,
 } from '../doctor/checks.js';
+import {
+  DOCTOR_FORMATS,
+  formatGithubAnnotations,
+  type DoctorFormat,
+} from '../doctor/github-format.js';
 import { AgentInitError, NewerUnreadableManifestError } from '../errors.js';
 import { DOCTOR_ISSUES, SUCCESS } from '../exit-codes.js';
 import {
@@ -46,6 +51,7 @@ import {
   type ResolvedSelection,
   type Selection,
 } from '../registry/resolve.js';
+import { closestMatch } from '../suggest.js';
 import type { ProjectProfile } from '../types.js';
 import { underRail } from '../ui/brand.js';
 import type { Logger } from '../ui/logger.js';
@@ -61,6 +67,32 @@ export interface DoctorOptions {
   readonly stdout?: Writable;
   readonly registryDir?: string;
   readonly now?: Date;
+  /** Default `text`. `github` prints workflow-command annotations before the summary. */
+  readonly format?: DoctorFormat;
+  /** Warnings count toward exit `2` and `--json` `ok: false`; severity fields stay as-is. */
+  readonly strict?: boolean;
+}
+
+export function parseDoctorFormat(value: string): DoctorFormat {
+  const format = value.trim();
+  if (format.length === 0) {
+    throw new AgentInitError('Flag --format requires a format name.');
+  }
+  if (!isDoctorFormat(format)) {
+    const suggestion = closestMatch(format, DOCTOR_FORMATS);
+    const hint = suggestion === undefined ? '' : ` Did you mean "${suggestion}"?`;
+    throw new AgentInitError(
+      `Unknown format "${format}".${hint} Valid formats: ${DOCTOR_FORMATS.join(', ')}.`,
+    );
+  }
+  return format;
+}
+
+function isDoctorFormat(value: string): value is DoctorFormat {
+  for (const format of DOCTOR_FORMATS) {
+    if (format === value) return true;
+  }
+  return false;
 }
 
 /**
@@ -126,23 +158,30 @@ function finishDoctor(
   issues: readonly DoctorIssue[],
   notices: readonly string[] = [],
 ): number {
-  const report = doctorReport(issues, notices);
+  const strict = options.strict === true;
+  const report = doctorReport(issues, notices, { strict });
   const { errors, warnings } = countBySeverity(issues);
   if (ctx.json) writeStdout(options, `${JSON.stringify(report, null, 2)}\n`);
-  else if (logger.theme.tty) {
-    for (const notice of notices) logger.warn(notice);
-    const checks = doctorChecklist(issues);
-    logger.info(underRail(paintDoctorChecks(checks, logger.theme), logger.theme, logger.columns));
-    if (errors === 0 && warnings === 0) logger.close(NO_ISSUES);
-    else if (errors === 0) logger.close(issuesFoundMessage(errors, warnings), { tone: 'warn' });
-    else logger.close(issuesFoundMessage(errors, warnings), { tone: 'error' });
-  } else if (errors === 0 && warnings === 0) {
-    for (const notice of notices) logger.warn(notice);
-    logger.close(NO_ISSUES);
-  } else {
-    for (const notice of notices) logger.warn(notice);
-    logger.info(paintDoctorReport(formatDoctorReport(issues), logger.theme));
-    logger.close();
+  else {
+    if (options.format === 'github') {
+      const annotations = formatGithubAnnotations(issues);
+      if (annotations.length > 0) writeStdout(options, annotations);
+    }
+    if (logger.theme.tty) {
+      for (const notice of notices) logger.warn(notice);
+      const checks = doctorChecklist(issues);
+      logger.info(underRail(paintDoctorChecks(checks, logger.theme), logger.theme, logger.columns));
+      if (errors === 0 && warnings === 0) logger.close(NO_ISSUES);
+      else if (errors === 0) logger.close(issuesFoundMessage(errors, warnings), { tone: 'warn' });
+      else logger.close(issuesFoundMessage(errors, warnings), { tone: 'error' });
+    } else if (errors === 0 && warnings === 0) {
+      for (const notice of notices) logger.warn(notice);
+      logger.close(NO_ISSUES);
+    } else {
+      for (const notice of notices) logger.warn(notice);
+      logger.info(paintDoctorReport(formatDoctorReport(issues), logger.theme));
+      logger.close();
+    }
   }
   return report.ok ? SUCCESS : DOCTOR_ISSUES;
 }

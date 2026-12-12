@@ -723,6 +723,47 @@ describe('doctor', () => {
     expect(stdout).toContain('1 warning found.');
   });
 
+  it('fails on warnings with --strict and sets ok false in --json', async () => {
+    const dir = await initYes('next15-src');
+    await writeFile(path.join(dir, '.cursorrules'), 'legacy\n');
+    const result = await runCli(['doctor', '--strict', '--json', '--cwd', dir]);
+    expect(result.code).toBe(2);
+    const report = JSON.parse(result.stdout) as {
+      ok: boolean;
+      issues: { severity: string }[];
+    };
+    expect(report.ok).toBe(false);
+    expect(report.issues.every((issue) => issue.severity === 'warning')).toBe(true);
+  });
+
+  it('prints GitHub workflow commands then the plain-text summary', async () => {
+    const dir = await initYes('next15-src');
+    await writeFile(path.join(dir, '.cursorrules'), 'legacy\n');
+    const result = await runCli(['doctor', '--format', 'github', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain(
+      '::warning file=.cursorrules,title=agentinit legacy-file::.cursorrules still loads alongside the new rules.%0AFix: Remove .cursorrules if you no longer need it.',
+    );
+    expect(result.stdout).toContain('Legacy files');
+    expect(result.stdout).toContain('.cursorrules still loads alongside the new rules.');
+  });
+
+  it('rejects --format github combined with --json', async () => {
+    const dir = await initYes('next15-src');
+    const result = await runCli(['doctor', '--format', 'github', '--json', '--cwd', dir]);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('Cannot combine --format github with --json.');
+    expect(result.stderr).not.toContain('This is a bug');
+  });
+
+  it('suggests the closest --format value', async () => {
+    const result = await runCli(['doctor', '--format', 'githb']);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(
+      'Unknown format "githb". Did you mean "github"? Valid formats: text, github.',
+    );
+  });
+
   it('skips unselected for excluded fragments and keeps them out of init --yes', async () => {
     const dir = await initYes('next15-src');
     const manifestPath = path.join(dir, '.agentinit/manifest.json');

@@ -170,6 +170,8 @@ npx @agentinit/cli init --dry-run  # planned tree + diffs for existing files; wr
 npx @agentinit/cli init --agents cursor,claude
 npx @agentinit/cli init --no-workflows  # skip slash-command workflow files
 npx @agentinit/cli doctor          # read-only drift check; exit 2 on issues
+npx @agentinit/cli doctor --format github  # GitHub Actions annotations
+npx @agentinit/cli doctor --strict # warnings fail (exit 2)
 npx @agentinit/cli list
 npx @agentinit/cli list --category library
 npx @agentinit/cli list --json
@@ -189,6 +191,8 @@ npx @agentinit/cli add zustand     # add fragments to the saved selection
 | `--cwd <path>` | Run against another directory. |
 | `--force` | Replace unmanaged and edited files after backing them up. |
 | `--json` | Machine-readable output for `init`, `list`, `doctor`, `remove`, `update`, `add`, and `--dry-run`. |
+| `--format <text\|github>` | `doctor` only. Default `text`. `github` prints workflow-command annotations, then the plain-text summary. Not combined with `--json`. |
+| `--strict` | `doctor` only. Warnings count as failures for the exit code and for `--json` `ok`. |
 | `--no-workflows` | On `init`, omit slash-command workflow files. Re-runs keep the setting; turn it back on in *Customize*. |
 | `-h`, `--help` | Show help. |
 | `-v`, `--version` | Show version. |
@@ -209,12 +213,12 @@ Add project-local rules under `.agentinit/fragments/<id>.md` (flat layout; `cate
 
 `doctor` checks the manifest, managed files, detected packages, package versions, token budget, and legacy rule files. It never writes.
 
-Each issue is an **error** or a **warning**. Only errors exit `2`:
+Each issue is an **error** or a **warning**. Only errors exit `2` by default; pass `--strict` to fail on warnings too:
 
 | Severity | Exit | Issues |
 | :--- | :---: | :--- |
 | Error | `2` | No manifest; invalid team fragment (`team-fragment-invalid`); a generated file or block that is missing, edited, outdated, unmanaged, or stale; a detected fragment that isn't selected or excluded (when CLI versions match); a selected fragment whose package was removed or whose version left the fragment's range |
-| Warning | `0` | Generated rules that differ because another CLI version wrote them (`rules-update`); a matching fragment not selected under a different CLI version (`unselected`); legacy `.cursorrules` / `.windsurfrules` still present; always-on content over the 1,500-token budget |
+| Warning | `0` (or `2` with `--strict`) | Generated rules that differ because another CLI version wrote them (`rules-update`); a matching fragment not selected under a different CLI version (`unselected`); legacy `.cursorrules` / `.windsurfrules` still present; always-on content over the 1,500-token budget |
 
 ```text
 Legacy files
@@ -222,7 +226,9 @@ Legacy files
     Fix: Remove .cursorrules if you no longer need it.
 ```
 
-`doctor --json` adds `severity` to each issue (including `team-fragment-invalid`), and `ok` is `true` when there are no errors.
+`doctor --json` adds `severity` to each issue (including `team-fragment-invalid`), and `ok` is `true` when there are no errors (or, with `--strict`, when there are no issues at all).
+
+Use `--format github` in GitHub Actions so each issue becomes a file annotation (`::error` / `::warning`), then the usual plain-text summary. Do not combine it with `--json`.
 
 ```yaml
 # .github/workflows/agentinit-doctor.yml
@@ -239,10 +245,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npx --yes @agentinit/cli@0.1.2 doctor
+      - run: npx --yes @agentinit/cli@0.3.0 doctor --format github
 ```
 
-**Pin the version in CI** for reproducible checks. From 0.1.1, an unpinned `npx @agentinit/cli doctor` warns (`rules-update`) instead of failing when a newer release generates different rule text than your committed files. From 0.2, new package coverage under a different CLI version also warns (`unselected`) until you re-run `init` or exclude the fragment. Pinning is still recommended so CI and local runs use the same CLI. To upgrade, run `npx @agentinit/cli@<new version> init` locally, commit the result, and bump the pin in the same pull request.
+**Pin the version in CI** for reproducible checks. `--format github` and `--strict` need 0.3.0 or newer. From 0.1.1, an unpinned `npx @agentinit/cli doctor` warns (`rules-update`) instead of failing when a newer release generates different rule text than your committed files. From 0.2, new package coverage under a different CLI version also warns (`unselected`) until you re-run `init` or exclude the fragment. Pinning is still recommended so CI and local runs use the same CLI. To upgrade, run `npx @agentinit/cli@<new version> init` locally, commit the result, and bump the pin in the same pull request.
 
 If you'd rather have Dependabot or Renovate propose upgrades, add the CLI as a dev dependency and run that copy instead: `npm install --save-dev @agentinit/cli`, then `npx --no agentinit doctor` in the workflow, after installing dependencies. `--no` stops npx from downloading the unrelated unscoped `agentinit` package when the local copy is missing.
 
