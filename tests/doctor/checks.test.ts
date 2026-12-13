@@ -708,10 +708,11 @@ describe('doctorReport', () => {
 });
 
 describe('doctorChecklist', () => {
-  it('lists six passing checks when there are no issues', () => {
+  it('lists seven passing checks when there are no issues', () => {
     expect(doctorChecklist([])).toEqual([
       { id: 'manifest', label: 'manifest', ok: true, issues: [] },
       { id: 'managed-files', label: 'managed files', ok: true, issues: [] },
+      { id: 'fragment-versions', label: 'fragment versions', ok: true, issues: [] },
       { id: 'detected-packages', label: 'detected packages', ok: true, issues: [] },
       { id: 'package-versions', label: 'package versions', ok: true, issues: [] },
       { id: 'token-budget', label: 'token budget', ok: true, issues: [] },
@@ -755,7 +756,17 @@ describe('doctorChecklist', () => {
       ok: false,
       issues: [missing],
     });
-    expect(checks.filter((check) => check.ok)).toHaveLength(5);
+    expect(checks.filter((check) => check.ok)).toHaveLength(6);
+  });
+
+  it('attaches fragment-update under fragment versions', () => {
+    const bumped = checkFragmentUpdates({ zustand: '1.0.0' }, { zustand: '1.1.0' });
+    const checks = doctorChecklist(bumped);
+    expect(checks.find((check) => check.id === 'fragment-versions')).toMatchObject({
+      ok: false,
+      issues: bumped,
+    });
+    expect(checks.find((check) => check.id === 'managed-files')).toMatchObject({ ok: true });
   });
 });
 

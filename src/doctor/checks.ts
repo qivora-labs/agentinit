@@ -75,6 +75,7 @@ export interface DoctorReport {
 export const DOCTOR_CHECK_IDS = [
   'manifest',
   'managed-files',
+  'fragment-versions',
   'detected-packages',
   'package-versions',
   'token-budget',
@@ -94,6 +95,7 @@ export interface DoctorCheck {
 const CHECK_LABEL: Record<DoctorCheckId, string> = {
   manifest: 'manifest',
   'managed-files': 'managed files',
+  'fragment-versions': 'fragment versions',
   'detected-packages': 'detected packages',
   'package-versions': 'package versions',
   'token-budget': 'token budget',
@@ -108,7 +110,7 @@ const CHECK_FOR_KIND: Record<DoctorIssueKind, DoctorCheckId> = {
   edited: 'managed-files',
   outdated: 'managed-files',
   'rules-update': 'managed-files',
-  'fragment-update': 'managed-files',
+  'fragment-update': 'fragment-versions',
   unmanaged: 'managed-files',
   stale: 'managed-files',
   unselected: 'detected-packages',

@@ -185,7 +185,7 @@ describe('doctor', () => {
     expect(await treeDigest(dir)).toBe(digest);
   });
 
-  it('prints a one-line header and six passing checks on a terminal', async () => {
+  it('prints a one-line header and seven passing checks on a terminal', async () => {
     const dir = await initYes('next15-src');
     const result = await runCli(['doctor', '--cwd', dir], { stdoutTTY: true });
     const stdout = stripAnsi(result.stdout);
@@ -195,6 +195,7 @@ describe('doctor', () => {
     expect(stdout).not.toContain('rules for the agents in this repo');
     expect(stdout).toContain('manifest');
     expect(stdout).toContain('managed files');
+    expect(stdout).toContain('fragment versions');
     expect(stdout).toContain('detected packages');
     expect(stdout).toContain('package versions');
     expect(stdout).toContain('token budget');

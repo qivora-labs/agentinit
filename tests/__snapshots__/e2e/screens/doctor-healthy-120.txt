@@ -3,6 +3,7 @@
 
 │  ◆  manifest
 │  ◆  managed files
+│  ◆  fragment versions
 │  ◆  detected packages
 │  ◆  package versions
 │  ◆  token budget
