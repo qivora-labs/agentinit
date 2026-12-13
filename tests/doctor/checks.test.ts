@@ -3,6 +3,7 @@ import {
   checkAlwaysOn,
   checkChanges,
   checkFragmentPackages,
+  checkFragmentUpdates,
   checkLanguageChange,
   checkLegacy,
   checkTeamFragments,
@@ -17,6 +18,7 @@ import {
   issuesFoundMessage,
   manifestInvalidIssue,
   notInitializedIssue,
+  UPDATE_FIX,
   type DoctorCliVersions,
   type DriftChange,
 } from '../../src/doctor/checks.js';
@@ -634,6 +636,55 @@ describe('checkLegacy', () => {
   });
 });
 
+describe('checkFragmentUpdates', () => {
+  it('stays quiet when versions match', () => {
+    expect(
+      checkFragmentUpdates({ zustand: '1.0.0', nextjs: '1.2.0' }, { zustand: '1.0.0', nextjs: '1.2.0' }),
+    ).toEqual([]);
+  });
+
+  it('reports a warning per bumped version with an update fix', () => {
+    expect(
+      checkFragmentUpdates({ zustand: '1.0.0', nextjs: '1.2.0' }, { zustand: '1.1.0', nextjs: '1.2.0' }),
+    ).toEqual([
+      {
+        kind: 'fragment-update',
+        severity: 'warning',
+        message: 'zustand 1.0.0 → 1.1.0',
+        fix: UPDATE_FIX,
+      },
+    ]);
+  });
+
+  it('ignores added and removed ids', () => {
+    expect(
+      checkFragmentUpdates({ zustand: '1.0.0' }, { nextjs: '1.2.0' }),
+    ).toEqual([]);
+  });
+
+  it('sorts multiple bumps by id', () => {
+    expect(
+      checkFragmentUpdates(
+        { zustand: '1.0.0', nextjs: '1.0.0' },
+        { zustand: '1.1.0', nextjs: '1.2.0' },
+      ),
+    ).toEqual([
+      {
+        kind: 'fragment-update',
+        severity: 'warning',
+        message: 'nextjs 1.0.0 → 1.2.0',
+        fix: UPDATE_FIX,
+      },
+      {
+        kind: 'fragment-update',
+        severity: 'warning',
+        message: 'zustand 1.0.0 → 1.1.0',
+        fix: UPDATE_FIX,
+      },
+    ]);
+  });
+});
+
 describe('doctorReport', () => {
   it('is ok when there are only warnings', () => {
     const issues = checkLegacy(['.cursorrules']);
@@ -657,10 +708,11 @@ describe('doctorReport', () => {
 });
 
 describe('doctorChecklist', () => {
-  it('lists six passing checks when there are no issues', () => {
+  it('lists seven passing checks when there are no issues', () => {
     expect(doctorChecklist([])).toEqual([
       { id: 'manifest', label: 'manifest', ok: true, issues: [] },
       { id: 'managed-files', label: 'managed files', ok: true, issues: [] },
+      { id: 'fragment-versions', label: 'fragment versions', ok: true, issues: [] },
       { id: 'detected-packages', label: 'detected packages', ok: true, issues: [] },
       { id: 'package-versions', label: 'package versions', ok: true, issues: [] },
       { id: 'token-budget', label: 'token budget', ok: true, issues: [] },
@@ -704,7 +756,17 @@ describe('doctorChecklist', () => {
       ok: false,
       issues: [missing],
     });
-    expect(checks.filter((check) => check.ok)).toHaveLength(5);
+    expect(checks.filter((check) => check.ok)).toHaveLength(6);
+  });
+
+  it('attaches fragment-update under fragment versions', () => {
+    const bumped = checkFragmentUpdates({ zustand: '1.0.0' }, { zustand: '1.1.0' });
+    const checks = doctorChecklist(bumped);
+    expect(checks.find((check) => check.id === 'fragment-versions')).toMatchObject({
+      ok: false,
+      issues: bumped,
+    });
+    expect(checks.find((check) => check.id === 'managed-files')).toMatchObject({ ok: true });
   });
 });
 
