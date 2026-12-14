@@ -1,18 +1,20 @@
 import { AgentInitError } from '../errors.js';
+import { buildCoreSections, renderCopilotInlineDocument } from '../plan/core.js';
 import { agentRuleBody } from '../plan/render.js';
-import type { RenderedFragment, RenderedWorkflow, TargetAdapter } from '../plan/types.js';
+import type { RenderedFragment, RenderedWorkflow, TargetAdapter, TargetContext } from '../plan/types.js';
 import type { FileOp } from '../types.js';
 
 const POINTER = 'Follow `AGENTS.md` at the repository root.\n\nScoped rules are in `.github/instructions/`.';
 
 /**
- * Copilot reads `AGENTS.md` on many surfaces and only the pointer on others
- * (PRD §5.1, §5.3, §13). The managed block names `AGENTS.md` and
- * `.github/instructions/`; `always` text stays in `AGENTS.md`. `description`
- * is the VS Code on-demand field, and `applyTo` is what GitHub.com reads.
- * `applyTo` is one double-quoted comma-separated string. A pattern that
- * contains a comma is a plan error. A `glob` fragment with no rendered
- * patterns is omitted. An `auto` fragment in that case still writes
+ * Copilot reads `AGENTS.md` on many surfaces and only
+ * `.github/copilot-instructions.md` on others (PRD §5.1, §5.3, §13). By
+ * default the managed block is a pointer; with `copilotInline` it copies the
+ * same always-on core as `AGENTS.md` (exempt from the no-duplication rule).
+ * `description` is the VS Code on-demand field, and `applyTo` is what
+ * GitHub.com reads. `applyTo` is one double-quoted comma-separated string. A
+ * pattern that contains a comma is a plan error. A `glob` fragment with no
+ * rendered patterns is omitted. An `auto` fragment in that case still writes
  * `description` and omits `applyTo`. Manual prompts use the `agentinit-`
  * prefix. A workflow that would take the same prompt path is a plan error.
  * Prompt frontmatter uses `description` and, for workflows, `argument-hint`.
@@ -21,7 +23,7 @@ const POINTER = 'Follow `AGENTS.md` at the repository root.\n\nScoped rules are 
  */
 export const copilotAdapter: TargetAdapter = (ctx) => {
   assertDistinctPromptPaths(ctx.fragments.manual, ctx.workflows);
-  const ops: FileOp[] = [copilotInstructionsOp()];
+  const ops: FileOp[] = [copilotInstructionsOp(ctx)];
   for (const fragment of ctx.fragments.glob) {
     const op = globInstruction(fragment);
     if (op !== undefined) ops.push(op);
@@ -32,12 +34,15 @@ export const copilotAdapter: TargetAdapter = (ctx) => {
   return ops;
 };
 
-function copilotInstructionsOp(): FileOp {
+function copilotInstructionsOp(ctx: TargetContext): FileOp {
+  const content = ctx.copilotInline
+    ? renderCopilotInlineDocument(buildCoreSections(ctx))
+    : document(POINTER);
   return {
     path: '.github/copilot-instructions.md',
     kind: 'managed-block',
     blockId: 'copilot',
-    content: document(POINTER),
+    content,
     target: 'copilot',
   };
 }

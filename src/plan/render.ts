@@ -71,7 +71,14 @@ export function renderTargetContext(profile: ProjectProfile, resolved: ResolvedS
     .map((fragment) => renderWorkflow(fragment, placeholders));
   workflows.sort(compareRendered);
 
-  return { profile, fragments, workflows, placeholders, omitBlockH1: NO_OMIT_H1 };
+  return {
+    profile,
+    fragments,
+    workflows,
+    placeholders,
+    omitBlockH1: NO_OMIT_H1,
+    copilotInline: false,
+  };
 }
 
 /** The architecture selected on the profile, searched across every scope. */

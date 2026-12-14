@@ -185,6 +185,22 @@ describe('doctor', () => {
     expect(await treeDigest(dir)).toBe(digest);
   });
 
+  it('reports no issues after init --copilot-inline', async () => {
+    const dir = await copyFixture('next15-src');
+    const init = await runCli(['init', '--yes', '--copilot-inline', '--cwd', dir]);
+    expect(init.code).toBe(0);
+    const instructions = await readFile(path.join(dir, '.github/copilot-instructions.md'), 'utf8');
+    expect(instructions).toContain('Copied from `AGENTS.md`');
+    expect(instructions).not.toContain('Follow `AGENTS.md` at the repository root.');
+    const manifest = JSON.parse(
+      await readFile(path.join(dir, '.agentinit/manifest.json'), 'utf8'),
+    ) as { selections: { copilotInline: boolean } };
+    expect(manifest.selections.copilotInline).toBe(true);
+    const doctor = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(doctor.code).toBe(0);
+    expect(parseReport(doctor.stdout)).toEqual({ ok: true, issues: [], notices: [] });
+  });
+
   it('prints a one-line header and seven passing checks on a terminal', async () => {
     const dir = await initYes('next15-src');
     const result = await runCli(['doctor', '--cwd', dir], { stdoutTTY: true });

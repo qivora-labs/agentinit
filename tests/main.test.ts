@@ -81,6 +81,17 @@ describe('run', () => {
     expect(workflowsLine).not.toContain('(default:');
   });
 
+  it('lists --copilot-inline and --no-copilot-inline', async () => {
+    const result = await runCli(['--help']);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toMatch(
+      /--copilot-inline\s+Copy always-on rules into \.github\/copilot-instructions\.md/,
+    );
+    expect(result.stdout).toMatch(
+      /--no-copilot-inline\s+Keep a pointer to AGENTS\.md in \.github\/copilot-instructions\.md/,
+    );
+  });
+
   it('prints the wordmark above help on a terminal and does not close the frame', async () => {
     const result = await runCli(['--help'], { stdoutTTY: true });
     expect(result.code).toBe(0);

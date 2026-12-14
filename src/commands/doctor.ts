@@ -227,6 +227,7 @@ async function issuesForManifest(
   const userOwnedBlocks = await readUserOwnedBlocks(root);
   const plan = buildPlan(profile, resolved, {
     includeWorkflows: manifest.selections.workflows,
+    copilotInline: manifest.selections.copilotInline,
     ...(omitBlockH1.size > 0 ? { omitBlockH1 } : {}),
     ...(userOwnedBlocks.size > 0 ? { userOwnedBlocks } : {}),
   });

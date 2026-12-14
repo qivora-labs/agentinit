@@ -53,6 +53,7 @@ import {
   prompterFor,
   reportUpToDate,
   resolveExcluded,
+  resolveCopilotInline,
   resolveWorkflows,
   setupFromManifest,
   startSpin,
@@ -184,6 +185,7 @@ export async function init(ctx: RunContext, logger: Logger, options: InitOptions
     previous: manifest,
     excluded: setup.excluded,
     workflows: setup.workflows,
+    copilotInline: setup.copilotInline,
     notices: ctx.json ? jsonNotices() : notices(),
     greenfieldSteps: greenfieldSteps(),
     prompts,
@@ -276,6 +278,7 @@ async function handleUpToDateShortcut(input: {
     previous: manifest,
     excluded: setup.excluded,
     workflows: setup.workflows,
+    copilotInline: setup.copilotInline,
     notices: notices(),
     greenfieldSteps: greenfieldSteps(),
     prompts,
@@ -328,12 +331,15 @@ async function runReviewLoop(input: {
       tokenLimit: ALWAYS_ON_TOKEN_LIMIT,
       columns: logger.columns,
       ...(teamFragments > 0 ? { teamFragments } : {}),
+      ...(setup.copilotInline && setup.agents.includes('copilot')
+        ? { copilotInline: true }
+        : {}),
     });
 
     if (choice === 'write') return { kind: 'write', setup, prepared };
 
     if (choice === 'preview') {
-      await previewChanges(root, prepared, options, logger);
+      await previewChanges(root, prepared, setup.copilotInline, options, logger);
       continue;
     }
 
@@ -346,6 +352,7 @@ async function runReviewLoop(input: {
 async function previewChanges(
   root: string,
   prepared: PreparedWrite,
+  copilotInline: boolean,
   options: InitOptions,
   logger: Logger,
 ): Promise<void> {
@@ -359,7 +366,7 @@ async function previewChanges(
   // Dry-run never writes the manifest; excluded is empty here on purpose.
   const applied = await applyChanges(root, changes, {
     now: options.now ?? new Date(),
-    manifest: manifestBody(profile, resolved, [], true),
+    manifest: manifestBody(profile, resolved, [], true, copilotInline),
     yes: true,
     dryRun: true,
   });
@@ -403,6 +410,7 @@ async function changeSetup(
       excluded: current.excluded,
       excludedNotices: current.excludedNotices,
       workflows: current.workflows,
+      copilotInline: current.copilotInline,
     };
   }
 
@@ -416,11 +424,13 @@ async function changeSetup(
       agents: current.agents,
       excluded: current.excluded,
       workflows: current.workflows,
+      copilotInline: current.copilotInline,
     },
     {
       ...(agents === undefined ? {} : { agents }),
       excluded: current.excluded,
       workflows: current.workflows,
+      copilotInline: current.copilotInline,
     },
   );
   return {
@@ -429,6 +439,7 @@ async function changeSetup(
     excluded: changed.excluded ?? current.excluded,
     excludedNotices: current.excludedNotices,
     workflows: changed.workflows ?? current.workflows,
+    copilotInline: changed.copilotInline ?? current.copilotInline,
   };
 }
 
@@ -498,6 +509,8 @@ async function chooseSetup(
 
   const previousWorkflows = manifest?.selections.workflows ?? true;
   const workflows = resolveWorkflows(ctx, previousWorkflows);
+  const previousCopilotInline = manifest?.selections.copilotInline ?? false;
+  const copilotInline = resolveCopilotInline(ctx, previousCopilotInline);
 
   if (detection.mode === 'greenfield') {
     if (ctx.yes) {
@@ -512,7 +525,14 @@ async function chooseSetup(
       ...(skipAgents === undefined ? {} : { agents: skipAgents }),
       ...(initial === undefined ? {} : { initial }),
     });
-    return { ...wizard, notices: [], excluded: prunedExcluded, excludedNotices, workflows };
+    return {
+      ...wizard,
+      notices: [],
+      excluded: prunedExcluded,
+      excludedNotices,
+      workflows,
+      copilotInline,
+    };
   }
 
   const saved =
@@ -545,6 +565,7 @@ async function chooseSetup(
       excluded: prunedExcluded,
       excludedNotices,
       workflows,
+      copilotInline,
     };
   }
 
@@ -555,6 +576,7 @@ async function chooseSetup(
     excluded: prunedExcluded,
     detectedIds: [...detection.draft.frameworks, ...detection.draft.libraries],
     workflows,
+    copilotInline,
     ...(agents === undefined ? {} : { agents }),
     ...(saved === undefined
       ? {}
@@ -575,6 +597,7 @@ async function chooseSetup(
     excluded: confirmed.excluded ?? prunedExcluded,
     excludedNotices,
     workflows: confirmed.workflows ?? workflows,
+    copilotInline: confirmed.copilotInline ?? copilotInline,
   };
 }
 

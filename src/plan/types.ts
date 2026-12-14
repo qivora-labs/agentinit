@@ -44,6 +44,11 @@ export interface TargetContext {
    * Adapters omit their block H1 for those paths so adopt keeps a single heading.
    */
   readonly omitBlockH1: ReadonlySet<string>;
+  /**
+   * When true, the Copilot adapter inlines the always-on core into
+   * `.github/copilot-instructions.md` instead of a pointer (PRD §5.1 / §13).
+   */
+  readonly copilotInline: boolean;
 }
 
 /** Default when no shared file should drop its block H1. */

@@ -28,6 +28,7 @@ const saved = {
   agents: ['cursor' as const],
   excluded: [] as string[],
   workflows: true,
+  copilotInline: false,
 };
 
 describe('draftWithSavedSelections', () => {

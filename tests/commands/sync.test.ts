@@ -15,6 +15,7 @@ function ctx() {
     force: false,
     json: false,
     noWorkflows: false,
+    copilotInline: undefined,
     stdinIsTTY: false,
     stdoutIsTTY: false,
   });
@@ -29,6 +30,7 @@ function saved(overrides: Partial<SavedSelections> = {}): SavedSelections {
     agents: ['cursor'],
     excluded: [],
     workflows: true,
+    copilotInline: false,
     ...overrides,
   };
 }

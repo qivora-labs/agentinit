@@ -98,6 +98,8 @@ export interface Setup {
   readonly excludedNotices: readonly string[];
   /** Include slash-command workflow FileOps. */
   readonly workflows: boolean;
+  /** Inline always-on core into `.github/copilot-instructions.md`. */
+  readonly copilotInline: boolean;
 }
 
 export interface PreparedWrite {
@@ -117,6 +119,7 @@ export type SyncResult =
       readonly resolved: ResolvedSelection;
       readonly excluded: readonly string[];
       readonly workflows: boolean;
+      readonly copilotInline: boolean;
     }
   | {
       readonly kind: 'applied';
@@ -127,6 +130,7 @@ export type SyncResult =
       readonly resolved: ResolvedSelection;
       readonly excluded: readonly string[];
       readonly workflows: boolean;
+      readonly copilotInline: boolean;
     };
 
 const UP_TO_DATE = 'Already up to date.';
@@ -183,6 +187,7 @@ export async function syncFromManifest(
       resolved: prepared.resolved,
       excluded: setup.excluded,
       workflows: setup.workflows,
+      copilotInline: setup.copilotInline,
     };
   }
 
@@ -195,6 +200,7 @@ export async function syncFromManifest(
     previous: manifest,
     excluded: setup.excluded,
     workflows: setup.workflows,
+    copilotInline: setup.copilotInline,
     prompts,
     spin,
     // Lifecycle callers never prompt; conflict defaults match `--yes`.
@@ -210,6 +216,7 @@ export async function syncFromManifest(
     resolved: prepared.resolved,
     excluded: setup.excluded,
     workflows: setup.workflows,
+    copilotInline: setup.copilotInline,
   };
 }
 
@@ -264,6 +271,7 @@ export function asSavedSelections(selections: Manifest['selections']): SavedSele
     agents: selections.agents,
     excluded: selections.excluded,
     workflows: selections.workflows,
+    copilotInline: selections.copilotInline,
   };
 }
 
@@ -290,6 +298,7 @@ export function setupFromSaved(
   ];
   const excludedSet = new Set(excluded);
   const workflows = resolveWorkflows(ctx, saved.workflows);
+  const copilotInline = resolveCopilotInline(ctx, saved.copilotInline);
   if (detection.mode === 'greenfield') {
     return {
       selection: {
@@ -310,6 +319,7 @@ export function setupFromSaved(
       excluded,
       excludedNotices: pruneNotices,
       workflows,
+      copilotInline,
     };
   }
 
@@ -341,6 +351,7 @@ export function setupFromSaved(
     excluded,
     excludedNotices: pruneNotices,
     workflows,
+    copilotInline,
   };
 }
 
@@ -394,7 +405,7 @@ export async function prepareWrite(
     ctx.isInteractive,
     prompts,
   );
-  const plan = await planForDisk(root, profile, resolved, setup.workflows);
+  const plan = await planForDisk(root, profile, resolved, setup.workflows, setup.copilotInline);
   const changes = await computeChanges(root, plan, manifest);
   return { profile, resolved, plan, changes };
 }
@@ -408,12 +419,14 @@ export async function applyPreparedWrite(input: {
   readonly previous: Manifest | null;
   readonly excluded: readonly string[];
   readonly workflows: boolean;
+  readonly copilotInline: boolean;
   readonly notices: readonly string[];
   readonly greenfieldSteps: readonly string[];
   readonly prompts: () => Prompter;
   readonly spin: boolean;
 }): Promise<number> {
-  const { ctx, logger, options, prepared, workflows, notices, greenfieldSteps } = input;
+  const { ctx, logger, options, prepared, workflows, copilotInline, notices, greenfieldSteps } =
+    input;
   const report = await runApply({
     ctx,
     logger,
@@ -423,6 +436,7 @@ export async function applyPreparedWrite(input: {
     previous: input.previous,
     excluded: input.excluded,
     workflows,
+    copilotInline,
     prompts: input.prompts,
     spin: input.spin,
     yes: ctx.yes,
@@ -455,12 +469,25 @@ async function runApply(input: {
   readonly previous: Manifest | null;
   readonly excluded: readonly string[];
   readonly workflows: boolean;
+  readonly copilotInline: boolean;
   readonly prompts: () => Prompter;
   readonly spin: boolean;
   readonly yes: boolean;
 }): Promise<readonly ApplyReportEntry[]> {
-  const { ctx, logger, options, root, prepared, previous, excluded, workflows, prompts, spin, yes } =
-    input;
+  const {
+    ctx,
+    logger,
+    options,
+    root,
+    prepared,
+    previous,
+    excluded,
+    workflows,
+    copilotInline,
+    prompts,
+    spin,
+    yes,
+  } = input;
   const { profile, resolved, changes } = prepared;
   const hadConflicts = needsConflictPrompt(changes);
   const writing = spin && !hadConflicts
@@ -471,7 +498,10 @@ async function runApply(input: {
     applied = await applyChanges(root, changes, {
       now: options.now ?? new Date(),
       ...(options.backupSuffix === undefined ? {} : { backupSuffix: options.backupSuffix }),
-      manifest: withPreservedExtras(manifestBody(profile, resolved, excluded, workflows), previous),
+      manifest: withPreservedExtras(
+        manifestBody(profile, resolved, excluded, workflows, copilotInline),
+        previous,
+      ),
       ...(previous === null ? {} : { previousFiles: previous.files }),
       yes,
       force: ctx.force,
@@ -519,6 +549,12 @@ export function resolveExcluded(
 
 export function resolveWorkflows(ctx: RunContext, saved: boolean): boolean {
   if (ctx.noWorkflows) return false;
+  return saved;
+}
+
+/** CLI flag wins when set; otherwise keep the saved (or default) value. */
+export function resolveCopilotInline(ctx: RunContext, saved: boolean): boolean {
+  if (ctx.copilotInline !== undefined) return ctx.copilotInline;
   return saved;
 }
 
@@ -586,6 +622,7 @@ export function manifestBody(
   resolved: ResolvedSelection,
   excluded: readonly string[],
   workflows: boolean,
+  copilotInline: boolean,
 ): Omit<Manifest, 'files'> {
   const resolvedIds = new Set(resolved.fragments.map((fragment) => fragment.meta.id));
   return {
@@ -599,6 +636,7 @@ export function manifestBody(
       agents: [...profile.agents],
       excluded: [...excluded],
       workflows,
+      copilotInline,
     },
     fragments: fragmentVersions(resolved),
   };
@@ -739,11 +777,13 @@ async function planForDisk(
   profile: ProjectProfile,
   resolved: ResolvedSelection,
   workflows: boolean,
+  copilotInline: boolean,
 ): Promise<Plan> {
   const omitBlockH1 = await sharedFilesWithOutsideH1(root);
   const userOwnedBlocks = await readUserOwnedBlocks(root);
   return buildPlan(profile, resolved, {
     includeWorkflows: workflows,
+    copilotInline,
     ...(omitBlockH1.size > 0 ? { omitBlockH1 } : {}),
     ...(userOwnedBlocks.size > 0 ? { userOwnedBlocks } : {}),
   });

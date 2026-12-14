@@ -2,7 +2,7 @@
 
 The oldest version of each agent that loads each kind of file `@agentinit/cli` writes. Older versions silently ignore newer formats, so a rule that never loads looks the same as a rule the agent chose to ignore.
 
-**Last verified: 2026-11-28**, against each vendor's official changelog or release notes (0.2.0 gate). Re-verify every row before each release (`docs/release-checklist.md`). Cursor workflows re-verified against [Agent Skills](https://cursor.com/docs/skills) and [Changelog 2.4](https://cursor.com/changelog/2-4).
+**Last verified: 2026-12-14**, against each vendor's official changelog or release notes (Copilot instruction surfaces re-checked for T90). Re-verify every row before each release (`docs/release-checklist.md`). Cursor workflows re-verified against [Agent Skills](https://cursor.com/docs/skills) and [Changelog 2.4](https://cursor.com/changelog/2-4).
 
 ## Minimums
 
@@ -47,9 +47,13 @@ The **Minimum** column in the README is the highest floor in each agent's rows b
 | :--- | :--- | :--- | :--- |
 | Rules | `.github/instructions/agentinit-*.instructions.md` (`description`, `applyTo`) | 1.102 | [VS Code 1.100](https://code.visualstudio.com/updates/v1_100): `.instructions.md` with `applyTo`. [VS Code 1.102](https://code.visualstudio.com/updates/v1_102): "the large language model can load instructions on demand" from their descriptions, which `auto` rules without `applyTo` rely on. |
 | Workflows | `.github/prompts/<id>.prompt.md` | 1.100 | [VS Code 1.100](https://code.visualstudio.com/updates/v1_100): "Prompt files use the `.prompt.md` file suffix". Docs: [Prompt files](https://code.visualstudio.com/docs/agent-customization/prompt-files) |
-| `AGENTS.md` | Root `AGENTS.md`, plus a pointer in `.github/copilot-instructions.md` | 1.104 | [VS Code 1.104](https://code.visualstudio.com/updates/v1_104): "when you have an `AGENTS.md` file in your workspace root(s), it is automatically picked up" (setting `chat.useAgentsMdFile`, on by default) |
+| `AGENTS.md` | Root `AGENTS.md`, plus a pointer in `.github/copilot-instructions.md` (or inlined core with `--copilot-inline`) | 1.104 | [VS Code 1.104](https://code.visualstudio.com/updates/v1_104): "when you have an `AGENTS.md` file in your workspace root(s), it is automatically picked up" (setting `chat.useAgentsMdFile`, on by default) |
 
-- Before 1.104, `.github/copilot-instructions.md` still loads, but it only points to `AGENTS.md` ([repository instructions](https://docs.github.com/en/copilot/how-tos/copilot-in-your-ide/customize-copilot/configure-custom-instructions/add-repository-instructions-in-your-ide)). Some JetBrains Copilot features see only that pointer.
+- **Which file each surface reads** (verified 2026-12-14 against [Support for different types of custom instructions](https://docs.github.com/en/copilot/reference/custom-instructions-support)):
+  - **Reads `AGENTS.md` (agent instructions)** when supported: VS Code Copilot Chat; Copilot cloud agent; Copilot CLI; GitHub.com code review (and cloud agent). See also [Changelog 2025-08-28](https://github.blog/changelog/2025-08-28-copilot-coding-agent-now-supports-agents-md-custom-instructions/).
+  - **Repository-wide instructions only (`.github/copilot-instructions.md`)** — no `AGENTS.md`: GitHub.com Copilot Chat; Visual Studio Copilot Chat; JetBrains / Eclipse / Xcode Copilot Chat (and Visual Studio / JetBrains code review where listed).
+  - **Both formats** are supported on overlapping surfaces (VS Code Chat, cloud agent). agentinit defaults to a pointer in `copilot-instructions.md` so those surfaces defer to `AGENTS.md`; use `--copilot-inline` when a surface that ignores `AGENTS.md` must still see the always-on core.
+- Before 1.104, `.github/copilot-instructions.md` still loads ([repository instructions](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-repository-instructions)).
 
 ## Other agents that read root `AGENTS.md`
 

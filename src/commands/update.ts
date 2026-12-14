@@ -102,7 +102,13 @@ async function writeFragmentVersions(
   options: SyncOptions,
 ): Promise<void> {
   const body = withPreservedExtras(
-    manifestBody(result.profile, result.resolved, result.excluded, result.workflows),
+    manifestBody(
+      result.profile,
+      result.resolved,
+      result.excluded,
+      result.workflows,
+      result.copilotInline,
+    ),
     previous,
   );
   const next: Manifest = { ...body, files: previous.files };

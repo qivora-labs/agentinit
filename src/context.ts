@@ -13,6 +13,11 @@ export interface RunContext {
   json: boolean;
   /** `init --no-workflows`: omit slash-command workflow files. */
   noWorkflows: boolean;
+  /**
+   * `init --copilot-inline` / `--no-copilot-inline`. `undefined` keeps the
+   * saved manifest value (default false).
+   */
+  copilotInline: boolean | undefined;
   isInteractive: boolean;
 }
 
@@ -24,6 +29,7 @@ export interface RunContextInput {
   force: boolean;
   json: boolean;
   noWorkflows: boolean;
+  copilotInline: boolean | undefined;
   stdinIsTTY: boolean;
   stdoutIsTTY: boolean;
 }
@@ -39,6 +45,7 @@ export function createRunContext(input: RunContextInput): RunContext {
     force: input.force,
     json: input.json,
     noWorkflows: input.noWorkflows,
+    copilotInline: input.copilotInline,
     isInteractive: input.stdinIsTTY && input.stdoutIsTTY && !input.yes,
   };
 }
