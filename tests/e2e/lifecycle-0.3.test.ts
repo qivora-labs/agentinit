@@ -95,7 +95,7 @@ function priorReleaseCliVersion(): string {
 }
 
 describe('0.3 lifecycle acceptance', () => {
-  it('keeps doctor clean across init → add → remove → update', async () => {
+  it('keeps doctor clean across init → remove → add → update', async () => {
     const dir = await temp.copyFixture('next15-app');
     expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
     await expectDoctorClean(dir);

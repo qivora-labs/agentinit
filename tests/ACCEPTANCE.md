@@ -33,7 +33,7 @@ Lifecycle, team fragments, customization, conventions, Copilot inline, and CI `d
 
 | Criterion | Test | Result |
 | :--- | :--- | :--- |
-| `init` → `add` a library → `remove` it → `update`, with `doctor` clean after each step. | `tests/e2e/lifecycle-0.3.test.ts` — keeps doctor clean across init → add → remove → update | automated |
+| `init` → `remove` a library → `add` it → `update`, with `doctor` clean after each step. | `tests/e2e/lifecycle-0.3.test.ts` — keeps doctor clean across init → remove → add → update | automated |
 | A team fragment that replaces a bundled id works with `add` / `remove` of that team id. | `tests/e2e/lifecycle-0.3.test.ts` — replaces a bundled id with a team fragment, then supports remove and add | automated |
 | A hand-written `project-domain` block survives `update`, `add`, `remove`, and `remove --all`. | `tests/e2e/lifecycle-0.3.test.ts` — keeps a hand-written project-domain block across update, add, remove, and remove --all | automated |
 | Copilot inline mode includes the Project conventions section from `AGENTS.md`. | `tests/e2e/lifecycle-0.3.test.ts` — inlines Copilot core with the Project conventions section | automated |
