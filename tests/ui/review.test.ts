@@ -66,6 +66,35 @@ describe('reviewPlan', () => {
     if (note?.method !== 'note') throw new Error('expected a review note');
     expect(note.message).not.toContain('your decision');
   });
+
+  it('notes Copilot inline mode when that flag is on', async () => {
+    const { prompter, calls } = recordingPrompter([{ type: 'select', value: 'write' }]);
+    await reviewPlan(prompter, {
+      plan: planWith([{ path: 'AGENTS.md', target: 'shared' }]),
+      changes: [{ kind: 'create', path: 'AGENTS.md', target: 'shared' }],
+      theme,
+      tokenLimit,
+      copilotInline: true,
+    });
+    const note = calls.find((call) => call.method === 'note');
+    if (note?.method !== 'note') throw new Error('expected a review note');
+    expect(note.message).toContain(
+      'Copilot inline mode: always-on rules copied into `.github/copilot-instructions.md`',
+    );
+  });
+
+  it('omits the Copilot inline note when that flag is off', async () => {
+    const { prompter, calls } = recordingPrompter([{ type: 'select', value: 'write' }]);
+    await reviewPlan(prompter, {
+      plan: planWith([{ path: 'AGENTS.md', target: 'shared' }]),
+      changes: [{ kind: 'create', path: 'AGENTS.md', target: 'shared' }],
+      theme,
+      tokenLimit,
+    });
+    const note = calls.find((call) => call.method === 'note');
+    if (note?.method !== 'note') throw new Error('expected a review note');
+    expect(note.message).not.toContain('Copilot inline mode');
+  });
 });
 
 describe('reviewEntries and countConflicts', () => {

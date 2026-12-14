@@ -3,6 +3,7 @@ Copied from `AGENTS.md`. Scoped rules stay in `.github/instructions/`.
 ## Contents
 
 - [Project commands](#project-commands)
+- [Project conventions](#project-conventions)
 - [Architecture](#architecture)
 - [TypeScript strict](#typescript-strict)
 
@@ -10,6 +11,12 @@ Copied from `AGENTS.md`. Scoped rules stay in `.github/instructions/`.
 
 - `pnpm lint`
 - `pnpm test`
+
+## Project conventions
+
+- **PREFER** the `@/*` alias over relative imports across folders.
+- **ALWAYS** put tests next to the file they test (`*.test.ts`).
+- **ALWAYS** run `pnpm lint` (ESLint) and format with Prettier before finishing.
 
 ## Architecture
 

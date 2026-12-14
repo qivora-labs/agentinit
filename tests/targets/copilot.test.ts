@@ -408,7 +408,17 @@ describe('copilotAdapter', () => {
 
   it('inlines the always-on core when copilotInline is on', async () => {
     const base = renderTargetContext(
-      profile(),
+      profile({
+        conventions: {
+          pathAliases: ['@/*'],
+          importStyle: 'alias',
+          testLocation: 'colocated',
+          lintFormatTools: [
+            { id: 'eslint', configPath: 'eslint.config.js' },
+            { id: 'prettier', configPath: '.prettierrc' },
+          ],
+        },
+      }),
       resolved([
         layeredFragment(),
         ruleFragment({
@@ -426,10 +436,18 @@ describe('copilotAdapter', () => {
     const text = content(inline, '.github/copilot-instructions.md');
     expect(text).toContain('Copied from `AGENTS.md`');
     expect(text).toContain('ALWAYS_RULE');
+    expect(text).toContain('## Project conventions');
+    expect(text).toContain('- [Project conventions](#project-conventions)');
     expect(text).toContain('## Architecture');
     expect(text).toContain('## TypeScript strict');
     expect(text).not.toContain('Follow `AGENTS.md` at the repository root.');
     expect(text).not.toContain('project-domain');
+    const commands = text.indexOf('## Project commands');
+    const conventions = text.indexOf('## Project conventions');
+    const architecture = text.indexOf('## Architecture');
+    expect(commands).toBeGreaterThan(-1);
+    expect(conventions).toBeGreaterThan(commands);
+    expect(architecture).toBeGreaterThan(conventions);
     await expect(text).toMatchFileSnapshot('../__snapshots__/targets/copilot-instructions-inline.md');
   });
 
