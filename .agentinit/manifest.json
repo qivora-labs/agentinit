@@ -1,5 +1,5 @@
 {
-  "cliVersion": "0.1.2",
+  "cliVersion": "0.2.0",
   "mode": "existing",
   "selections": {
     "language": "typescript-strict",
@@ -13,16 +13,20 @@
       "claude"
     ],
     "excluded": [],
-    "workflows": true
+    "workflows": true,
+    "copilotInline": false
   },
   "fragments": {
-    "modular": "1.1.0",
+    "modular": "1.2.0",
     "typescript-strict": "1.1.0",
-    "vitest": "1.1.0"
+    "vitest": "1.2.0"
   },
   "files": {
     ".claude/rules/agentinit-vitest.md": {
       "sha256": "8bad7434f32fdefac6235e5ecf740d6d423de0da3ab0421e2a10e03a5177acde"
+    },
+    ".claude/skills/agentinit-customize/SKILL.md": {
+      "sha256": "fde4b3ceadacccc758166923d74064b12069667808604c1814dece88ec608053"
     },
     ".claude/skills/new-feature/SKILL.md": {
       "sha256": "1187149547d0c342426b3be61e5bc6f6777bc894ed00c2c937c6065b21f6fc7d"
@@ -40,7 +44,7 @@
       "sha256": "3b1de7ab0cc531fc4d193a9306db84dc4f5d35bb6f349ebf6fb2753731ef6fd9"
     },
     "AGENTS.md#core": {
-      "sha256": "406403affe81a5844efe528bc40f58d5c6340ab5d6359bd3c60150beade67e95"
+      "sha256": "27267a803feb8b081ed9565c201826c05c69c714d6041423ecc75f0116b69ee8"
     },
     "ARCHITECTURE.md#architecture": {
       "sha256": "ca4032ae3be801f4eab128114516d7fec7a7fc98a56f2cad30e3712ed4256915"

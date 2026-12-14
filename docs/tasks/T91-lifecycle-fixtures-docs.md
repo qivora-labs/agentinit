@@ -30,10 +30,10 @@ Each feature task tests its own behavior. This task covers how they combine, the
 - Reuse `tests/e2e/project.ts` helpers.
 
 ## Acceptance criteria
-- [ ] All scenarios above pass.
-- [ ] `tests/ACCEPTANCE.md` covers 0.3.
-- [ ] README, CONTRIBUTING, and PRD §13 describe 0.3 accurately.
-- [ ] Dogfood result recorded.
+- [x] All scenarios above pass.
+- [x] `tests/ACCEPTANCE.md` covers 0.3.
+- [x] README, CONTRIBUTING, and PRD §13 describe 0.3 accurately.
+- [x] Dogfood result recorded.
 
 ## Verify
 ```bash
@@ -45,3 +45,6 @@ pnpm smoke
 `test: add 0.3 lifecycle acceptance tests and docs`
 
 ## Notes
+- E2E coverage lives in `tests/e2e/lifecycle-0.3.test.ts` (combined scenarios; per-feature tests stay in their own files).
+- Unpinned-upgrade simulation uses `cliVersion` `0.1.0` while `package.json` is still `0.2.0` during 0.3 development (same pattern as T84); switches to `0.2.0` once the running CLI is 0.3+.
+- Dogfood (`node dist/cli.js update` on this repo, 2026-12-14): exit `0`. Created `.claude/skills/agentinit-customize/SKILL.md`, updated `AGENTS.md` with Project conventions (relative imports, dedicated `tests/`, `pnpm lint`), bumped manifest `cliVersion` `0.1.2` → `0.2.0`, fragment versions `modular`/`vitest` `1.1.0` → `1.2.0`, and recorded `copilotInline: false`. Notice: "Set up with agentinit 0.1.2 · running 0.2.0". Always-on tokens after update: 939.

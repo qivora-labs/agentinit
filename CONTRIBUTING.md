@@ -37,6 +37,12 @@ Hand-written agent docs for this repo: [`AGENTS.md`](AGENTS.md) and [`ARCHITECTU
 
 Team fragments in a user's `.agentinit/fragments/` use the same registry schema and content checks as bundled fragments (with optional `sources` / `verifiedAt`). When contributing to `registry/`, the rules below still apply in full.
 
+### Team fragment vs. upstream
+
+Keep a rule as a **team fragment** when it is specific to one product, company, or private stack (internal APIs, house style, proprietary libraries). Put it under `.agentinit/fragments/<id>.md` and commit it with the repo; you can override a bundled id the same way.
+
+**Propose it upstream** (a PR into `registry/`) when other projects would benefit: a public library or framework, version-specific guidance with official sources, and directives that do not encode private domain knowledge. Upstream fragments need `sources`, `verifiedAt`, and CODEOWNERS review. Prefer a new id over renaming a published one; use a team override locally until the upstream fragment ships.
+
 ### Rules for fragments (PRD §10)
 
 1. **No CLI code required** — a library or framework is one `.md` under `registry/` with valid frontmatter.
