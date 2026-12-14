@@ -406,6 +406,59 @@ describe('copilotAdapter', () => {
     );
   });
 
+  it('inlines the always-on core when copilotInline is on', async () => {
+    const base = renderTargetContext(
+      profile({
+        conventions: {
+          pathAliases: ['@/*'],
+          importStyle: 'alias',
+          testLocation: 'colocated',
+          lintFormatTools: [
+            { id: 'eslint', configPath: 'eslint.config.js' },
+            { id: 'prettier', configPath: '.prettierrc' },
+          ],
+        },
+      }),
+      resolved([
+        layeredFragment(),
+        ruleFragment({
+          id: 'typescript-strict',
+          name: 'TypeScript strict',
+          category: 'language',
+          scope: 'always',
+          order: 20,
+          body: 'ALWAYS_RULE',
+          description: 'Strict TypeScript for application and test code.',
+        }),
+      ]),
+    );
+    const inline = copilotAdapter({ ...base, copilotInline: true });
+    const text = content(inline, '.github/copilot-instructions.md');
+    expect(text).toContain('Copied from `AGENTS.md`');
+    expect(text).toContain('ALWAYS_RULE');
+    expect(text).toContain('## Project conventions');
+    expect(text).toContain('- [Project conventions](#project-conventions)');
+    expect(text).toContain('## Architecture');
+    expect(text).toContain('[ARCHITECTURE.md](../ARCHITECTURE.md)');
+    expect(text).toContain('## TypeScript strict');
+    expect(text).not.toContain('Follow `AGENTS.md` at the repository root.');
+    expect(text).not.toContain('project-domain');
+    const commands = text.indexOf('## Project commands');
+    const conventions = text.indexOf('## Project conventions');
+    const architecture = text.indexOf('## Architecture');
+    expect(commands).toBeGreaterThan(-1);
+    expect(conventions).toBeGreaterThan(commands);
+    expect(architecture).toBeGreaterThan(conventions);
+    await expect(text).toMatchFileSnapshot('../__snapshots__/targets/copilot-instructions-inline.md');
+  });
+
+  it('restores the pointer when copilotInline is off', () => {
+    const base = renderTargetContext(profile(), resolved([layeredFragment()]));
+    expect(content(copilotAdapter({ ...base, copilotInline: false }), '.github/copilot-instructions.md')).toBe(
+      'Follow `AGENTS.md` at the repository root.\n\nScoped rules are in `.github/instructions/`.\n',
+    );
+  });
+
   it('adds copilot files only when copilot is selected', () => {
     const selection = resolved(
       [

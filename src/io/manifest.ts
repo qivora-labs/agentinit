@@ -79,6 +79,11 @@ const selectionsSchema = z
     excluded: excludedSchema,
     /** Include slash-command workflows. Optional on read; defaults to true; always written. */
     workflows: z.boolean().optional().default(true),
+    /**
+     * Inline always-on core into `.github/copilot-instructions.md`. Optional on
+     * read; defaults to false; always written.
+     */
+    copilotInline: z.boolean().optional().default(false),
   })
   .loose();
 
@@ -103,6 +108,7 @@ const KNOWN_SELECTION_KEYS = new Set([
   'agents',
   'excluded',
   'workflows',
+  'copilotInline',
 ]);
 const KNOWN_FILE_KEYS = new Set(['sha256']);
 
@@ -122,6 +128,7 @@ export interface ManifestSelections {
   readonly agents: readonly AgentTarget[];
   readonly excluded: readonly string[];
   readonly workflows: boolean;
+  readonly copilotInline: boolean;
   readonly extras?: ManifestExtras;
 }
 
@@ -168,6 +175,7 @@ export function serializeManifest(manifest: Manifest): string {
     agents: [...manifest.selections.agents],
     excluded: [...manifest.selections.excluded].sort(compareText),
     workflows: manifest.selections.workflows,
+    copilotInline: manifest.selections.copilotInline,
   };
   appendExtras(selections, manifest.selections.extras);
 
@@ -282,6 +290,7 @@ function toManifest(parsed: z.infer<typeof manifestSchema>): Manifest {
       agents: parsed.selections.agents,
       excluded: parsed.selections.excluded,
       workflows: parsed.selections.workflows,
+      copilotInline: parsed.selections.copilotInline,
       ...(selectionExtras === undefined ? {} : { extras: selectionExtras }),
     },
     fragments: parsed.fragments,

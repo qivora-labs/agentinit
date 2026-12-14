@@ -169,6 +169,7 @@ npx @agentinit/cli init --yes      # non-interactive defaults; never overwrites 
 npx @agentinit/cli init --dry-run  # planned tree + diffs for existing files; write nothing
 npx @agentinit/cli init --agents cursor,claude
 npx @agentinit/cli init --no-workflows  # skip slash-command workflow files
+npx @agentinit/cli init --copilot-inline  # inline always-on rules for Copilot surfaces that ignore AGENTS.md
 npx @agentinit/cli doctor          # read-only drift check; exit 2 on issues
 npx @agentinit/cli doctor --format github  # GitHub Actions annotations
 npx @agentinit/cli doctor --strict # warnings fail (exit 2)
@@ -194,6 +195,8 @@ npx @agentinit/cli add zustand     # add fragments to the saved selection
 | `--format <text\|github>` | `doctor` only. Default `text`. `github` prints workflow-command annotations, then the plain-text summary. Not combined with `--json`. |
 | `--strict` | `doctor` only. Warnings count as failures for the exit code and for `--json` `ok`. |
 | `--no-workflows` | On `init`, omit slash-command workflow files. Re-runs keep the setting; turn it back on in *Customize*. |
+| `--copilot-inline` | On `init`, copy always-on rules into `.github/copilot-instructions.md` (for Copilot surfaces that ignore `AGENTS.md`). |
+| `--no-copilot-inline` | On `init`, keep a pointer to `AGENTS.md` in `.github/copilot-instructions.md`. |
 | `-h`, `--help` | Show help. |
 | `-v`, `--version` | Show version. |
 
@@ -279,7 +282,7 @@ Supported with base rules. agentinit skips framework-specific library fragments 
 Supported. Detection picks `javascript`, or `javascript-jsdoc` when `checkJs` is on. Scoped globs use `.js` / `.jsx`; language rules state CommonJS or ES modules.
 
 **Copilot surfaces that ignore `AGENTS.md`?**  
-Some JetBrains Copilot features only see the pointer in `.github/copilot-instructions.md`. An opt-in inline mode is planned for v0.3.
+Some Copilot surfaces (JetBrains, Visual Studio, GitHub.com Chat) only read `.github/copilot-instructions.md`, not `AGENTS.md`. Use `init --copilot-inline` (or *Customize* when Copilot is selected) to copy the always-on core into that file.
 
 ## Report a problem
 

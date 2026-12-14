@@ -262,7 +262,33 @@ describe('confirmDetected', () => {
       agents: ['copilot'],
     });
     expect(result.agents).toEqual(['copilot']);
+    expect(result.copilotInline).toBe(false);
     expect(choiceCalls(overridden.calls, 'multiselect')).toHaveLength(0);
+  });
+
+  it('asks about Copilot inline mode after Customize when Copilot is selected', async () => {
+    const draft = sampleDraft();
+    const { prompter, calls } = recordingPrompter([
+      { type: 'select', value: 'customize' },
+      { type: 'select', value: 'typescript-strict' },
+      { type: 'groupMultiselect', value: ['nextjs-app-router'] },
+      { type: 'groupMultiselect', value: ['vitest'] },
+      { type: 'select', value: 'feature-based' },
+      { type: 'select', value: true },
+      { type: 'multiselect', value: ['copilot'] },
+      { type: 'select', value: true },
+    ]);
+
+    const result = await confirmDetected(prompter, draft, await bundledRegistry(), {
+      theme,
+      copilotInline: false,
+    });
+    expect(result.agents).toEqual(['copilot']);
+    expect(result.copilotInline).toBe(true);
+    const inlinePrompt = choiceCalls(calls, 'select').find((call) =>
+      choicePrompt(call).message.includes('copilot-instructions.md'),
+    );
+    expect(inlinePrompt).toBeDefined();
   });
 
   it.each([

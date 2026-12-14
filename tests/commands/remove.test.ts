@@ -74,6 +74,7 @@ function saved(overrides: Partial<SavedSelections> = {}): SavedSelections {
     agents: ['cursor'],
     excluded: [],
     workflows: true,
+    copilotInline: false,
     ...overrides,
   };
 }

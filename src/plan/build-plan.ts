@@ -32,6 +32,11 @@ export interface BuildPlanOptions {
   /** When false, adapters emit no workflow FileOps. Defaults to true. */
   readonly includeWorkflows?: boolean;
   /**
+   * When true, Copilot inlines the always-on core into
+   * `.github/copilot-instructions.md`. Defaults to false.
+   */
+  readonly copilotInline?: boolean;
+  /**
    * Shared paths (`AGENTS.md`, `ARCHITECTURE.md`) whose existing content outside
    * the managed block already has an ATX H1. Adapters omit the block H1 there.
    */
@@ -53,6 +58,7 @@ export function buildPlan(
   const ctx = {
     ...renderTargetContext(profile, selection),
     omitBlockH1: options.omitBlockH1 ?? NO_OMIT_H1,
+    copilotInline: options.copilotInline === true,
   };
   const ops: FileOp[] = [];
   for (const adapter of SHARED_ADAPTERS) {

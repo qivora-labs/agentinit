@@ -31,6 +31,7 @@ function sampleManifest(): Manifest {
       agents: ['cursor', 'claude', 'windsurf', 'copilot'],
       excluded: [],
       workflows: true,
+      copilotInline: false,
     },
     fragments: {
       zustand: '1.0.0',
@@ -64,7 +65,8 @@ const SERIALIZED = `{
       "copilot"
     ],
     "excluded": [],
-    "workflows": true
+    "workflows": true,
+    "copilotInline": false
   },
   "fragments": {
     "nextjs-app-router": "1.0.0",
@@ -268,6 +270,7 @@ describe('readManifest', () => {
     ],
     "excluded": [],
     "workflows": true,
+    "copilotInline": false,
     "futureFlag": true
   },
   "fragments": {
@@ -390,6 +393,17 @@ describe('readManifest', () => {
     expect(read?.selections.workflows).toBe(true);
     if (read === null) return;
     expect(serializeManifest(read)).toContain('"workflows": true');
+  });
+
+  it('parses a manifest without copilotInline and defaults to false', async () => {
+    const root = await tempDir();
+    const withoutInline = SERIALIZED.replace(/,\n {4}"copilotInline": false/u, '');
+    expect(withoutInline).not.toContain('"copilotInline"');
+    await writeManifest(root, withoutInline);
+    const read = await readManifest(root, RUNNING);
+    expect(read?.selections.copilotInline).toBe(false);
+    if (read === null) return;
+    expect(serializeManifest(read)).toContain('"copilotInline": false');
   });
 
   it('rejects a duplicate excluded id', async () => {

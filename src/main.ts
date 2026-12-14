@@ -72,7 +72,7 @@ export async function run(argv: string[], io: CommandIo = defaultIo, options: Ru
     }
 
     assertKnownOptions(cli.matchedCommand ?? cli.globalCommand);
-    const ctx = await buildContext(parsed.options, io);
+    const ctx = await buildContext(parsed.options, io, argv);
     json = ctx.json;
     const commandName = cli.matchedCommand?.name ?? 'init';
     const logger = createLogger(io, ctx.json, chrome);
@@ -113,6 +113,14 @@ function createCli(): CAC {
   cli.option('--force', 'Replace unmanaged and edited files after backing them up');
   cli.option('--json', 'Machine-readable output for init, list, doctor, remove, update, add, and dry-run');
   cli.option('--no-workflows', 'Skip slash-command workflow files on init');
+  cli.option(
+    '--copilot-inline',
+    'Copy always-on rules into .github/copilot-instructions.md',
+  );
+  cli.option(
+    '--no-copilot-inline',
+    'Keep a pointer to AGENTS.md in .github/copilot-instructions.md',
+  );
   cli.command('init', 'Bootstrap agent rules for this project');
   cli
     .command('list', 'Browse available fragments')
@@ -167,7 +175,11 @@ function assertKnownOptions(command: Command): void {
   }
 }
 
-async function buildContext(options: CAC['options'], io: CommandIo): Promise<RunContext> {
+async function buildContext(
+  options: CAC['options'],
+  io: CommandIo,
+  argv: readonly string[],
+): Promise<RunContext> {
   return createRunContext({
     cwd: await resolveCwd(options.cwd),
     yes: options.yes === true,
@@ -177,9 +189,21 @@ async function buildContext(options: CAC['options'], io: CommandIo): Promise<Run
     json: options.json === true,
     // cac maps `--no-workflows` to `workflows: false`.
     noWorkflows: options.workflows === false,
+    // Tri-state: inspect argv so an absent flag keeps the saved manifest value.
+    copilotInline: readCopilotInlineFlag(argv),
     stdinIsTTY: isTerminal(io.stdin),
     stdoutIsTTY: isTerminal(io.stdout),
   });
+}
+
+/** Last occurrence of `--copilot-inline` / `--no-copilot-inline` wins; else unset. */
+function readCopilotInlineFlag(argv: readonly string[]): boolean | undefined {
+  let value: boolean | undefined;
+  for (const arg of argv) {
+    if (arg === '--copilot-inline') value = true;
+    else if (arg === '--no-copilot-inline') value = false;
+  }
+  return value;
 }
 
 async function resolveCwd(value: unknown): Promise<string> {

@@ -30,6 +30,7 @@ const META: Omit<Manifest, 'files'> = {
     agents: [],
     excluded: [],
     workflows: true,
+    copilotInline: false,
   },
   fragments: {},
 };

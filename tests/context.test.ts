@@ -12,6 +12,7 @@ function context(overrides: Partial<RunContextInput> = {}) {
     force: false,
     json: false,
     noWorkflows: false,
+    copilotInline: undefined,
     stdinIsTTY: true,
     stdoutIsTTY: true,
     ...overrides,

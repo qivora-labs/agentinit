@@ -55,12 +55,21 @@ describe('output', () => {
       expect(await duplicatesFor(name)).toEqual([]);
     },
   );
+
+  it('exempts .github/copilot-instructions.md from duplication when inline mode is on', async () => {
+    expect(await duplicatesFor('next15-src', { copilotInline: true })).toEqual([]);
+  });
 });
 
-async function duplicatesFor(name: string): Promise<string[]> {
+async function duplicatesFor(
+  name: string,
+  options: { readonly copilotInline?: boolean } = {},
+): Promise<string[]> {
   const dir = await temp.copyFixture(name);
   const before = await listFiles(dir);
-  const result = await runCli(['init', '--yes', '--cwd', dir]);
+  const args = ['init', '--yes', '--cwd', dir];
+  if (options.copilotInline === true) args.splice(2, 0, '--copilot-inline');
+  const result = await runCli(args);
   if (result.code !== 0) {
     expect(await listFiles(dir), name).toEqual(before);
     return [];
@@ -69,6 +78,8 @@ async function duplicatesFor(name: string): Promise<string[]> {
   const texts = new Map<string, string>();
   for (const file of await listFiles(dir)) {
     if (ownerOf(file) === null) continue;
+    // Inline mode intentionally copies the AGENTS.md core into this file (PRD §5.1 / §13).
+    if (options.copilotInline === true && file === '.github/copilot-instructions.md') continue;
     texts.set(file, await readFile(path.join(dir, file), 'utf8'));
   }
 

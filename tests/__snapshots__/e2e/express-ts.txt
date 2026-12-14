@@ -19,7 +19,8 @@ backups/
       "copilot"
     ],
     "excluded": [],
-    "workflows": true
+    "workflows": true,
+    "copilotInline": false
   },
   "fragments": {
     "express": "1.1.0",

@@ -177,6 +177,7 @@ async function runList(options?: {
     force: false,
     json,
     noWorkflows: false,
+    copilotInline: undefined,
     stdinIsTTY: false,
     stdoutIsTTY: false,
   });

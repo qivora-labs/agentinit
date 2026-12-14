@@ -35,6 +35,7 @@ function manifest(files: Record<string, string>): Manifest {
       agents: [],
       excluded: [],
       workflows: true,
+      copilotInline: false,
     },
     fragments: {},
     files: Object.fromEntries(Object.entries(files).map(([key, sha256]) => [key, { sha256 }])),

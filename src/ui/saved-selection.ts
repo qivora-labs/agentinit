@@ -21,6 +21,8 @@ export interface SavedSelections {
   readonly excluded: readonly string[];
   /** Include slash-command workflows. Defaults to true when reading older manifests. */
   readonly workflows: boolean;
+  /** Inline always-on core into Copilot instructions. Defaults to false. */
+  readonly copilotInline: boolean;
 }
 
 /**

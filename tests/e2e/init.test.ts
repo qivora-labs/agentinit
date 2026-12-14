@@ -107,6 +107,29 @@ function interactive(answers: readonly FakeAnswer[]) {
 }
 
 describe('init', () => {
+  it('inlines Copilot core with --copilot-inline and restores the pointer with --no-copilot-inline', async () => {
+    const dir = await copyFixture('next15-src');
+    const on = await runCli(['init', '--yes', '--copilot-inline', '--cwd', dir]);
+    expect(on.code).toBe(0);
+    const inline = await readFile(path.join(dir, '.github/copilot-instructions.md'), 'utf8');
+    expect(inline).toContain('Copied from `AGENTS.md`');
+    expect(inline).toContain('[ARCHITECTURE.md](../ARCHITECTURE.md)');
+    const manifestOn = JSON.parse(
+      await readFile(path.join(dir, '.agentinit/manifest.json'), 'utf8'),
+    ) as { selections: { copilotInline: boolean } };
+    expect(manifestOn.selections.copilotInline).toBe(true);
+
+    const off = await runCli(['init', '--yes', '--no-copilot-inline', '--cwd', dir]);
+    expect(off.code).toBe(0);
+    const pointer = await readFile(path.join(dir, '.github/copilot-instructions.md'), 'utf8');
+    expect(pointer).toContain('Follow `AGENTS.md` at the repository root.');
+    expect(pointer).not.toContain('Copied from `AGENTS.md`');
+    const manifestOff = JSON.parse(
+      await readFile(path.join(dir, '.agentinit/manifest.json'), 'utf8'),
+    ) as { selections: { copilotInline: boolean } };
+    expect(manifestOff.selections.copilotInline).toBe(false);
+  });
+
   it('writes agentinit-customize under .cursor/skills when Cursor is the only agent', async () => {
     const dir = await copyFixture('next15-src');
     expect((await runCli(['init', '--yes', '--agents', 'cursor', '--cwd', dir])).code).toBe(0);

@@ -119,6 +119,8 @@ npx @agentinit/cli update
 | `--force` | Replace unmanaged and edited files after backing them up (§6.4). |
 | `--json` | Machine-readable output (for `init`, `list`, `doctor`, `remove`, `update`, `add`, and `--dry-run`). |
 | `--no-workflows` | On `init`, omit slash-command workflow files and store `selections.workflows: false`. |
+| `--copilot-inline` | On `init`, copy the always-on core into `.github/copilot-instructions.md` and store `selections.copilotInline: true`. |
+| `--no-copilot-inline` | On `init`, keep a pointer to `AGENTS.md` in `.github/copilot-instructions.md` and store `selections.copilotInline: false`. |
 
 **`doctor`-only flags**
 
@@ -205,6 +207,7 @@ Triggered when `package.json` exists in the target directory.
 - A greenfield manifest followed by a scaffolded project switches to existing mode automatically, keeping the chosen architecture and agents, and adds the project-commands section.
 - In *Customize*, deselecting a fragment that detection suggested adds its id to `selections.excluded`; selecting it again removes the id. Ids that are no longer in the registry are dropped with a notice.
 - *Customize* also asks *"Include workflows (slash commands)?"* (yes/no), preselecting the saved `selections.workflows` value (default yes). Turning workflows off on a re-run removes previously generated workflow files through the stale-file path.
+- When Copilot is among the selected agents, *Customize* asks whether to copy always-on rules into `.github/copilot-instructions.md` (Copilot inline mode), preselecting `selections.copilotInline` (default no). Greenfield and `--yes` paths set the flag only via `--copilot-inline` / `--no-copilot-inline`.
 - When `manifest.cliVersion` is a newer major or minor than the running CLI, `init` exits `1` with a message to run that version or newer, unless `--force` is passed. A same major.minor with an older patch only warns and continues. An invalid `cliVersion` warns and never blocks. The notice *"Set up with agentinit \<manifest\> · running \<cli\>"* is printed (and included in `--json` notices) whenever the versions differ.
 - When the manifest is valid JSON but fails the schema, and `cliVersion` is valid semver newer than the running CLI (major, minor, or patch), `init` exits `1` with the same upgrade message and version notice. It never suggests fixing or deleting the manifest. `--force` does not override this case: there are no readable selections to continue with, and nothing is written.
 
@@ -528,14 +531,14 @@ export default function Page() { /* useEffect(() => fetch('/api/posts')) */ }
 ### 5.1 Layered Output Model
 Most agents read `AGENTS.md` **and** their own files. To avoid loading the same rules twice:
 
-1. **Always-on core → `AGENTS.md` only.** Project commands, **Project conventions** (when detection found any; see below), the architecture summary (with a link to `ARCHITECTURE.md`), language rules, and other `scope: always` fragments, sorted by `order`, with a short table of contents. For JavaScript projects, the language rules name the module system (`ES modules` or `CommonJS`) via `{{moduleSystem}}` (§3.3, §4.4); TypeScript language fragments do not.
+1. **Always-on core → `AGENTS.md` only** (except Copilot opt-in inline mode below). Project commands, **Project conventions** (when detection found any; see below), the architecture summary (with a link to `ARCHITECTURE.md`), language rules, and other `scope: always` fragments, sorted by `order`, with a short table of contents. For JavaScript projects, the language rules name the module system (`ES modules` or `CommonJS`) via `{{moduleSystem}}` (§3.3, §4.4); TypeScript language fragments do not.
 
 **Project conventions** (v0.3; rendered from §3.3 detection, not registry fragments):
 - **Placement:** immediately after Project commands (omitted entirely when no fact was detected), heading `## Project conventions`, listed in Contents.
 - **Wording:** one registry-style directive bullet per detected fact (path aliases / import style, test location, lint and format tools). Lint bullets use the same package-manager command form as Project commands (`pnpm lint`, `npm run lint`, …).
 - **Budget:** the section body should stay ≤ **~120 tokens** (`ceil(characters / 4)`); when many path aliases exist, list the first three and say how many more.
 2. **Scoped fragments → each tool's native scoped format only.** Never copied into `AGENTS.md`.
-3. **Tool entry files reference `AGENTS.md`** instead of duplicating it.
+3. **Tool entry files reference `AGENTS.md`** instead of duplicating it — except **Copilot inline mode** (`selections.copilotInline: true`): `.github/copilot-instructions.md` then contains the same always-on core as `AGENTS.md` (including Project conventions; not a `project-domain` block), with a one-line note that the content is copied from `AGENTS.md`. The always-on token estimate still measures one agent's load (`AGENTS.md` only); the review card notes when inline mode is on. Exempt from the no-duplication check for that path.
 4. **Workflows → each tool's native slash-command format.**
 
 ### 5.2 Output Matrix
@@ -546,7 +549,7 @@ Most agents read `AGENTS.md` **and** their own files. To avoid loading the same 
 | **Cursor** | reads `AGENTS.md` | `.cursor/rules/agentinit-<id>.mdc` | `.cursor/skills/<id>/SKILL.md` (omitted when Claude Code is also selected) |
 | **Claude Code** | `CLAUDE.md` → `@AGENTS.md` | `.claude/rules/agentinit-<id>.md` | `.claude/skills/<id>/SKILL.md` |
 | **Windsurf** | reads `AGENTS.md` | `.windsurf/rules/agentinit-<id>.md` | `.windsurf/workflows/<id>.md` |
-| **GitHub Copilot** | `.github/copilot-instructions.md` → `AGENTS.md` | `.github/instructions/agentinit-<id>.instructions.md` | `.github/prompts/<id>.prompt.md` |
+| **GitHub Copilot** | `.github/copilot-instructions.md` → `AGENTS.md` (or inlined core when `copilotInline`) | `.github/instructions/agentinit-<id>.instructions.md` | `.github/prompts/<id>.prompt.md` |
 | **Architecture** | `ARCHITECTURE.md` (linked from `AGENTS.md`) | — | — |
 
 - **Rule files** use the `agentinit-` prefix and are fully managed.
@@ -556,7 +559,7 @@ Most agents read `AGENTS.md` **and** their own files. To avoid loading the same 
 
 | Scope | Cursor | Claude Code | Windsurf | Copilot |
 | :--- | :--- | :--- | :--- | :--- |
-| `always` | `AGENTS.md` | `AGENTS.md` (via `@AGENTS.md`) | `AGENTS.md` | `AGENTS.md` (via pointer) |
+| `always` | `AGENTS.md` | `AGENTS.md` (via `@AGENTS.md`) | `AGENTS.md` | `AGENTS.md` (via pointer, or inlined when `copilotInline`) |
 | `glob` | `.mdc` with `globs` | rule with `paths` | `trigger: glob` | `applyTo` and `description` |
 | `auto` | `.mdc` with `description`, no `globs` (agent decides) | rule with `paths` (glob fallback) | `trigger: model_decision` | `applyTo` and `description` |
 | `manual` | `.mdc` with no `globs` or `description` (`@`-mention) | skill with `disable-model-invocation: true` (`/id`) | `trigger: manual` (`@`-mention) | prompt file `agentinit-<id>.prompt.md` |
@@ -595,7 +598,7 @@ globs: src/app/**/*.ts,src/app/**/*.tsx
 ---
 ```
 
-**GitHub Copilot** — `.github/copilot-instructions.md` contains a managed block pointing to `AGENTS.md`. Scoped rules carry `description` and one quoted `applyTo` string. VS Code loads a file when `description` matches the task, and when `applyTo` matches a file being created or edited. GitHub.com path-specific instructions read `applyTo`. An `auto` rule whose globs do not render still writes `description` and omits `applyTo`. A `glob` rule with no rendered patterns is omitted. A workflow id `agentinit-<id>` together with a manual fragment `<id>` is a plan error: both would write `.github/prompts/agentinit-<id>.prompt.md`.
+**GitHub Copilot** — By default `.github/copilot-instructions.md` contains a managed block pointing to `AGENTS.md`. With opt-in inline mode (`--copilot-inline` or *Customize*), that block instead holds the same always-on core as `AGENTS.md` (for surfaces that ignore `AGENTS.md`; see §13 and `docs/compatibility.md`). Scoped rules carry `description` and one quoted `applyTo` string. VS Code loads a file when `description` matches the task, and when `applyTo` matches a file being created or edited. GitHub.com path-specific instructions read `applyTo`. An `auto` rule whose globs do not render still writes `description` and omits `applyTo`. A `glob` rule with no rendered patterns is omitted. A workflow id `agentinit-<id>` together with a manual fragment `<id>` is a plan error: both would write `.github/prompts/agentinit-<id>.prompt.md`.
 ```markdown
 ---
 description: React Server Components by default, strict client boundaries, and App Router data conventions.
@@ -649,7 +652,8 @@ Adopting or updating a block leaves every byte outside the markers unchanged. Ba
     "architecture": "feature-based",
     "agents": ["cursor", "claude", "windsurf", "copilot"],
     "excluded": [],
-    "workflows": true
+    "workflows": true,
+    "copilotInline": false
   },
   "fragments": { "nextjs-app-router": "1.0.0", "zustand": "1.0.0" },
   "files": {
@@ -661,6 +665,7 @@ Adopting or updating a block leaves every byte outside the markers unchanged. Ba
 ```
 - `selections.excluded` is a sorted list of unique kebab-case fragment ids the team intentionally left out of detection. Older manifests without the field still parse; the next write always includes `"excluded": []` (or the saved ids).
 - `selections.workflows` is a boolean (default `true`) controlling whether slash-command workflow files are planned. Older manifests without the field still parse; the next write always includes `"workflows": true` (or the saved value).
+- `selections.copilotInline` is a boolean (default `false`) controlling whether `.github/copilot-instructions.md` inlines the always-on core instead of a pointer. Older manifests without the field still parse; the next write always includes `"copilotInline": false` (or the saved value).
 - Hashes are computed on content with line endings normalized to LF, so Git's `autocrlf` doesn't make files look edited.
 - Manifest `files` keys are limited to agentinit-owned paths (the outputs in §5.2); a key for any other path is rejected. User-owned block keys (`AGENTS.md#project-domain`, §6.1) are never written; a hand-edited key is ignored on read.
 - **Forward compatibility (from 0.1.1):** unknown keys at the top level, in `selections`, and in each file entry are ignored for validation and preserved on rewrite (appended after known keys, values kept). Manifest changes in 0.x are additive and optional only. 0.1.0 readers remain strict and reject unknown keys; keep the strict window short by shipping tolerant readers promptly.
@@ -776,7 +781,7 @@ Item-level tasks are T77–T93 in [`docs/tasks/README.md`](tasks/README.md); wor
 - [x] `/agentinit-customize` workflow (Pillar 5) writing into a user-owned `project-domain` block that `doctor` never reports as edited.
 - [x] **Project conventions** (new for 0.3): path aliases, test location, lint and format tools, and import style, found by static analysis and rendered as a short always-on section of `AGENTS.md`.
 - [x] **`doctor` for CI** (new for 0.3): GitHub annotations (`--format github`), `--strict` (warnings fail), and a warning when fragment versions changed since the manifest was written. SARIF and a separate GitHub Action are not planned.
-- [ ] Opt-in inline mode for Copilot surfaces that ignore `AGENTS.md`.
+- [x] Opt-in inline mode for Copilot surfaces that ignore `AGENTS.md`.
 - [x] Unpinned CI keeps passing on upgrade: an output that is new in a newer CLI is a `missing` **warning** while CLI versions differ (§6.5).
 
 ### v0.4 — Breadth
@@ -904,7 +909,7 @@ There is no telemetry, so every metric uses public signals. Targets are for the 
 
 ## 13. Known Limitations (v0.1)
 
-- **Copilot surfaces that ignore `AGENTS.md`** (e.g., some JetBrains features) only see the pointer in `copilot-instructions.md`. An opt-in inline mode is planned for v0.3.
+- **Copilot surfaces that ignore `AGENTS.md`** (e.g., JetBrains / Visual Studio / GitHub.com Chat — see `docs/compatibility.md`) only see `.github/copilot-instructions.md`. Opt-in with `init --copilot-inline` (or *Customize* when Copilot is selected) to copy the always-on core into that file.
 - **Glob-scoped rules in Claude Code** may not load when a new file is being created. Claude has no description-based rule activation, so `auto` falls back to globs there.
 - **Copilot on GitHub.com** reads `applyTo` on path-specific instructions, so those rules may not load when a new file is being created. VS Code loads the same file when `description` matches the task.
 - **Monorepos** are detected but not compiled; users run the CLI inside one package.

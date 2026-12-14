@@ -13,7 +13,7 @@ These modules turn data into data. They are snapshot-tested and must produce ide
 - ALWAYS produce deterministic output: sort by `order` then `id` (fragments) or by path (file ops); no timestamps or CLI versions in generated content; end files with exactly one `\n`.
 - ALWAYS emit POSIX paths relative to the project root in `FileOp.path`.
 - Target adapters are independent: NEVER import one adapter from another; shared helpers go in `src/plan/`.
-- ALWAYS-on content goes only into `AGENTS.md` (PRD §5.1); agent adapters NEVER duplicate it.
+- ALWAYS-on content goes only into `AGENTS.md` (PRD §5.1), except Copilot opt-in inline mode which copies the same core into `.github/copilot-instructions.md`; other agent adapters NEVER duplicate it.
 - Managed-block ops carry `blockId` + inner content only; markers are added by `src/io/`.
 - Serialize frontmatter exactly as each agent expects (PRD §5.3–§5.4), and round-trip test it with `yaml.parse`.
 
