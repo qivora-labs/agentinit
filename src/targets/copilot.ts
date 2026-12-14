@@ -36,7 +36,9 @@ export const copilotAdapter: TargetAdapter = (ctx) => {
 
 function copilotInstructionsOp(ctx: TargetContext): FileOp {
   const content = ctx.copilotInline
-    ? renderCopilotInlineDocument(buildCoreSections(ctx))
+    ? renderCopilotInlineDocument(
+        buildCoreSections(ctx, { architectureHref: '../ARCHITECTURE.md' }),
+      )
     : document(POINTER);
   return {
     path: '.github/copilot-instructions.md',

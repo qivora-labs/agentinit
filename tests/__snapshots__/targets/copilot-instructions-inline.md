@@ -22,7 +22,7 @@ Copied from `AGENTS.md`. Scoped rules stay in `.github/instructions/`.
 
 Controllers call services, and services call the data layer.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the folder map and conventions for new code.
+See [ARCHITECTURE.md](../ARCHITECTURE.md) for the folder map and conventions for new code.
 
 ## TypeScript strict
 

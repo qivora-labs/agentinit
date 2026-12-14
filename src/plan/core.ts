@@ -22,8 +22,13 @@ const COPILOT_INLINE_NOTE =
 /**
  * Always-on sections shared by `AGENTS.md` and Copilot inline mode (PRD §5.1).
  * Does not include a user-owned `project-domain` block (planner never emits it).
+ * `architectureHref` is relative to the output file (root for `AGENTS.md`,
+ * `../ARCHITECTURE.md` for `.github/copilot-instructions.md`).
  */
-export function buildCoreSections(ctx: TargetContext): CoreSection[] {
+export function buildCoreSections(
+  ctx: TargetContext,
+  options?: { readonly architectureHref?: string },
+): CoreSection[] {
   const sections: CoreSection[] = [];
   const commands = projectCommands(ctx.profile.mode, ctx.placeholders);
   if (commands !== undefined) {
@@ -39,7 +44,10 @@ export function buildCoreSections(ctx: TargetContext): CoreSection[] {
   }
   sections.push({
     title: 'Architecture',
-    body: architectureSection(architectureFragment(ctx)),
+    body: architectureSection(
+      architectureFragment(ctx),
+      options?.architectureHref ?? 'ARCHITECTURE.md',
+    ),
   });
   for (const fragment of nonArchitectureAlways(ctx)) {
     const body = fragment.body.trim();
@@ -68,12 +76,12 @@ export function renderCopilotInlineDocument(sections: readonly CoreSection[]): s
   });
 }
 
-function architectureSection(fragment: RenderedFragment): string {
+function architectureSection(fragment: RenderedFragment, href: string): string {
   const summary = getSections(fragment.body).get('Summary')?.trim() ?? '';
   if (summary.length === 0) {
     throw new AgentInitError(`Fragment "${fragment.id}" is missing a "## Summary" section.`);
   }
-  return `${summary}\n\nSee [ARCHITECTURE.md](ARCHITECTURE.md) for the folder map and conventions for new code.`;
+  return `${summary}\n\nSee [ARCHITECTURE.md](${href}) for the folder map and conventions for new code.`;
 }
 
 /**

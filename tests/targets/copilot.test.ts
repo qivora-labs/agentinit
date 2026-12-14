@@ -439,6 +439,7 @@ describe('copilotAdapter', () => {
     expect(text).toContain('## Project conventions');
     expect(text).toContain('- [Project conventions](#project-conventions)');
     expect(text).toContain('## Architecture');
+    expect(text).toContain('[ARCHITECTURE.md](../ARCHITECTURE.md)');
     expect(text).toContain('## TypeScript strict');
     expect(text).not.toContain('Follow `AGENTS.md` at the repository root.');
     expect(text).not.toContain('project-domain');

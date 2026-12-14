@@ -113,6 +113,7 @@ describe('init', () => {
     expect(on.code).toBe(0);
     const inline = await readFile(path.join(dir, '.github/copilot-instructions.md'), 'utf8');
     expect(inline).toContain('Copied from `AGENTS.md`');
+    expect(inline).toContain('[ARCHITECTURE.md](../ARCHITECTURE.md)');
     const manifestOn = JSON.parse(
       await readFile(path.join(dir, '.agentinit/manifest.json'), 'utf8'),
     ) as { selections: { copilotInline: boolean } };
