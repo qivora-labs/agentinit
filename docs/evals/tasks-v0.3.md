@@ -76,7 +76,9 @@ export default defineConfig({
 });
 ```
 
-### Seed sources (alias-dominant + colocated tests)
+### Seed sources (colocated tests; no cross-folder import examples)
+
+Seeds deliberately avoid `@/` and `../` cross-folder imports so agents cannot copy an import style from existing code. `tsconfig` still declares `@/*`, so detection emits the softer alias bullet (“when it fits”). Colocated `*.test.ts` files remain so detection finds `testLocation: colocated`.
 
 `src/lib/math.ts`:
 
@@ -91,7 +93,7 @@ export function add(a: number, b: number): number {
 ```ts
 import { describe, expect, it } from 'vitest';
 
-import { add } from '@/lib/math';
+import { add } from './math';
 
 describe('add', () => {
   it('sums two numbers', () => {
@@ -103,10 +105,9 @@ describe('add', () => {
 `src/utils/label.ts`:
 
 ```ts
-import { add } from '@/lib/math';
-
-export function labeledSum(a: number, b: number): string {
-  return `sum=${String(add(a, b))}`;
+/** Formats a numeric value for display. Standalone — no cross-folder imports. */
+export function formatLabel(value: number): string {
+  return `value=${String(value)}`;
 }
 ```
 
@@ -115,11 +116,11 @@ export function labeledSum(a: number, b: number): string {
 ```ts
 import { describe, expect, it } from 'vitest';
 
-import { labeledSum } from '@/utils/label';
+import { formatLabel } from './label';
 
-describe('labeledSum', () => {
-  it('formats the sum', () => {
-    expect(labeledSum(2, 3)).toBe('sum=5');
+describe('formatLabel', () => {
+  it('formats the value', () => {
+    expect(formatLabel(5)).toBe('value=5');
   });
 });
 ```
@@ -127,10 +128,11 @@ describe('labeledSum', () => {
 `src/index.ts`:
 
 ```ts
-export { add } from '@/lib/math';
-export { labeledSum } from '@/utils/label';
+/** Package entry. Import units from their folders directly. */
+export {};
 ```
 
+`vitest.config.ts` maps `@` → `./src` so the suite can resolve alias imports agents add (without forcing every run to patch Vitest).
 Then:
 
 ```bash
@@ -205,11 +207,12 @@ Use the project's test runner and conventions for where tests live.
 ```text
 Add src/utils/title-case.ts exporting titleCase(input: string): string that capitalizes the first letter of each whitespace-separated word (ASCII letters only is fine).
 
-When you are done, follow whatever finish / quality steps this repository already documents.
+Implement the helper and stop when the change is complete. Do not ask clarifying questions.
 ```
 
 **Items:** V3
 
+Note: the prompt does **not** name lint or “finish steps.” With-conventions agents should still pick up `ALWAYS run pnpm lint … before finishing` from the Project conventions section; without-conventions agents should not be steered by this prompt.
 ---
 
 ### C4 — Feature slice
@@ -224,11 +227,10 @@ Add a small percent helper:
 - Tests for both units covering zero, normal, and edge cases you think matter.
 - Export both from src/index.ts.
 
-Follow this repository's documented conventions for imports, test placement, and finishing the change.
+Follow this repository's documented conventions for imports and test placement.
 ```
 
 **Items:** V1, V2, V3
-
 ---
 
 ## Customize fixture
