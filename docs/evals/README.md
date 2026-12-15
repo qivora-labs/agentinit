@@ -14,10 +14,21 @@ v0.1 used Cursor Task stand-ins. Claude Code was not installed on the eval host.
 
 v0.2 keeps Cursor Task stand-ins. The Claude Code seat uses a second Cursor composer model when Claude API tokens are unavailable (recorded in [results-v0.2.md](./results-v0.2.md)). Future minors should restore a real Claude (or other second-product) seat when credentials allow.
 
-| Agent label | v0.1 runner | v0.2 runner |
+| Agent label | v0.1 runner | v0.2 runner | v0.3 runner |
+| :--- | :--- | :--- | :--- |
+| Cursor | Cursor Task (`generalPurpose`) · `composer-2.5-fast` | same | Cursor Task (`generalPurpose`); record model id in [results-v0.3.md](./results-v0.3.md) |
+| Claude | Cursor Task (`generalPurpose`) · `claude-sonnet-5-5-high` | Cursor Task (`generalPurpose`) · `composer-2.5` (Claude stand-in) | Cursor Task (`generalPurpose`) · real Claude model (see results) |
+
+## 0.3 content gate (conventions + customize)
+
+0.3 does **not** re-run the full five-task language matrix. It evaluates the two content changes that reach every project:
+
+| Focus | Materials | Results |
 | :--- | :--- | :--- |
-| Cursor | Cursor Task (`generalPurpose`) · `composer-2.5-fast` | same |
-| Claude | Cursor Task (`generalPurpose`) · `claude-sonnet-5-5-high` | Cursor Task (`generalPurpose`) · `composer-2.5` (Claude stand-in) |
+| Project conventions section (T87) | [tasks-v0.3.md](./tasks-v0.3.md) · [checklist-v0.3.md](./checklist-v0.3.md) | [results-v0.3.md](./results-v0.3.md) |
+| `/agentinit-customize` (T85) | same | same |
+
+Commit the v0.3 checklist **before** runs. Conventions pass if ≥ 3 of 4 tasks reduce violations (`total_with < total_without`). Customize passes if both agents ask before writing, stay in `project-domain` markers, and stay under budget. Overall go requires both gates.
 
 ## Language cells
 
