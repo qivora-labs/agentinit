@@ -26,3 +26,15 @@ Each row is one criterion from PRD §8.1. Automated rows name the test that prov
 | Exits 0 on a freshly initialized project and 2 after adding a supported package to `package.json`. | `tests/e2e/doctor.test.ts` — Exits 0 on a freshly initialized project and 2 after adding a supported package to package.json | automated |
 | Never modifies any file. | `tests/e2e/doctor.test.ts` — Never modifies any file | automated |
 | Time from `npx @agentinit/cli` to written files on an existing project is under 60 seconds, excluding download time. | — | manual |
+
+# v0.3 acceptance map
+
+Lifecycle, team fragments, customization, conventions, Copilot inline, and CI `doctor` (PRD §7 / §8.1). Rows name the test that proves the combined behavior.
+
+| Criterion | Test | Result |
+| :--- | :--- | :--- |
+| `init` → `remove` a library → `add` it → `update`, with `doctor` clean after each step. | `tests/e2e/lifecycle-0.3.test.ts` — keeps doctor clean across init → remove → add → update | automated |
+| A team fragment that replaces a bundled id works with `add` / `remove` of that team id. | `tests/e2e/lifecycle-0.3.test.ts` — replaces a bundled id with a team fragment, then supports remove and add | automated |
+| A hand-written `project-domain` block survives `update`, `add`, `remove`, and `remove --all`. | `tests/e2e/lifecycle-0.3.test.ts` — keeps a hand-written project-domain block across update, add, remove, and remove --all | automated |
+| Copilot inline mode includes the Project conventions section from `AGENTS.md`. | `tests/e2e/lifecycle-0.3.test.ts` — inlines Copilot core with the Project conventions section | automated |
+| An older-release (0.2-era) manifest: `doctor` exits `0` with warnings only (`missing` for new outputs, `rules-update` for conventions drift, `fragment-update`); `doctor --strict` exits `2`. | `tests/e2e/lifecycle-0.3.test.ts` — warns only on an older-release manifest and fails under --strict | automated |

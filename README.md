@@ -57,7 +57,7 @@ Claude Code     7 files  .claude/
 Windsurf        6 files  .windsurf/
 GitHub Copilot  7 files  .github/
 Shared          AGENTS.md  ARCHITECTURE.md
-Context cost  ~854 tokens loaded in every chat (budget 1,500)
+Context cost  ~893 tokens loaded in every chat (budget 1,500)
 Architecture confidence is 0.625, below 0.7. Using Flat / Minimal.
 Next steps
 1.  Review the changes  git diff
@@ -110,7 +110,7 @@ Piped or CI output (and `--dry-run`) keeps the full file tree. New files are lis
 ├── AGENTS.md (created)
 ├── ARCHITECTURE.md (created)
 └── CLAUDE.md (created)
-Always-on tokens: 854
+Always-on tokens: 893
 Architecture confidence is 0.625, below 0.7. Using Flat / Minimal.
 ```
 
@@ -202,7 +202,18 @@ npx @agentinit/cli add zustand     # add fragments to the saved selection
 
 **Exit codes:** `0` success · `1` error · `2` `doctor` found issues · `130` cancelled.
 
-`remove --all` undoes an init. It deletes every generated file and managed block plus the manifest. Hand-edited files are kept and reported (interactive mode asks; `--force` backs them up and deletes them), and `.agentinit/backups/` is kept if it holds anything. `remove <id...>` drops framework/library fragments from the selection, adds them to `excluded`, and regenerates so their outputs leave through the stale-file path; unknown ids get suggestions, non-selected ids are reported, and removing an id another selected fragment still `requires` exits `1` unless those dependents are removed in the same command. `update` re-syncs an initialized project without prompting and lists fragment version changes; without a manifest it exits `1` with the same "Not initialized" hint as `remove`. `add <id...>` adds framework/library fragments to the saved selection (and clears them from `excluded`) then regenerates; unknown ids get suggestions, and out-of-range or missing packages exit `1` unless `--force`.
+### Lifecycle
+
+After the first `init`, keep rules in sync without re-running the wizard:
+
+| Command | What it does |
+| :--- | :--- |
+| `update` | Re-sync an initialized project (same as `init --yes` with a manifest). Never prompts; lists fragment version changes. Prints **Already up to date** when nothing changed. |
+| `add <id...>` | Add framework/library fragments to the saved selection (and clear them from `excluded`), then regenerate. Unknown ids get suggestions; out-of-range or missing packages exit `1` unless `--force`. |
+| `remove <id...>` | Drop framework/library fragments from the selection, add them to `excluded`, and regenerate so their outputs leave. Unknown ids get suggestions; non-selected ids are reported; removing an id another selected fragment still `requires` exits `1` unless those dependents are removed in the same command. |
+| `remove --all` | Undo an init: delete every generated file and managed block plus the manifest. Hand-edited files are kept and reported (interactive mode asks; `--force` backs them up and deletes them); `.agentinit/backups/` is kept if it holds anything. |
+
+Without a manifest, `update`, `add`, and `remove` exit `1` with a "Not initialized" hint. Prefer `update` after a CLI upgrade; use `add` / `remove <id>` when the stack changes without a full re-init.
 
 ### Leaving out a fragment
 
@@ -212,16 +223,26 @@ Detected a library you don't want rules for? Run `remove <id>`, or run `init`, c
 
 Add project-local rules under `.agentinit/fragments/<id>.md` (flat layout; `category` comes from frontmatter). They use the same frontmatter schema as bundled registry fragments (`sources` / `verifiedAt` optional), compile to every selected agent, and appear in `list` with a `source` of `team` or `replaces bundled`. A team framework/library fragment without `detect` is selected automatically; ones with `detect` follow the usual package/file matching. Invalid team files make write commands exit `1`; `doctor` reports `team-fragment-invalid` and still runs the other checks on the valid ones. Edit a team fragment and re-run `init` or `update` when `doctor` reports `outdated`.
 
+Keep company- or product-specific rules as team fragments. Propose a registry PR when the guidance would help other public projects (see [CONTRIBUTING.md](CONTRIBUTING.md#team-fragment-vs-upstream)).
+
+### Customize with your agent
+
+`/agentinit-customize` is a slash-command workflow (Claude, Cursor, Windsurf, Copilot) that interviews you about the business domain and writes short rules into a user-owned `project-domain` block in `AGENTS.md`. The CLI never calls an LLM; your agent does the interview. agentinit leaves that block alone on `init`, `update`, `add`, and `remove` (including `remove --all`), and `doctor` never reports it as `edited`. Skip workflow files with `--no-workflows` if you do not want the command installed.
+
+### Copilot inline mode
+
+Some Copilot surfaces (JetBrains, Visual Studio, GitHub.com Chat) only read `.github/copilot-instructions.md`, not `AGENTS.md`. Pass `init --copilot-inline` (or enable it under *Customize* when Copilot is selected) to copy the always-on core — including Project conventions — into that file, with a note that it is copied from `AGENTS.md`. A `project-domain` block is not copied. Use `--no-copilot-inline` to restore the short pointer.
+
 ### `doctor` in CI
 
-`doctor` checks the manifest, managed files, detected packages, package versions, token budget, and legacy rule files. It never writes.
+`doctor` checks the manifest, managed files, detected packages, package versions, fragment versions, token budget, and legacy rule files. It never writes.
 
 Each issue is an **error** or a **warning**. Only errors exit `2` by default; pass `--strict` to fail on warnings too:
 
 | Severity | Exit | Issues |
 | :--- | :---: | :--- |
 | Error | `2` | No manifest; invalid team fragment (`team-fragment-invalid`); a generated file or block that is missing, edited, outdated, unmanaged, or stale; a detected fragment that isn't selected or excluded (when CLI versions match); a selected fragment whose package was removed or whose version left the fragment's range |
-| Warning | `0` (or `2` with `--strict`) | Generated rules that differ because another CLI version wrote them (`rules-update`); a matching fragment not selected under a different CLI version (`unselected`); legacy `.cursorrules` / `.windsurfrules` still present; always-on content over the 1,500-token budget |
+| Warning | `0` (or `2` with `--strict`) | Generated rules that differ because another CLI version wrote them (`rules-update`); a matching fragment not selected under a different CLI version (`unselected`); a planned file/block new in a newer CLI and not generated yet (`missing`); a registry fragment newer than the manifest (`fragment-update`); legacy `.cursorrules` / `.windsurfrules` still present; always-on content over the 1,500-token budget |
 
 ```text
 Legacy files
@@ -231,7 +252,7 @@ Legacy files
 
 `doctor --json` adds `severity` to each issue (including `team-fragment-invalid`), and `ok` is `true` when there are no errors (or, with `--strict`, when there are no issues at all).
 
-Use `--format github` in GitHub Actions so each issue becomes a file annotation (`::error` / `::warning`), then the usual plain-text summary. Do not combine it with `--json`.
+Use `--format github` in GitHub Actions so each issue becomes a file annotation (`::error` / `::warning`), then the usual plain-text summary. Do not combine it with `--json`. Pair with `--strict` when warnings should fail the job.
 
 ```yaml
 # .github/workflows/agentinit-doctor.yml
@@ -248,10 +269,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npx --yes @agentinit/cli@0.3.0 doctor --format github
+      - run: npx --yes @agentinit/cli@0.3.0 doctor --format github --strict
 ```
 
-**Pin the version in CI** for reproducible checks. `--format github` and `--strict` need 0.3.0 or newer. From 0.1.1, an unpinned `npx @agentinit/cli doctor` warns (`rules-update`) instead of failing when a newer release generates different rule text than your committed files. From 0.2, new package coverage under a different CLI version also warns (`unselected`) until you re-run `init` or exclude the fragment. Pinning is still recommended so CI and local runs use the same CLI. To upgrade, run `npx @agentinit/cli@<new version> init` locally, commit the result, and bump the pin in the same pull request.
+**Pin the version in CI** for reproducible checks. `--format github` and `--strict` need 0.3.0 or newer. From 0.1.1, an unpinned `npx @agentinit/cli doctor` warns (`rules-update`) instead of failing when a newer release generates different rule text than your committed files. From 0.2, new package coverage under a different CLI version also warns (`unselected`) until you re-run `init` or exclude the fragment. From 0.3, outputs that are new in a newer CLI (for example `/agentinit-customize` workflow files) warn as `missing` while CLI versions differ, and `fragment-update` warns when a pinned fragment version is behind the registry. Pinning is still recommended so CI and local runs use the same CLI. To upgrade, run `npx @agentinit/cli@<new version> update` (or `init`) locally, commit the result, and bump the pin in the same pull request.
 
 If you'd rather have Dependabot or Renovate propose upgrades, add the CLI as a dev dependency and run that copy instead: `npm install --save-dev @agentinit/cli`, then `npx --no agentinit doctor` in the workflow, after installing dependencies. `--no` stops npx from downloading the unrelated unscoped `agentinit` package when the local copy is missing.
 
@@ -281,8 +302,8 @@ Supported with base rules. agentinit skips framework-specific library fragments 
 **JavaScript-only projects?**  
 Supported. Detection picks `javascript`, or `javascript-jsdoc` when `checkJs` is on. Scoped globs use `.js` / `.jsx`; language rules state CommonJS or ES modules.
 
-**Copilot surfaces that ignore `AGENTS.md`?**  
-Some Copilot surfaces (JetBrains, Visual Studio, GitHub.com Chat) only read `.github/copilot-instructions.md`, not `AGENTS.md`. Use `init --copilot-inline` (or *Customize* when Copilot is selected) to copy the always-on core into that file.
+**Copilot surfaces that ignore `AGENTS.md`?**
+See [Copilot inline mode](#copilot-inline-mode).
 
 ## Report a problem
 

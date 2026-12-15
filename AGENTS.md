@@ -59,6 +59,7 @@ Always-on rules for this project. Scoped rules and workflows stay in each agent'
 ## Contents
 
 - [Project commands](#project-commands)
+- [Project conventions](#project-conventions)
 - [Architecture](#architecture)
 - [TypeScript Strict](#typescript-strict)
 
@@ -69,6 +70,12 @@ Always-on rules for this project. Scoped rules and workflows stay in each agent'
 - `pnpm lint`
 - `pnpm test`
 - `pnpm typecheck`
+
+## Project conventions
+
+- **PREFER** relative imports across folders over path aliases.
+- **ALWAYS** put tests in a dedicated `tests/`, `test/`, or `__tests__/` folder, not next to sources.
+- **ALWAYS** run `pnpm lint` (ESLint) before finishing.
 
 ## Architecture
 

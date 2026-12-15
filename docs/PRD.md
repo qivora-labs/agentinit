@@ -907,11 +907,14 @@ There is no telemetry, so every metric uses public signals. Targets are for the 
 
 ---
 
-## 13. Known Limitations (v0.1)
+## 13. Known Limitations (v0.3)
 
-- **Copilot surfaces that ignore `AGENTS.md`** (e.g., JetBrains / Visual Studio / GitHub.com Chat — see `docs/compatibility.md`) only see `.github/copilot-instructions.md`. Opt-in with `init --copilot-inline` (or *Customize* when Copilot is selected) to copy the always-on core into that file.
+- **Copilot surfaces that ignore `AGENTS.md`** (e.g., JetBrains / Visual Studio / GitHub.com Chat — see `docs/compatibility.md`) only see `.github/copilot-instructions.md`. Opt-in with `init --copilot-inline` (or *Customize* when Copilot is selected) to copy the always-on core (including Project conventions) into that file. A `project-domain` block is not copied.
 - **Glob-scoped rules in Claude Code** may not load when a new file is being created. Claude has no description-based rule activation, so `auto` falls back to globs there.
 - **Copilot on GitHub.com** reads `applyTo` on path-specific instructions, so those rules may not load when a new file is being created. VS Code loads the same file when `description` matches the task.
 - **Monorepos** are detected but not compiled; users run the CLI inside one package.
 - **Legacy files** (`.cursorrules`, `.windsurfrules`) are left untouched and keep loading alongside the new rules.
 - **Greenfield mode** can't run with `--yes`.
+- **Team fragments** are flat files under `.agentinit/fragments/` only (no nested folders or remote registries). A team id that matches a bundled fragment replaces it for that project.
+- **Project conventions** come from static analysis (aliases, tests, lint/format). They are not editable fragments; tune detection or wait for a later release if a fact is wrong.
+- **`/agentinit-customize`** writes only into the user-owned `project-domain` block via the user's agent; the CLI never calls an LLM.
