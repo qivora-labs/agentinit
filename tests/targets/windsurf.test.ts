@@ -344,9 +344,8 @@ describe('windsurfAdapter', () => {
       ],
       [workflowFragment({ id: 'new-feature', name: 'New feature', order: 50, body: 'WORKFLOW' })],
     );
-    expect(
-      buildPlan(profile({ agents: ['windsurf', 'claude'] }), selection).ops.map((op) => op.path),
-    ).toEqual([
+    const plan = buildPlan(profile({ agents: ['windsurf', 'claude'] }), selection);
+    expect(plan.ops.map((op) => op.path)).toEqual([
       '.claude/rules/agentinit-app-router.md',
       '.claude/skills/new-feature/SKILL.md',
       '.windsurf/rules/agentinit-app-router.md',
@@ -354,5 +353,8 @@ describe('windsurfAdapter', () => {
       'ARCHITECTURE.md',
       'CLAUDE.md',
     ]);
+    const skill = plan.ops.find((op) => op.path === '.claude/skills/new-feature/SKILL.md');
+    expect(skill?.content).toContain('disable-model-invocation: true');
+    expect(skill?.content).toContain('triggers:\n  - user');
   });
 });

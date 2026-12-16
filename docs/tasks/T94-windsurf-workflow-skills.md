@@ -95,3 +95,4 @@ cp -r tests/fixtures/next15-src /tmp/ai-t94 && node dist/cli.js init --yes --age
 - T95 has not landed. Copilot still writes prompt files, which Devin does not import as skills. After T95 writes `.github/skills/`, Windsurf should also skip skills when Copilot is selected.
 - Unpinned `doctor` warns (does not error) on leftover `.windsurf/workflows/` when `manifest.cliVersion` differs from the running CLI.
 - Windsurf documented minimum raised to 3.9.19 because workflows now require Devin Local skills.
+- **Bugbot follow-up (2026-12-16):** when Windsurf skips skills, Devin Local loads `.claude/skills/`. Local/CLI frontmatter lists `triggers` (default `[user, model]`) and does not list `disable-model-invocation`. Claude workflow and manual skills now also set `triggers: [user]`. Claude Code ignores unrecognized frontmatter fields.

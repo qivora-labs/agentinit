@@ -32,19 +32,19 @@ backups/
       "sha256": "9af400564da84b363900619664a1ae6a584af15764ff971831bd65f3a4293e0a"
     },
     ".claude/skills/agentinit-customize/SKILL.md": {
-      "sha256": "fde4b3ceadacccc758166923d74064b12069667808604c1814dece88ec608053"
+      "sha256": "19e368bedacece517de6ca642433ec79ee6109552fd7550c239f0d4e2fa6b8e2"
     },
     ".claude/skills/new-feature/SKILL.md": {
-      "sha256": "2c1b764058cd8e4cdbd1cce7c713116addd846fedca5047ebe146b5d7ffb0e7e"
+      "sha256": "b222cce301b4a649237c77976c06202c54521e2e4b186e789f098d5b4fe2716c"
     },
     ".claude/skills/refactor/SKILL.md": {
-      "sha256": "0942b08a3ced6c20ebd8ada7efb39674861bed31de67d078d95b82f800239540"
+      "sha256": "45c1da1f7fa2640f0cc0428033a289d08ceecb99203a069b5661da10f9bf30f3"
     },
     ".claude/skills/review-arch/SKILL.md": {
-      "sha256": "ad442d4b066318ed1668a87c6bfd71b7315946abeb140c2f30cbc9bde5ff8907"
+      "sha256": "171a074a7e7db8aaa2b4c8bc8f0015eaa9b874974323bd640a7d1fc83475bbb8"
     },
     ".claude/skills/write-tests/SKILL.md": {
-      "sha256": "fcbfd30a6a42dfe42697743f8f4312dc4f6367407d5233b928e65ea6e77d84f3"
+      "sha256": "34c08e797b2a1ddeeb2886a58265b511d13556fcfefe1ed1f6b15702ed2c5aca"
     },
     ".cursor/rules/agentinit-nextjs-app-router.mdc": {
       "sha256": "9c1d12fa4f2357c1cc4a229714187e7a2fe66ceb3eabf40a11b44a82c49fdd87"
@@ -132,6 +132,8 @@ export default function Page() {
 name: agentinit-customize
 description: Interview about the business domain and write short rules into AGENTS.md.
 disable-model-invocation: true
+triggers:
+  - user
 ---
 
 ## Purpose
@@ -178,6 +180,8 @@ name: new-feature
 description: Plan a feature, wait for confirmation, then implement it and run the project checks.
 argument-hint: <feature-name> <short description>
 disable-model-invocation: true
+triggers:
+  - user
 ---
 
 ## Purpose
@@ -208,6 +212,8 @@ name: refactor
 description: Pin current behavior with tests, then change structure in small steps.
 argument-hint: <target> <goal>
 disable-model-invocation: true
+triggers:
+  - user
 ---
 
 ## Purpose
@@ -238,6 +244,8 @@ name: review-arch
 description: Read-only review of boundaries, dependency direction, naming, and active rules.
 argument-hint: "[path]"
 disable-model-invocation: true
+triggers:
+  - user
 ---
 
 ## Purpose
@@ -266,6 +274,8 @@ name: write-tests
 description: Cover a target's observable behavior with the active test library.
 argument-hint: <target>
 disable-model-invocation: true
+triggers:
+  - user
 ---
 
 ## Purpose

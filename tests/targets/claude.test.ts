@@ -209,19 +209,21 @@ describe('claudeAdapter', () => {
     expect(content(empty, 'CLAUDE.md')).not.toContain('AUTO_RULE');
   });
 
-  it('sets disable-model-invocation on manual rules and workflows', () => {
+  it('sets slash-only frontmatter on manual rules and workflows', () => {
     const manual = content(ops, '.claude/skills/agentinit-review/SKILL.md');
     const workflow = content(ops, '.claude/skills/new-feature/SKILL.md');
     expect(parseYaml(frontmatter(manual))).toEqual({
       name: 'review',
       description: 'Manual only when mentioned.',
       'disable-model-invocation': true,
+      triggers: ['user'],
     });
     expect(parseYaml(frontmatter(workflow))).toEqual({
       name: 'new-feature',
       description: 'A workflow.',
       'argument-hint': '<feature-name>',
       'disable-model-invocation': true,
+      triggers: ['user'],
     });
   });
 
@@ -313,6 +315,7 @@ describe('claudeAdapter', () => {
       name: 'review-arch',
       description: 'A workflow.',
       'disable-model-invocation': true,
+      triggers: ['user'],
     });
   });
 

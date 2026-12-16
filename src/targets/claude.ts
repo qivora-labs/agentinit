@@ -11,7 +11,10 @@ const SCOPED_RULES_NOTE = 'Scoped rules live in `.claude/rules/`.';
  * a glob or auto fragment whose rendered glob list is empty is omitted.
  * `paths` is a YAML list of double-quoted patterns: a leading `*` is an alias.
  * Skills set `disable-model-invocation` so they run only when the user invokes
- * them. Markers are added by the IO layer.
+ * them. They also set `triggers: [user]`: Devin Local imports `.claude/skills/`
+ * and Local/CLI docs name that key for slash-only invocation (Windsurf skips
+ * its own skills when Claude Code is selected). Claude Code ignores unknown
+ * frontmatter fields. Markers are added by the IO layer.
  */
 export const claudeAdapter: TargetAdapter = (ctx) => {
   const ops: FileOp[] = [claudeMdOp()];
@@ -50,7 +53,7 @@ function manualSkillOp(fragment: RenderedFragment): FileOp {
   const lines = [
     `name: ${yamlScalar(fragment.id)}`,
     `description: ${yamlScalar(fragment.description)}`,
-    'disable-model-invocation: true',
+    ...slashOnlyFrontmatter(),
   ];
   return fileOp(
     `.claude/skills/agentinit-${fragment.id}/SKILL.md`,
@@ -63,8 +66,13 @@ function workflowSkillOp(workflow: RenderedWorkflow): FileOp {
   if (workflow.argumentHint !== undefined) {
     lines.push(`argument-hint: ${yamlScalar(workflow.argumentHint)}`);
   }
-  lines.push('disable-model-invocation: true');
+  lines.push(...slashOnlyFrontmatter());
   return fileOp(`.claude/skills/${workflow.id}/SKILL.md`, document(frontmatter(lines), workflow.body));
+}
+
+/** Claude slash-only key, plus Devin Local's documented `triggers` list. */
+function slashOnlyFrontmatter(): readonly string[] {
+  return ['disable-model-invocation: true', 'triggers:', '  - user'];
 }
 
 function fileOp(path: string, content: string): FileOp {

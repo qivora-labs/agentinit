@@ -17,8 +17,9 @@ const RULE_CHAR_LIMIT = 12_000;
  * plan error. Workflows are skills under `.devin/skills/` (Devin Local).
  * When Claude Code is also selected, Devin Local loads the same skills from
  * `.claude/skills/`, so this adapter emits no workflow files in that case
- * (PRD §5.2). Slash-only invocation uses both `disable-model-invocation`
- * (Cloud) and `triggers: [user]` (Devin Local / CLI).
+ * (PRD §5.2). Those Claude skills also carry `triggers: [user]`. Slash-only
+ * invocation uses both `disable-model-invocation` (Cloud) and
+ * `triggers: [user]` (Devin Local / CLI).
  */
 export const windsurfAdapter: TargetAdapter = (ctx) => {
   const ops: FileOp[] = [];
