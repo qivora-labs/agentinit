@@ -111,7 +111,7 @@ Size: **S** ≈ under 1 hour of agent work · **M** ≈ 1–3 hours · **L** ≈
 | [T89](T89-doctor-fragment-update.md) | `doctor` reports newer fragment versions | M17 | T78 | S | done |
 | [T90](T90-copilot-inline.md) | Copilot inline mode | M18 | — | M | done |
 | [T91](T91-lifecycle-fixtures-docs.md) | 0.3 fixtures, acceptance tests, and docs | M19 | T78–T80, T82, T85, T87–T90 | M | done |
-| [T92](T92-effectiveness-eval-0-3.md) | Effectiveness eval: conventions and customize | M19 | T85, T87 | M | todo |
+| [T92](T92-effectiveness-eval-0-3.md) | Effectiveness eval: conventions and customize | M19 | T85, T87 | M | done |
 | [T93](T93-release-gate-0-3.md) | 0.3 release gate | M19 | T91, T92 | M | todo |
 
 **M14 — Lifecycle commands** comes from PRD §6.6 and backlog P2.1. T77 pulls the "re-sync from a manifest" path out of `init` so `update`, `add`, and `remove <id>` share one pipeline and one set of safety rules. Owner decision on 2026-11-30: `add` of a fragment outside its `appliesTo` range exits `1` unless `--force`.
