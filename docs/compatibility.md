@@ -2,7 +2,7 @@
 
 The oldest version of each agent that loads each kind of file `@agentinit/cli` writes. Older versions silently ignore newer formats, so a rule that never loads looks the same as a rule the agent chose to ignore.
 
-**Last verified: 2026-12-16**, against each vendor's official changelog or release notes (0.3 release-gate re-check, including slash-command support for `/agentinit-customize` and Copilot inline surfaces). Re-verify every row before each release (`docs/release-checklist.md`). Cursor workflows re-verified against [Agent Skills](https://cursor.com/docs/skills) and [Changelog 2.4](https://cursor.com/changelog/2-4).
+**Last verified: 2026-12-16**, against each vendor's official changelog or release notes (0.3 release-gate re-check, including slash-command support for `/agentinit-customize` and Copilot inline surfaces). Re-verify every row before each release (`docs/release-checklist.md`). Cursor workflows re-verified against [Agent Skills](https://cursor.com/docs/skills) and [Changelog 2.4](https://cursor.com/changelog/2-4). Windsurf workflows re-verified against [Devin Local Customizations](https://docs.devin.ai/desktop/devin-local/customizations) and [Cascade (legacy)](https://docs.devin.ai/desktop/cascade).
 
 ## Minimums
 
@@ -31,15 +31,15 @@ The **Minimum** column in the README is the highest floor in each agent's rows b
 - Workflow skills set `disable-model-invocation: true` so they run only when you type the command. No changelog entry announces that field. Its first mention is a fix in 2.1.110, and it is documented in [Skills](https://code.claude.com/docs/en/skills). A version that ignores it may also start a workflow on its own.
 - Claude Code 2.1.277 and later also read `AGENTS.md` directly, but only when the project has no `CLAUDE.md` ([Memory → AGENTS.md](https://code.claude.com/docs/en/memory)). agentinit writes `CLAUDE.md`, so the import above is what loads `AGENTS.md`.
 
-### Windsurf (Devin Desktop) — minimum 1.12.25
+### Windsurf (Devin Desktop) — minimum 3.9.19
 
 | Output | What we write | Since | Source |
 | :--- | :--- | :--- | :--- |
 | Rules | `.windsurf/rules/agentinit-*.md` (`trigger`, `globs`) | 1.8.2 | [Changelog](https://docs.devin.ai/desktop/changelog) 1.8.2 (May 7, 2025): "Rules files are saved in the workspace, under .windsurf/rules". Current Devin Local still imports the legacy folder: [Devin Local Customizations](https://docs.devin.ai/desktop/devin-local/customizations) |
-| Workflows | `.windsurf/workflows/<id>.md`, run as `/<id>` | 1.8.2 (Cascade only) | Changelog 1.8.2: "Workflow files are saved in the workspace, under .windsurf/workflows". [Cascade (legacy)](https://docs.devin.ai/desktop/cascade): "Workflows are specific to Cascade — Devin Local does not support them." |
+| Workflows | `.devin/skills/<id>/SKILL.md`, run as `/<id>` (omitted when Claude Code is also selected) | Devin Local | [Devin Local Customizations → Skills](https://docs.devin.ai/desktop/devin-local/customizations): workspace skills load from `.devin/skills/`; `.agents/skills/` and legacy `.windsurf/skills/` are also read. Local shares CLI discovery ([Devin Local](https://docs.devin.ai/desktop/devin-local)). CLI also reads `.claude/skills/` ([Skills Overview](https://docs.devin.ai/cli/extensibility/skills/overview), [Configuration Import](https://docs.devin.ai/cli/reference/configuration/read-config-from)). |
 | `AGENTS.md` | Root `AGENTS.md` (always on) | 1.12.25 | Changelog 1.12.25 (October 23, 2025): "Support and fixes for AGENTS.md". Current: [Devin Local Customizations → AGENTS.md](https://docs.devin.ai/desktop/devin-local/customizations) |
 
-- **Current Devin Desktop does not load these workflow files.** Changelog 3.6.22 (July 29, 2026) deprecated workflows in favor of skills. Changelog 3.9.19 (September 8, 2026): "Cascade has been removed. Devin Local is now the only agent available in Devin Desktop." Devin Local slash commands are skills from `.devin/skills/`, `.agents/skills/`, and legacy `.windsurf/skills/` ([Devin Local Customizations → Skills](https://docs.devin.ai/desktop/devin-local/customizations)). agentinit still writes `.windsurf/workflows`; migrating those files to skills is backlog P1.7 and is a 0.3 release blocker (owner, 2026-12-16).
+- **Skills replace Cascade workflows.** Changelog 3.6.22 (July 29, 2026) deprecated workflows in favor of skills. Changelog 3.9.19 (September 8, 2026): "Cascade has been removed. Devin Local is now the only agent available in Devin Desktop." [Cascade (legacy)](https://docs.devin.ai/desktop/cascade): "Workflows are specific to Cascade — Devin Local does not support them." agentinit writes workflow skills under `.devin/skills/` with `disable-model-invocation: true` (owner, 2026-12-16). Local/CLI skill docs name `triggers: [user]` for slash-only invocation; [Devin Skills](https://docs.devin.ai/product-guides/skills) also documents `disable-model-invocation: true`. When Claude Code is selected, Devin Local already loads `.claude/skills/`, so Windsurf writes no skill files. T95 has not landed; Copilot still writes prompt files. After T95, if Copilot writes `.github/skills/`, Windsurf should skip skills when Copilot is selected. Legacy `.windsurf/workflows/` from earlier CLIs are removed on the next `init` (unedited deleted in place; hand-edited ones are backed up under `.agentinit/backups/` then removed).
 
 ### GitHub Copilot in VS Code — minimum 1.104
 

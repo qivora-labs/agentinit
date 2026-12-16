@@ -124,8 +124,9 @@ const CHECK_FOR_KIND: Record<DoctorIssueKind, DoctorCheckId> = {
 /**
  * Default severity per issue kind (PRD §6.5). A new kind must pick a severity —
  * the `never` branch fails the typecheck until it does.
- * `missing` and `unselected` stay `error` here; callers override to `warning`
- * when CLI versions differ (passed via `issue(..., { severity })`).
+ * `missing`, `unselected`, and leftover-workflow `stale` stay `error` here;
+ * callers override to `warning` when CLI versions differ (passed via
+ * `issue(..., { severity })`).
  */
 const SEVERITY_FOR_KIND = {
   'not-initialized': 'error',
@@ -609,7 +610,7 @@ function issueForChange(
       }
       return drifted(change, 'unmanaged', 'is not managed');
     case 'delete-stale':
-      return drifted(change, 'stale', 'is no longer generated');
+      return staleIssue(change, cliVersions);
   }
 }
 
@@ -683,6 +684,43 @@ function edited(change: DriftChange): DoctorIssue {
       ? `${change.path} was edited by hand.`
       : `${change.path} managed block "${blockId}" was edited by hand.`;
   return issue('edited', { path: location(change), message, fix: editedFix(change) });
+}
+
+/**
+ * Leftover `.windsurf/workflows/` files from an older CLI are `stale`. Warning
+ * when CLI versions differ so unpinned CI does not fail before `init`; error
+ * when versions match.
+ */
+function staleIssue(change: DriftChange, cliVersions: DoctorCliVersions): DoctorIssue {
+  if (cliVersionsDiffer(cliVersions) && isLeftoverWindsurfWorkflow(change.path)) {
+    return staleVersionAware(change, cliVersions);
+  }
+  return drifted(change, 'stale', 'is no longer generated');
+}
+
+function isLeftoverWindsurfWorkflow(filePath: string): boolean {
+  return filePath.startsWith('.windsurf/workflows/') && filePath.endsWith('.md');
+}
+
+function staleVersionAware(change: DriftChange, cliVersions: DoctorCliVersions): DoctorIssue {
+  const running = cliVersions.running;
+  const manifest = cliVersions.manifest;
+  const runningValid = valid(running) !== null;
+  const manifestValid = valid(manifest) !== null;
+  if (runningValid && manifestValid && lt(running, manifest)) {
+    return issue('stale', {
+      severity: 'warning',
+      path: location(change),
+      message: `${change.path} is a leftover workflow under a newer agentinit (${manifest}).`,
+      fix: `Run doctor with \`@agentinit/cli@${manifest}\` or newer.`,
+    });
+  }
+  return issue('stale', {
+    severity: 'warning',
+    path: location(change),
+    message: `${change.path} is a leftover workflow from agentinit ${manifest} and is no longer generated.`,
+    fix: `npx @agentinit/cli@${running} init`,
+  });
 }
 
 function drifted(change: DriftChange, kind: DoctorIssueKind, detail: string): DoctorIssue {

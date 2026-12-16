@@ -187,6 +187,16 @@ describe('0.3 lifecycle acceptance', () => {
     expect(await listFiles(dir)).not.toContain(MANIFEST_PATH);
   });
 
+  it('writes Windsurf workflows as Devin skills including /agentinit-customize', async () => {
+    const dir = await temp.copyFixture('vitest-2');
+    expect((await runCli(['init', '--yes', '--agents', 'windsurf', '--cwd', dir])).code).toBe(0);
+    const files = await listFiles(dir);
+    expect(files).toContain('.devin/skills/agentinit-customize/SKILL.md');
+    expect(files).toContain('.devin/skills/new-feature/SKILL.md');
+    expect(files.some((file) => file.startsWith('.windsurf/workflows/'))).toBe(false);
+    await expectDoctorClean(dir);
+  });
+
   it('inlines Copilot core with the Project conventions section', async () => {
     const dir = await temp.copyFixture('vitest-2');
     expect((await runCli(['init', '--yes', '--copilot-inline', '--cwd', dir])).code).toBe(0);
@@ -209,7 +219,6 @@ describe('0.3 lifecycle acceptance', () => {
 
     const customizePaths = [
       '.claude/skills/agentinit-customize/SKILL.md',
-      '.windsurf/workflows/agentinit-customize.md',
       '.github/prompts/agentinit-customize.prompt.md',
     ] as const;
     for (const file of customizePaths) {

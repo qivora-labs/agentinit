@@ -30,11 +30,11 @@
 │  AGENTS.md is always written.
 │  Cursor, Claude Code, Windsurf, GitHub Copilot
 │
-◇  Ready to write 23 files ───────────────────────────────────────╮
+◇  Ready to write 18 files ───────────────────────────────────────╮
 │                                                                 │
 │  Cursor          1 file   .cursor/                              │
 │  Claude Code     7 files  .claude/                              │
-│  Windsurf        6 files  .windsurf/                            │
+│  Windsurf        1 file   .windsurf/                            │
 │  GitHub Copilot  7 files  .github/                              │
 │  Shared          AGENTS.md  ARCHITECTURE.md                     │
 │  Context cost  ~893 tokens loaded in every chat (budget 1,500)  │
@@ -45,10 +45,10 @@
 │  Write files
 │
 ◇  Wrote the rules
-│  Wrote 23 files for 4 agents
+│  Wrote 18 files for 4 agents
 │  Cursor          1 file   .cursor/
 │  Claude Code     7 files  .claude/
-│  Windsurf        6 files  .windsurf/
+│  Windsurf        1 file   .windsurf/
 │  GitHub Copilot  7 files  .github/
 │  Shared          AGENTS.md  ARCHITECTURE.md
 │  Context cost  ~893 tokens loaded in every chat (budget 1,500)

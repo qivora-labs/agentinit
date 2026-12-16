@@ -257,6 +257,7 @@ describe('init --no-workflows', () => {
         file.startsWith('.cursor/') ||
         file.startsWith('.claude/') ||
         file.startsWith('.windsurf/') ||
+        file.startsWith('.devin/') ||
         file.startsWith('.github/'),
     );
     expect(generated).toHaveLength(8);
@@ -270,6 +271,16 @@ describe('init --no-workflows', () => {
     expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
     expect((await readManifest(dir, pkg.version))?.selections.workflows).toBe(false);
     expect(await listFiles(dir)).toEqual(files);
+  });
+
+  it('writes no Windsurf skill files when --no-workflows is set', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    const result = await runCli(['init', '--yes', '--no-workflows', '--agents', 'windsurf', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const files = await listFiles(dir);
+    expect(files.some((file) => file.startsWith('.devin/skills/'))).toBe(false);
+    expect(files.some((file) => file.startsWith('.windsurf/workflows/'))).toBe(false);
+    expect(files.some((file) => file.startsWith('.windsurf/rules/'))).toBe(true);
   });
 
   it('deletes old workflow files when Customize turns workflows off', async () => {

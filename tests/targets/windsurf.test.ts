@@ -47,7 +47,7 @@ function globRule(globs: readonly string[], srcDir: '' | 'src' = 'src', body = '
 
 describe('windsurfAdapter', () => {
   const ctx = renderTargetContext(
-    profile(),
+    profile({ agents: ['windsurf'] }),
     resolved(
       [
         layeredFragment(),
@@ -108,7 +108,7 @@ describe('windsurfAdapter', () => {
       '.windsurf/rules/agentinit-app-router.md',
       '.windsurf/rules/agentinit-zustand.md',
       '.windsurf/rules/agentinit-review.md',
-      '.windsurf/workflows/new-feature.md',
+      '.devin/skills/new-feature/SKILL.md',
     ]);
     expect(ops.map((op) => ({ kind: op.kind, target: op.target, blockId: op.blockId }))).toEqual([
       { kind: 'file', target: 'windsurf', blockId: undefined },
@@ -120,7 +120,7 @@ describe('windsurfAdapter', () => {
     const glob = content(ops, '.windsurf/rules/agentinit-app-router.md');
     const auto = content(ops, '.windsurf/rules/agentinit-zustand.md');
     const manual = content(ops, '.windsurf/rules/agentinit-review.md');
-    const workflow = content(ops, '.windsurf/workflows/new-feature.md');
+    const workflow = content(ops, '.devin/skills/new-feature/SKILL.md');
     for (const text of [glob, auto, manual, workflow]) {
       expect(text.endsWith('\n')).toBe(true);
       expect(text.endsWith('\n\n')).toBe(false);
@@ -133,13 +133,13 @@ describe('windsurfAdapter', () => {
     expect(manual).not.toContain('description');
     expect(manual).not.toContain('Manual only when mentioned.');
     expect(manual).not.toContain('globs');
-    expect(workflow).not.toContain('argument-hint');
-    expect(workflow).not.toContain('<feature-name>');
+    expect(workflow).toContain('argument-hint: <feature-name>');
+    expect(workflow).toContain('disable-model-invocation: true');
 
     await expect(glob).toMatchFileSnapshot('../__snapshots__/targets/windsurf-glob.md');
     await expect(auto).toMatchFileSnapshot('../__snapshots__/targets/windsurf-auto.md');
     await expect(manual).toMatchFileSnapshot('../__snapshots__/targets/windsurf-manual.md');
-    await expect(workflow).toMatchFileSnapshot('../__snapshots__/targets/windsurf-workflow.md');
+    await expect(workflow).toMatchFileSnapshot('../__snapshots__/targets/windsurf-skill.md');
   });
 
   it('serializes globs as a comma-separated string', () => {
@@ -158,8 +158,11 @@ describe('windsurfAdapter', () => {
     expect(parseYaml(frontmatter(content(ops, '.windsurf/rules/agentinit-review.md')))).toEqual({
       trigger: 'manual',
     });
-    expect(parseYaml(frontmatter(content(ops, '.windsurf/workflows/new-feature.md')))).toEqual({
+    expect(parseYaml(frontmatter(content(ops, '.devin/skills/new-feature/SKILL.md')))).toEqual({
+      name: 'new-feature',
       description: 'A workflow.',
+      'argument-hint': '<feature-name>',
+      'disable-model-invocation': true,
     });
   });
 
@@ -309,8 +312,8 @@ describe('windsurfAdapter', () => {
       [workflowFragment({ id: 'new-feature', name: 'New feature', order: 50, body: 'WORKFLOW' })],
     );
     expect(buildPlan(profile({ agents: ['windsurf'] }), selection).ops.map((op) => op.path)).toEqual([
+      '.devin/skills/new-feature/SKILL.md',
       '.windsurf/rules/agentinit-app-router.md',
-      '.windsurf/workflows/new-feature.md',
       'AGENTS.md',
       'ARCHITECTURE.md',
     ]);
@@ -320,6 +323,34 @@ describe('windsurfAdapter', () => {
       '.github/prompts/new-feature.prompt.md',
       'AGENTS.md',
       'ARCHITECTURE.md',
+    ]);
+  });
+
+  it('skips windsurf workflow skills when Claude Code is also selected', () => {
+    const selection = resolved(
+      [
+        layeredFragment(),
+        ruleFragment({
+          id: 'app-router',
+          name: 'App Router',
+          category: 'framework',
+          scope: 'glob',
+          order: 30,
+          globs: ['{{src}}**/*.ts'],
+          body: 'GLOB_RULE',
+        }),
+      ],
+      [workflowFragment({ id: 'new-feature', name: 'New feature', order: 50, body: 'WORKFLOW' })],
+    );
+    expect(
+      buildPlan(profile({ agents: ['windsurf', 'claude'] }), selection).ops.map((op) => op.path),
+    ).toEqual([
+      '.claude/rules/agentinit-app-router.md',
+      '.claude/skills/new-feature/SKILL.md',
+      '.windsurf/rules/agentinit-app-router.md',
+      'AGENTS.md',
+      'ARCHITECTURE.md',
+      'CLAUDE.md',
     ]);
   });
 });

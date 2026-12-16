@@ -62,7 +62,7 @@ A fast CLI that acts as **ESLint + Prettier for AI coding agent rules**: it gene
 | Pillar | Name | Description | Output Artifact(s) |
 | :--- | :--- | :--- | :--- |
 | **1** | **Scoped Micro-Rules Engine** | Compiles modular rules so agents only load relevant context. Always-on content is written once. | `AGENTS.md`, `.cursor/rules/*.mdc`, `.claude/rules/*.md`, `.windsurf/rules/*.md`, `.github/instructions/*.instructions.md` |
-| **2** | **Pre-Built Workflows** | Generates structured slash commands (§5.5) so developers can trigger senior-level workflows without writing prompts. | `.cursor/skills/*/SKILL.md`, `.claude/skills/*/SKILL.md`, `.windsurf/workflows/*.md`, `.github/prompts/*.prompt.md` |
+| **2** | **Pre-Built Workflows** | Generates structured slash commands (§5.5) so developers can trigger senior-level workflows without writing prompts. | `.cursor/skills/*/SKILL.md`, `.claude/skills/*/SKILL.md`, `.devin/skills/*/SKILL.md`, `.github/prompts/*.prompt.md` |
 | **3** | **Architecture Map** | Describes the project's **current** layout, what belongs where, and allowed dependency directions. Target conventions apply to new code only. No folders are created or moved. | `ARCHITECTURE.md` |
 | **4** | **Composable Fragment Registry** | Atomic, version-aware Markdown fragments with validated frontmatter and cited sources, bundled in the npm package and contributed via PRs. | Internal `registry/**/*.md` |
 | **5** | **Zero-API Customizer** *(v0.3)* | A slash command that uses the developer's own IDE agent to interview them about business logic and write domain rules into a managed section. | `/agentinit-customize` in every target |
@@ -230,7 +230,7 @@ Every prompt has a defined non-interactive answer:
 | Already up to date: Done or Change setup | Done |
 | Existing unmanaged shared file | Adopt (§6.3) |
 | Existing unmanaged non-shared file | Skip and report |
-| Managed content edited by hand | Skip and report (stale `.cursor/commands/*.md` leftovers are backed up and removed; §6.3) |
+| Managed content edited by hand | Skip and report (stale `.cursor/commands/*.md` and `.windsurf/workflows/*.md` leftovers are backed up and removed; §6.3) |
 | `selections.excluded` | Kept as saved; `--yes` never adds or removes excluded ids |
 | `selections.workflows` | Kept as saved unless `--no-workflows` is passed |
 
@@ -548,7 +548,7 @@ Most agents read `AGENTS.md` **and** their own files. To avoid loading the same 
 | **Shared** | `AGENTS.md` | — | — |
 | **Cursor** | reads `AGENTS.md` | `.cursor/rules/agentinit-<id>.mdc` | `.cursor/skills/<id>/SKILL.md` (omitted when Claude Code is also selected) |
 | **Claude Code** | `CLAUDE.md` → `@AGENTS.md` | `.claude/rules/agentinit-<id>.md` | `.claude/skills/<id>/SKILL.md` |
-| **Windsurf** | reads `AGENTS.md` | `.windsurf/rules/agentinit-<id>.md` | `.windsurf/workflows/<id>.md` |
+| **Windsurf** | reads `AGENTS.md` | `.windsurf/rules/agentinit-<id>.md` | `.devin/skills/<id>/SKILL.md` (omitted when Claude Code is also selected) |
 | **GitHub Copilot** | `.github/copilot-instructions.md` → `AGENTS.md` (or inlined core when `copilotInline`) | `.github/instructions/agentinit-<id>.instructions.md` | `.github/prompts/<id>.prompt.md` |
 | **Architecture** | `ARCHITECTURE.md` (linked from `AGENTS.md`) | — | — |
 
@@ -597,6 +597,7 @@ trigger: glob
 globs: src/app/**/*.ts,src/app/**/*.tsx
 ---
 ```
+Workflows are skills (`.devin/skills/new-feature/SKILL.md`, invoked as `/new-feature`) with `name`, `description`, `argument-hint`, and `disable-model-invocation: true`, so they run only when the user invokes them. Devin Local also loads `.claude/skills/`; when Claude Code is selected, the Windsurf adapter emits no workflow files so each workflow appears once. Owner decisions (2026-12-16): write `.devin/skills/`; slash-only via `disable-model-invocation: true`; skip when Claude Code is selected; stop writing `.windsurf/workflows/` and remove leftovers on the next `init` or `update`. Verified sources: [Devin Local Customizations](https://docs.devin.ai/desktop/devin-local/customizations), [Skills Overview](https://docs.devin.ai/cli/extensibility/skills/overview), [Configuration Import](https://docs.devin.ai/cli/reference/configuration/read-config-from), [Cascade (legacy)](https://docs.devin.ai/desktop/cascade). T95 has not landed, so Copilot still writes prompt files; if T95 writes `.github/skills/`, Devin Local loads that folder and Windsurf should skip skills when Copilot is also selected.
 
 **GitHub Copilot** — By default `.github/copilot-instructions.md` contains a managed block pointing to `AGENTS.md`. With opt-in inline mode (`--copilot-inline` or *Customize*), that block instead holds the same always-on core as `AGENTS.md` (for surfaces that ignore `AGENTS.md`; see §13 and `docs/compatibility.md`). Scoped rules carry `description` and one quoted `applyTo` string. VS Code loads a file when `description` matches the task, and when `applyTo` matches a file being created or edited. GitHub.com path-specific instructions read `applyTo`. An `auto` rule whose globs do not render still writes `description` and omits `applyTo`. A `glob` rule with no rendered patterns is omitted. A workflow id `agentinit-<id>` together with a manual fragment `<id>` is a plan error: both would write `.github/prompts/agentinit-<id>.prompt.md`.
 ```markdown
@@ -671,7 +672,7 @@ Adopting or updating a block leaves every byte outside the markers unchanged. Ba
 - **Forward compatibility (from 0.1.1):** unknown keys at the top level, in `selections`, and in each file entry are ignored for validation and preserved on rewrite (appended after known keys, values kept). Manifest changes in 0.x are additive and optional only. 0.1.0 readers remain strict and reject unknown keys; keep the strict window short by shipping tolerant readers promptly.
 - **Closed-field values (from 0.1.2):** a new value in a closed manifest field (`language`, `agents`, `mode`) needs a minor release. Older readers that fail the schema but see a newer valid `cliVersion` answer with the upgrade message (§3.4), not a corrupt-file recover hint. From 0.2.0, `selections.language` may also be `javascript` or `javascript-jsdoc` (closed set; not arbitrary registry ids).
 - Hash matches → safe to regenerate silently.
-- Hash differs (user edited) → show the diff and ask; with `--yes`, skip and report. Exception: a stale hand-edited `.cursor/commands/*.md` leftover from 0.1.0 is backed up and removed even with `--yes` (see §6.3), so Cursor does not list the old command alongside the new skill.
+- Hash differs (user edited) → show the diff and ask; with `--yes`, skip and report. Exception: a stale hand-edited `.cursor/commands/*.md` leftover from 0.1.0, or a stale hand-edited `.windsurf/workflows/*.md` leftover, is backed up and removed even with `--yes` (see §6.3), so the old slash file is not listed beside the new skill.
 
 ### 6.3 Conflicts With Existing Files
 For each existing file AgentInit wants to write that it doesn't already own:
@@ -679,7 +680,7 @@ For each existing file AgentInit wants to write that it doesn't already own:
 - **Backup & replace** — back up (§6.4), then write a fresh file. For a managed block, the file contains that block plus any skipped or unchanged blocks from the original.
 - **Skip** — leave the file untouched (the `--yes` default for non-shared files, including same-named workflows).
 
-Nothing is destroyed unless the user chooses it or passes `--force`, except a stale hand-edited `.cursor/commands/*.md` leftover from 0.1.0: that path is no longer generated, and leaving it would duplicate the workflow in Cursor's slash menu, so init backs it up and removes it (interactive default and `--yes`). Legacy `.cursorrules` and `.windsurfrules` are never modified; the CLI warns that they still load alongside the new rules, once per run.
+Nothing is destroyed unless the user chooses it or passes `--force`, except a stale hand-edited `.cursor/commands/*.md` leftover from 0.1.0 or a stale hand-edited `.windsurf/workflows/*.md` leftover: those paths are no longer generated, and leaving them would keep a second slash entry (Cursor) or a Cascade file Devin Local does not load, so init backs them up and removes them (interactive default and `--yes`). Legacy `.cursorrules` and `.windsurfrules` are never modified; the CLI warns that they still load alongside the new rules, once per run.
 
 The conflict prompt names the file by its path. For an unmanaged shared file that needs a managed block: "`CLAUDE.md` already exists and has no agentinit section yet." For an unmanaged non-shared file: "`.cursor/skills/new-feature/SKILL.md` already exists and agentinit didn't create it." Edited managed content uses "the agentinit section of `CLAUDE.md`" (never a block id). The prompt shows only the diff hunks, without `Index:`, `===`, `---`, or `+++` header lines. On a TTY, added lines are green, removed lines red, and hunk headers gray. The product is written "agentinit" in every message.
 
@@ -694,8 +695,8 @@ Compares the manifest, the current project, and the files on disk. Never writes.
 
 | Severity | Exit | Kinds |
 | :--- | :---: | :--- |
-| **error** | `2` | `not-initialized`, `manifest-invalid`, `team-fragment-invalid`, `missing` (when CLI versions match, or the path / `path#block` is in `manifest.files`), `edited`, `outdated`, `unmanaged`, `stale`, `unselected` (when CLI versions match), `language-changed`, `package-removed`, `unsupported-version` |
-| **warning** | `0` (or `2` with `--strict`) | `rules-update`, `fragment-update`, `missing` (when CLI versions differ and the path / `path#block` is not in `manifest.files`), `unselected` (when CLI versions differ), `legacy-file`, `always-on-tokens` |
+| **error** | `2` | `not-initialized`, `manifest-invalid`, `team-fragment-invalid`, `missing` (when CLI versions match, or the path / `path#block` is in `manifest.files`), `edited`, `outdated`, `unmanaged`, `stale` (except leftover `.windsurf/workflows/` when CLI versions differ), `unselected` (when CLI versions match), `language-changed`, `package-removed`, `unsupported-version` |
+| **warning** | `0` (or `2` with `--strict`) | `rules-update`, `fragment-update`, `missing` (when CLI versions differ and the path / `path#block` is not in `manifest.files`), `unselected` (when CLI versions differ), `stale` leftover `.windsurf/workflows/` (when CLI versions differ), `legacy-file`, `always-on-tokens` |
 
 Checks:
 - No manifest found (suggests `init`).

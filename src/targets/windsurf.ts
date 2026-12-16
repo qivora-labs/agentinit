@@ -14,8 +14,10 @@ const RULE_CHAR_LIMIT = 12_000;
  * string. A path-prefixed list such as the PRD §5.4 example stays unquoted.
  * A description that contains `:` or `#` is double-quoted so the frontmatter
  * stays valid YAML. A generated rule file of 12,000 characters or more is a
- * plan error. Workflows carry `description` only; the filename is the slash
- * command.
+ * plan error. Workflows are skills under `.devin/skills/` (Devin Local).
+ * When Claude Code is also selected, Devin Local loads the same skills from
+ * `.claude/skills/`, so this adapter emits no workflow files in that case
+ * (PRD §5.2). `disable-model-invocation` keeps slash-only invocation.
  */
 export const windsurfAdapter: TargetAdapter = (ctx) => {
   const ops: FileOp[] = [];
@@ -25,7 +27,9 @@ export const windsurfAdapter: TargetAdapter = (ctx) => {
   }
   for (const fragment of ctx.fragments.auto) ops.push(autoRule(fragment));
   for (const fragment of ctx.fragments.manual) ops.push(manualRule(fragment));
-  for (const workflow of ctx.workflows) ops.push(workflowOp(workflow));
+  if (!ctx.profile.agents.includes('claude')) {
+    for (const workflow of ctx.workflows) ops.push(workflowSkillOp(workflow));
+  }
   return ops;
 };
 
@@ -44,9 +48,13 @@ function manualRule(fragment: RenderedFragment): FileOp {
   return ruleFile(fragment, ['trigger: manual']);
 }
 
-function workflowOp(workflow: RenderedWorkflow): FileOp {
-  const content = document(frontmatter([`description: ${yamlScalar(workflow.description)}`]), workflow.body);
-  return fileOp(`.windsurf/workflows/${workflow.id}.md`, content);
+function workflowSkillOp(workflow: RenderedWorkflow): FileOp {
+  const lines = [`name: ${yamlScalar(workflow.id)}`, `description: ${yamlScalar(workflow.description)}`];
+  if (workflow.argumentHint !== undefined) {
+    lines.push(`argument-hint: ${yamlScalar(workflow.argumentHint)}`);
+  }
+  lines.push('disable-model-invocation: true');
+  return fileOp(`.devin/skills/${workflow.id}/SKILL.md`, document(frontmatter(lines), workflow.body));
 }
 
 function ruleFile(fragment: RenderedFragment, lines: readonly string[]): FileOp {

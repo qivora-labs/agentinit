@@ -107,7 +107,7 @@ function ownerOf(file: string): Agent | 'shared' | null {
   if (file === 'AGENTS.md' || file === 'ARCHITECTURE.md') return 'shared';
   if (file === 'CLAUDE.md' || file.startsWith('.claude/')) return 'claude';
   if (file.startsWith('.cursor/')) return 'cursor';
-  if (file.startsWith('.windsurf/')) return 'windsurf';
+  if (file.startsWith('.windsurf/') || file.startsWith('.devin/')) return 'windsurf';
   if (file.startsWith('.github/')) return 'copilot';
   return null;
 }

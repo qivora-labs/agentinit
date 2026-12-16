@@ -396,8 +396,15 @@ describe('buildPlan', () => {
     expect(withWorkflows.ops.some((op) => op.path.includes('/commands/'))).toBe(false);
     expect(withWorkflows.ops.some((op) => op.path.startsWith('.cursor/skills/'))).toBe(false);
     expect(withWorkflows.ops.some((op) => op.path.startsWith('.claude/skills/'))).toBe(true);
-    expect(withWorkflows.ops.some((op) => op.path.includes('/workflows/'))).toBe(true);
+    // Windsurf omits skills when Claude is selected; Claude skills cover Devin Local.
+    expect(withWorkflows.ops.some((op) => op.path.startsWith('.devin/skills/'))).toBe(false);
+    expect(withWorkflows.ops.some((op) => op.path.includes('/workflows/'))).toBe(false);
     expect(withWorkflows.ops.some((op) => op.path.includes('/prompts/'))).toBe(true);
+    expect(
+      buildPlan(profile({ ...allAgents, agents: ['windsurf'] }), sample).ops.some((op) =>
+        op.path.startsWith('.devin/skills/'),
+      ),
+    ).toBe(true);
     expect(without.ops.every((op) => !isWorkflowPath(op.path))).toBe(true);
     expect(without.ops.length).toBeLessThan(withWorkflows.ops.length);
   });
