@@ -269,9 +269,9 @@ async function decide(
 
 function defaultChoice(change: Change): Choice {
   if (change.kind === 'conflict-unmanaged' && change.opKind === 'managed-block') return 'adopt';
-  // Obsolete slash files still load beside the new skills (Cursor commands;
-  // leftover Cascade workflows). Leaving a hand-edited leftover would keep a
-  // second slash entry, so --yes backs it up and removes it (PRD §6.3).
+  // Cursor still lists leftover 0.1.0 commands beside skills. Devin Local does
+  // not load leftover Cascade workflows, but leaving a hand-edited leftover
+  // would keep a stale slash file, so --yes backs it up and removes it (PRD §6.3).
   if (isLegacySlashLeftoverRemoval(change)) return 'backup-replace';
   return 'skip';
 }
