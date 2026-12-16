@@ -135,6 +135,7 @@ describe('windsurfAdapter', () => {
     expect(manual).not.toContain('globs');
     expect(workflow).toContain('argument-hint: <feature-name>');
     expect(workflow).toContain('disable-model-invocation: true');
+    expect(workflow).toContain('triggers:\n  - user');
 
     await expect(glob).toMatchFileSnapshot('../__snapshots__/targets/windsurf-glob.md');
     await expect(auto).toMatchFileSnapshot('../__snapshots__/targets/windsurf-auto.md');
@@ -163,6 +164,7 @@ describe('windsurfAdapter', () => {
       description: 'A workflow.',
       'argument-hint': '<feature-name>',
       'disable-model-invocation': true,
+      triggers: ['user'],
     });
   });
 

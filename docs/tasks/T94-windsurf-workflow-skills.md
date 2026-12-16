@@ -82,6 +82,7 @@ cp -r tests/fixtures/next15-src /tmp/ai-t94 && node dist/cli.js init --yes --age
 
 ## Notes
 - **Decisions (owner, 2026-12-16):** 1A `.devin/skills/<id>/SKILL.md`; 2A `disable-model-invocation: true`; 3A skip Windsurf skills when Claude Code is selected; 4A stop writing `.windsurf/workflows/`, keep those paths owned, delete unedited leftovers, backup then remove hand-edited leftovers.
+- **Review follow-up (owner, 2026-12-16):** slash-only frontmatter is 2C — write both `disable-model-invocation: true` and `triggers: [user]`. Local/CLI docs name `triggers`; Cloud docs honor `disable-model-invocation`.
 - Verified sources (2026-12-16):
   - [Devin Local Customizations](https://docs.devin.ai/desktop/devin-local/customizations) — workspace skills from `.devin/skills/`; `.agents/skills/` and legacy `.windsurf/skills/` also read. Local shares CLI discovery.
   - [Devin Local](https://docs.devin.ai/desktop/devin-local) — Local is the Devin CLI harness.
@@ -90,7 +91,7 @@ cp -r tests/fixtures/next15-src /tmp/ai-t94 && node dist/cli.js init --yes --age
   - [Devin Skills](https://docs.devin.ai/product-guides/skills) — Cloud docs honor `disable-model-invocation: true` or `triggers: ["user"]`.
   - [Cascade (legacy)](https://docs.devin.ai/desktop/cascade) — workflows are Cascade-only; Devin Local does not support them.
   - Changelog 3.6.22 (2026-07-29) and 3.9.19 (2026-09-08).
-- Owner chose 2A even though Local/CLI skill docs name `triggers: [user]` and do not list `disable-model-invocation`. Cloud skills docs do list that key.
+- Owner first chose 2A even though Local/CLI skill docs name `triggers: [user]` and do not list `disable-model-invocation`. Cloud skills docs do list that key. After review, owner chose 2C so Local stays slash-only.
 - T95 has not landed. Copilot still writes prompt files, which Devin does not import as skills. After T95 writes `.github/skills/`, Windsurf should also skip skills when Copilot is selected.
 - Unpinned `doctor` warns (does not error) on leftover `.windsurf/workflows/` when `manifest.cliVersion` differs from the running CLI.
 - Windsurf documented minimum raised to 3.9.19 because workflows now require Devin Local skills.

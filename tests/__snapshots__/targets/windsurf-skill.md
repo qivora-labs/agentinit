@@ -3,6 +3,8 @@ name: new-feature
 description: A workflow.
 argument-hint: <feature-name>
 disable-model-invocation: true
+triggers:
+  - user
 ---
 
 ## Purpose

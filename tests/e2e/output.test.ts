@@ -258,6 +258,9 @@ function assertSkill(file: string, text: string): void {
   expect(typeof frontmatter.name, file).toBe('string');
   expect(typeof frontmatter.description, file).toBe('string');
   expect(frontmatter['disable-model-invocation'], file).toBe(true);
+  if (file.startsWith('.devin/skills/')) {
+    expect(frontmatter.triggers, file).toEqual(['user']);
+  }
 }
 
 function assertWindsurfRule(file: string, text: string): void {

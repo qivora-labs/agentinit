@@ -17,7 +17,8 @@ const RULE_CHAR_LIMIT = 12_000;
  * plan error. Workflows are skills under `.devin/skills/` (Devin Local).
  * When Claude Code is also selected, Devin Local loads the same skills from
  * `.claude/skills/`, so this adapter emits no workflow files in that case
- * (PRD §5.2). `disable-model-invocation` keeps slash-only invocation.
+ * (PRD §5.2). Slash-only invocation uses both `disable-model-invocation`
+ * (Cloud) and `triggers: [user]` (Devin Local / CLI).
  */
 export const windsurfAdapter: TargetAdapter = (ctx) => {
   const ops: FileOp[] = [];
@@ -54,6 +55,8 @@ function workflowSkillOp(workflow: RenderedWorkflow): FileOp {
     lines.push(`argument-hint: ${yamlScalar(workflow.argumentHint)}`);
   }
   lines.push('disable-model-invocation: true');
+  // Local/CLI skill docs name `triggers`; Cloud docs also honor this key.
+  lines.push('triggers:', '  - user');
   return fileOp(`.devin/skills/${workflow.id}/SKILL.md`, document(frontmatter(lines), workflow.body));
 }
 
