@@ -75,4 +75,4 @@ C3 remains an instrument / habit tie: both cells named and ran lint even after t
 - [x] **Go** — conventions reduced violations in 3 of 4 tasks; both customize runs asked before writing, stayed inside `project-domain` markers, and stayed under ~300 tokens.
 - [ ] **No-go**
 
-Owner sign-off: ______________________  Date: __________
+Owner sign-off: Tajnur — accepted the recorded Go scores. Date: 2026-12-16
