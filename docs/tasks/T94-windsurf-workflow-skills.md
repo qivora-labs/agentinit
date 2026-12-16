@@ -74,7 +74,7 @@ First re-verify current Devin Local / Devin CLI docs and record the URLs under *
 ## Verify
 ```bash
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
-cp -r tests/fixtures/next15-src /tmp/ai-t94 && node dist/cli.js init --yes --agents windsurf --cwd /tmp/ai-t94 && find /tmp/ai-t94/.windsurf /tmp/ai-t94/.devin /tmp/ai-t94/.agents -type f 2>/dev/null
+cp -r tests/fixtures/next15-src /tmp/ai-t94 && node dist/cli.js init --yes --agents windsurf --cwd /tmp/ai-t94 && find /tmp/ai-t94/.windsurf /tmp/ai-t94/.devin -type f
 ```
 
 ## Commit

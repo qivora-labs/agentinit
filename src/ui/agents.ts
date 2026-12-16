@@ -22,7 +22,7 @@ export const AGENT_FOLDERS = {
 export const AGENT_HINTS = {
   cursor: '.cursor/',
   claude: '.claude/ + CLAUDE.md',
-  windsurf: '.windsurf/',
+  windsurf: '.windsurf/ + .devin/',
   copilot: '.github/',
 } as const satisfies Record<AgentTarget, string>;
 

@@ -110,6 +110,19 @@ describe('formatAgentReport', () => {
     );
   });
 
+  it('lists Windsurf rule and skill folders when both are written', () => {
+    const report = formatAgentReport(
+      [
+        { path: '.windsurf/rules/a.md', action: 'created', target: 'windsurf' },
+        { path: '.devin/skills/new-feature/SKILL.md', action: 'created', target: 'windsurf' },
+      ],
+      plain,
+    );
+    expect(report).toBe(
+      ['Wrote 2 files for 1 agent', 'Windsurf  2 files  .windsurf/ + .devin/'].join('\n'),
+    );
+  });
+
   it('drops the folder column below 60 columns', () => {
     const report = formatAgentReport(
       [

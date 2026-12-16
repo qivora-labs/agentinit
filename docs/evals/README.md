@@ -179,7 +179,7 @@ Copy the finished tree to two baselines and keep them immutable:
 | Baseline | Contents |
 | :--- | :--- |
 | `with-rules` | Full tree after `init` (rules, workflows, manifest). |
-| `without-rules` | Same `package.json`, source, and seed files; **delete** `.agentinit/`, `AGENTS.md`, `CLAUDE.md`, `ARCHITECTURE.md`, and every agent file tree (`.cursor/`, `.claude/`, `.windsurf/`, `.github/copilot-instructions.md`, `.github/instructions/`, `.github/prompts/`). |
+| `without-rules` | Same `package.json`, source, and seed files; **delete** `.agentinit/`, `AGENTS.md`, `CLAUDE.md`, `ARCHITECTURE.md`, and every agent file tree (`.cursor/`, `.claude/`, `.windsurf/`, `.devin/`, `.github/copilot-instructions.md`, `.github/instructions/`, `.github/prompts/`). |
 
 Each run starts from a **fresh copy** of the matching baseline (never reuse a dirty workdir).
 
