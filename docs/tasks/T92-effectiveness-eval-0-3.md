@@ -23,8 +23,8 @@ PRD §8.3 makes a rule-effectiveness check a release gate. The 0.1 and 0.2 evals
 - Record the agent names and versions used for each run.
 
 ## Acceptance criteria
-- [ ] Checklist committed before the runs.
-- [ ] `docs/evals/results-v0.3.md` exists with a go decision.
+- [x] Checklist committed before the runs.
+- [x] `docs/evals/results-v0.3.md` exists with a go decision.
 
 ## Verify
 ```bash
@@ -35,3 +35,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 `docs(evals): add 0.3 conventions and customize eval`
 
 ## Notes
+- Owner decisions (2026-12-15): §8.3 pass rule adapted to ≥ 3 of 4 conventions tasks; composed TypeScript conventions fixture; fresh `init` on `next15-src` for customize; Claude seat = `claude-sonnet-5-5-high`.
+- Checklist committed in `d8dbabb` before runs. Instrument retunes: `307d2eb`, `34d88be`.
+- Agents: Cursor Task `grok-4.7-high`; Claude Task `claude-sonnet-5-5-high`.
+- Go: conventions 3/4 (C3 lint is a 0/0 tie); customize both agents pass. Owner sign-off line in results is still blank.
