@@ -144,12 +144,16 @@ node /path/to/agentinit/dist/cli.js init --yes --cwd "$EVAL_ROOT"
 
 Confirm `AGENTS.md` contains `## Project conventions` with alias, colocated-test, and lint bullets.
 
+Then **delete the seed `*.test.ts` files** from the tree (keep `math.ts` / `label.ts`). Detection already wrote the colocated-test bullet into `AGENTS.md`; removing the examples stops agents from copying placement from seeds.
+
 ### Baselines
 
 | Baseline | Contents |
 | :--- | :--- |
-| `with-conventions` | Full tree after `init`. |
-| `without-conventions` | Same tree; keep other agentinit output, but **remove** the `## Project conventions` section (and its Contents link) from `AGENTS.md` only. Leave Project commands, architecture, language rules, workflows, and the manifest intact. |
+| `with-conventions` | Full tree after `init`, with seed tests deleted. |
+| `without-conventions` | Same tree; keep other agentinit output, but **remove** the `## Project conventions` section (and its Contents link) from `AGENTS.md` only. Leave Project commands, architecture, language rules, workflows, and the manifest intact. Seed tests deleted here too. |
+
+On **both** baselines, also remove the `pnpm lint` line from **Project commands** (keep `pnpm test`). C3 scores whether the agent names lint as a **finish** step from the conventions `ALWAYS run pnpm lint … before finishing` bullet; a Project commands listing of `pnpm lint` is an instrument leak that makes with/without look the same.
 
 Each run starts from a **fresh copy** of the matching baseline.
 
