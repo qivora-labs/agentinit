@@ -115,7 +115,7 @@ Size: **S** ≈ under 1 hour of agent work · **M** ≈ 1–3 hours · **L** ≈
 | [T90](T90-copilot-inline.md) | Copilot inline mode | M18 | — | M | done |
 | [T91](T91-lifecycle-fixtures-docs.md) | 0.3 fixtures, acceptance tests, and docs | M19 | T78–T80, T82, T85, T87–T90 | M | done |
 | [T92](T92-effectiveness-eval-0-3.md) | Effectiveness eval: conventions and customize | M19 | T85, T87 | M | done |
-| [T94](T94-windsurf-workflow-skills.md) | Windsurf workflows move to skills | M19 | T51 | M | todo |
+| [T94](T94-windsurf-workflow-skills.md) | Windsurf workflows move to skills | M19 | T51 | M | done |
 | [T95](T95-copilot-workflow-skills.md) | Copilot workflows move to skills | M19 | T51, T90 | M | todo |
 | [T93](T93-release-gate-0-3.md) | 0.3 release gate | M19 | T91, T92, T94, T95 | M | todo |
 

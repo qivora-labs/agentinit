@@ -278,6 +278,23 @@ describe('applyChanges stale files', () => {
     expect(result.manifestFiles[command]).toBeUndefined();
   });
 
+  it('backs up and removes a stale edited .windsurf/workflows leftover with --yes', async () => {
+    const root = await tempDir();
+    const workflow = '.windsurf/workflows/refactor.md';
+    const edited = '## Purpose\n\nHand-edited leftover workflow.\n';
+    const previous = contentHash('owned workflow\n');
+    await writeProject(root, workflow, edited);
+    const changes = await planChanges(root, [], manifest({ [workflow]: previous }));
+
+    const result = await applyChanges(root, changes, applyOptions());
+
+    expect(changes[0]?.kind).toBe('conflict-edited');
+    expect(reportAction(result, workflow)).toBe('deleted');
+    expect(await readFile(path.join(root, `.agentinit/backups/${STAMP}/${workflow}`), 'utf8')).toBe(edited);
+    await expect(readFile(path.join(root, workflow))).rejects.toThrow();
+    expect(result.manifestFiles[workflow]).toBeUndefined();
+  });
+
   it('backs up a stale edited file before --force deletes it', async () => {
     const root = await tempDir();
     const edited = 'edited\n';

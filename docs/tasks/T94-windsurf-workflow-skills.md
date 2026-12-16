@@ -63,21 +63,36 @@ First re-verify current Devin Local / Devin CLI docs and record the URLs under *
 - Skill `name` must match the folder name. Frontmatter must round-trip with `yaml.parse`.
 
 ## Acceptance criteria
-- [ ] Decisions and verified sources recorded under **Notes** and in the PRD.
-- [ ] `init --yes --agents windsurf` writes one skill per workflow that Devin Local documents, with slash-only frontmatter from decision 2.
-- [ ] Decision 3 is applied: selecting Windsurf with an overlapping agent does not list each workflow twice, or the limitation is documented.
-- [ ] Re-running on a project generated with `.windsurf/workflows/` removes unedited leftovers and backs up then removes hand-edited ones.
-- [ ] `--no-workflows` writes no Windsurf skill files.
-- [ ] The "every plan path is owned" test passes.
-- [ ] Docs, PRD, and a `minor` changeset are updated.
+- [x] Decisions and verified sources recorded under **Notes** and in the PRD.
+- [x] `init --yes --agents windsurf` writes one skill per workflow that Devin Local documents, with slash-only frontmatter from decision 2.
+- [x] Decision 3 is applied: selecting Windsurf with an overlapping agent does not list each workflow twice, or the limitation is documented.
+- [x] Re-running on a project generated with `.windsurf/workflows/` removes unedited leftovers and backs up then removes hand-edited ones.
+- [x] `--no-workflows` writes no Windsurf skill files.
+- [x] The "every plan path is owned" test passes.
+- [x] Docs, PRD, and a `minor` changeset are updated.
 
 ## Verify
 ```bash
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
-cp -r tests/fixtures/next15-src /tmp/ai-t94 && node dist/cli.js init --yes --agents windsurf --cwd /tmp/ai-t94 && find /tmp/ai-t94/.windsurf /tmp/ai-t94/.devin /tmp/ai-t94/.agents -type f 2>/dev/null
+cp -r tests/fixtures/next15-src /tmp/ai-t94 && node dist/cli.js init --yes --agents windsurf --cwd /tmp/ai-t94 && find /tmp/ai-t94/.windsurf /tmp/ai-t94/.devin -type f
 ```
 
 ## Commit
 `feat(targets): write windsurf workflows as skills`
 
 ## Notes
+- **Decisions (owner, 2026-12-16):** 1A `.devin/skills/<id>/SKILL.md`; 2A `disable-model-invocation: true`; 3A skip Windsurf skills when Claude Code is selected; 4A stop writing `.windsurf/workflows/`, keep those paths owned, delete unedited leftovers, backup then remove hand-edited leftovers.
+- **Review follow-up (owner, 2026-12-16):** slash-only frontmatter is 2C — write both `disable-model-invocation: true` and `triggers: [user]`. Local/CLI docs name `triggers`; Cloud docs honor `disable-model-invocation`.
+- Verified sources (2026-12-16):
+  - [Devin Local Customizations](https://docs.devin.ai/desktop/devin-local/customizations) — workspace skills from `.devin/skills/`; `.agents/skills/` and legacy `.windsurf/skills/` also read. Local shares CLI discovery.
+  - [Devin Local](https://docs.devin.ai/desktop/devin-local) — Local is the Devin CLI harness.
+  - [Skills Overview](https://docs.devin.ai/cli/extensibility/skills/overview) and [Creating Skills](https://docs.devin.ai/cli/extensibility/skills/creating-skills) — `triggers: [user]` is the Local/CLI slash-only key; CLI also reads `.claude/skills/` and `.github/skills/`.
+  - [Configuration Import](https://docs.devin.ai/cli/reference/configuration/read-config-from) — Claude skills and Copilot `.github/skills/` import; Cursor import is rules and MCP only.
+  - [Devin Skills](https://docs.devin.ai/product-guides/skills) — Cloud docs honor `disable-model-invocation: true` or `triggers: ["user"]`.
+  - [Cascade (legacy)](https://docs.devin.ai/desktop/cascade) — workflows are Cascade-only; Devin Local does not support them.
+  - Changelog 3.6.22 (2026-07-29) and 3.9.19 (2026-09-08).
+- Owner first chose 2A even though Local/CLI skill docs name `triggers: [user]` and do not list `disable-model-invocation`. Cloud skills docs do list that key. After review, owner chose 2C so Local stays slash-only.
+- T95 has not landed. Copilot still writes prompt files, which Devin does not import as skills. After T95 writes `.github/skills/`, Windsurf should also skip skills when Copilot is selected.
+- Unpinned `doctor` warns (does not error) on leftover `.windsurf/workflows/` when `manifest.cliVersion` differs from the running CLI.
+- Windsurf documented minimum raised to 3.9.19 because workflows now require Devin Local skills.
+- **Bugbot follow-up (2026-12-16):** when Windsurf skips skills, Devin Local loads `.claude/skills/`. Local/CLI frontmatter lists `triggers` (default `[user, model]`) and does not list `disable-model-invocation`. Claude workflow and manual skills now also set `triggers: [user]`. Claude Code ignores unrecognized frontmatter fields.

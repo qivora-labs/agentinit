@@ -3,6 +3,8 @@ name: new-feature
 description: Plan a feature, wait for confirmation, then implement it and run the project checks.
 argument-hint: <feature-name> <short description>
 disable-model-invocation: true
+triggers:
+  - user
 ---
 
 ## Purpose

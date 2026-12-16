@@ -179,7 +179,7 @@ export function agentReportParts(
     const files = byAgent.get(agent);
     if (files === undefined || files.length === 0) continue;
     const row = [AGENT_LABELS[agent], fileCountLabel(files.length, countActions(files), theme)];
-    if (showFolders) row.push(AGENT_FOLDERS[agent]);
+    if (showFolders) row.push(agentFolderLabel(agent, files));
     agentRows.push(row);
   }
 
@@ -253,10 +253,23 @@ export function resolveReportTarget(
   return 'removed';
 }
 
+/**
+ * Folders this agent actually wrote or deleted in the current report.
+ * Windsurf rules live under `.windsurf/`; skills live under `.devin/`.
+ */
+function agentFolderLabel(agent: AgentTarget, files: readonly ReportEntry[]): string {
+  const extras = AGENT_EXTRA_FOLDERS[agent] ?? [];
+  const folders = [AGENT_FOLDERS[agent], ...extras].filter((folder) =>
+    files.some((file) => matchesAgentFolder(file.path, folder)),
+  );
+  return folders.length > 0 ? folders.join(' + ') : AGENT_FOLDERS[agent];
+}
+
 /** `folder` is a trailing-slash prefix; also match the bare directory name. */
 function matchesAgentFolder(path: string, folder: string): boolean {
   return path === folder.slice(0, -1) || path.startsWith(folder);
 }
+
 function countActions(entries: readonly ReportEntry[]): ActionCounts {
   const counts: ActionCounts = new Map();
   for (const entry of entries) {

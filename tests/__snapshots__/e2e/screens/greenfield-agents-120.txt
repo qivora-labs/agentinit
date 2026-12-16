@@ -29,7 +29,7 @@
 │  AGENTS.md is always written.
 │  ◼ Cursor (.cursor/)
 │  ◼ Claude Code (.claude/ + CLAUDE.md)
-│  ◼ Windsurf (.windsurf/)
+│  ◼ Windsurf (.windsurf/ + .devin/)
 │  ◼ GitHub Copilot (.github/)
 │  ↑/↓ to navigate • Space: select • Enter: confirm
 └

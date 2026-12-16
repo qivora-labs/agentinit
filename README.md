@@ -51,10 +51,10 @@ Re-run `init` after dependencies or layout change. When nothing drifted, it prin
 On a terminal, `npx @agentinit/cli init --yes` on the `next15-src` fixture (Next.js 16.3 App Router, strict TypeScript, only `src/app`) ends with a short per-agent report:
 
 ```text
-Wrote 23 files for 4 agents
+Wrote 18 files for 4 agents
 Cursor          1 file   .cursor/
 Claude Code     7 files  .claude/
-Windsurf        6 files  .windsurf/
+Windsurf        1 file   .windsurf/
 GitHub Copilot  7 files  .github/
 Shared          AGENTS.md  ARCHITECTURE.md
 Context cost  ~893 tokens loaded in every chat (budget 1,500)
@@ -99,14 +99,8 @@ Piped or CI output (and `--dry-run`) keeps the full file tree. New files are lis
 │       ├── review-arch.prompt.md (created)
 │       └── write-tests.prompt.md (created)
 ├── .windsurf
-│   ├── rules
-│   │   └── agentinit-nextjs-app-router.md (created)
-│   └── workflows
-│       ├── agentinit-customize.md (created)
-│       ├── new-feature.md (created)
-│       ├── refactor.md (created)
-│       ├── review-arch.md (created)
-│       └── write-tests.md (created)
+│   └── rules
+│       └── agentinit-nextjs-app-router.md (created)
 ├── AGENTS.md (created)
 ├── ARCHITECTURE.md (created)
 └── CLAUDE.md (created)
@@ -114,7 +108,7 @@ Always-on tokens: 893
 Architecture confidence is 0.625, below 0.7. Using Flat / Minimal.
 ```
 
-Always-on content lives once in `AGENTS.md`. Scoped rules and workflows go only to each agent's native files. With Claude Code selected, Cursor defers workflow skills so each slash command appears once: five workflows become fifteen workflow files across Claude, Windsurf, and Copilot. `init --no-workflows` writes the other eight: one rule file per agent, `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, and `.github/copilot-instructions.md`.
+Always-on content lives once in `AGENTS.md`. Scoped rules and workflows go only to each agent's native files. With Claude Code selected, Cursor and Windsurf defer workflow skills so each slash command appears once: five workflows become ten workflow files across Claude and Copilot. Windsurf-only projects write `.devin/skills/<id>/SKILL.md`. `init --no-workflows` writes the other eight: one rule file per agent, `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, and `.github/copilot-instructions.md`.
 
 ## Supported stack
 
@@ -153,7 +147,7 @@ Older versions may silently ignore newer formats. **Minimum** is the oldest vers
 | :--- | :--- | :--- |
 | **Cursor** | 2.4 | `.cursor/rules/*.mdc`, `.cursor/skills/*/SKILL.md` (skipped when Claude Code is selected); reads `AGENTS.md` |
 | **Claude Code** | 2.1.84 | `CLAUDE.md` → `@AGENTS.md`, `.claude/rules/*.md`, `.claude/skills/*/SKILL.md` |
-| **Windsurf** | 1.12.25 | `.windsurf/rules/*.md`, `.windsurf/workflows/*.md`; root `AGENTS.md` always-on |
+| **Windsurf** | 3.9.19 | `.windsurf/rules/*.md`, `.devin/skills/*/SKILL.md` (skipped when Claude Code is selected); root `AGENTS.md` always-on |
 | **GitHub Copilot** (VS Code) | 1.104 | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `.github/prompts/*.prompt.md`; reads `AGENTS.md` |
 
 [`docs/compatibility.md`](docs/compatibility.md) has the minimum for each kind of file (rules, workflows, `AGENTS.md`), the changelog entry behind each one, and known caveats. For example, no Cursor changelog says when it started reading `AGENTS.md`.

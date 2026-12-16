@@ -35,6 +35,7 @@ describe('isOwnedPath / isOwnedBlockKey', () => {
     '.cursor/skills/new-feature/SKILL.md',
     '.claude/skills/new-feature/SKILL.md',
     '.claude/skills/agentinit-forms/SKILL.md',
+    '.devin/skills/new-feature/SKILL.md',
     '.windsurf/workflows/refactor.md',
     '.github/prompts/write-tests.prompt.md',
     '.github/prompts/agentinit-forms.prompt.md',
@@ -90,6 +91,7 @@ describe('isOwnedPath / isOwnedBlockKey', () => {
     '.github/prompts/write-tests.prompt.md',
     '.claude/skills/new-feature/SKILL.md',
     '.cursor/skills/new-feature/SKILL.md',
+    '.devin/skills/new-feature/SKILL.md',
   ])('classifies workflow path %s', (filePath) => {
     expect(isOwnedWorkflowPath(filePath)).toBe(true);
     expect(ownedRuleId(filePath)).toBeUndefined();

@@ -2,6 +2,8 @@
 name: agentinit-customize
 description: Interview about the business domain and write short rules into AGENTS.md.
 disable-model-invocation: true
+triggers:
+  - user
 ---
 
 ## Purpose

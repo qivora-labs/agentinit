@@ -110,6 +110,19 @@ describe('formatAgentReport', () => {
     );
   });
 
+  it('lists Windsurf rule and skill folders when both are written', () => {
+    const report = formatAgentReport(
+      [
+        { path: '.windsurf/rules/a.md', action: 'created', target: 'windsurf' },
+        { path: '.devin/skills/new-feature/SKILL.md', action: 'created', target: 'windsurf' },
+      ],
+      plain,
+    );
+    expect(report).toBe(
+      ['Wrote 2 files for 1 agent', 'Windsurf  2 files  .windsurf/ + .devin/'].join('\n'),
+    );
+  });
+
   it('drops the folder column below 60 columns', () => {
     const report = formatAgentReport(
       [
@@ -203,10 +216,10 @@ describe('formatAgentReport', () => {
         { path: '.claude/skills/refactor/SKILL.md', action: 'created', target: 'claude' },
         { path: '.claude/skills/review-arch/SKILL.md', action: 'created', target: 'claude' },
         { path: '.claude/skills/write-tests/SKILL.md', action: 'created', target: 'claude' },
-        { path: '.windsurf/workflows/new-feature.md', action: 'created', target: 'windsurf' },
-        { path: '.windsurf/workflows/refactor.md', action: 'created', target: 'windsurf' },
-        { path: '.windsurf/workflows/review-arch.md', action: 'created', target: 'windsurf' },
-        { path: '.windsurf/workflows/write-tests.md', action: 'created', target: 'windsurf' },
+        { path: '.devin/skills/new-feature/SKILL.md', action: 'created', target: 'windsurf' },
+        { path: '.devin/skills/refactor/SKILL.md', action: 'created', target: 'windsurf' },
+        { path: '.devin/skills/review-arch/SKILL.md', action: 'created', target: 'windsurf' },
+        { path: '.devin/skills/write-tests/SKILL.md', action: 'created', target: 'windsurf' },
         { path: '.github/prompts/new-feature.prompt.md', action: 'created', target: 'copilot' },
         { path: '.github/prompts/refactor.prompt.md', action: 'created', target: 'copilot' },
         { path: '.github/prompts/review-arch.prompt.md', action: 'created', target: 'copilot' },

@@ -83,6 +83,38 @@ describe('output', () => {
     expect(express).not.toContain('pnpm ');
   });
 
+  it('Windsurf-only init writes .devin/skills workflows with §5.4 frontmatter', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    const result = await runCli(['init', '--yes', '--agents', 'windsurf', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const files = await generatedFiles(dir);
+    const skills = files.filter(
+      (file) => file.startsWith('.devin/skills/') && file.endsWith('/SKILL.md'),
+    );
+    expect(skills.length).toBeGreaterThan(0);
+    expect(files.some((file) => file.startsWith('.windsurf/workflows/'))).toBe(false);
+    expect(files.some((file) => file.startsWith('.claude/skills/'))).toBe(false);
+    for (const file of skills) {
+      assertSkill(file, await readFile(path.join(dir, file), 'utf8'));
+    }
+  });
+
+  it('skips Windsurf skills when Claude Code is also selected', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    const result = await runCli(['init', '--yes', '--agents', 'windsurf,claude', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const files = await generatedFiles(dir);
+    expect(files.some((file) => file.startsWith('.devin/skills/'))).toBe(false);
+    const skills = files.filter(
+      (file) => file.startsWith('.claude/skills/') && file.endsWith('/SKILL.md'),
+    );
+    expect(skills.length).toBeGreaterThan(0);
+    expect(files.some((file) => file.startsWith('.windsurf/workflows/'))).toBe(false);
+    for (const file of skills) {
+      assertSkill(file, await readFile(path.join(dir, file), 'utf8'));
+    }
+  });
+
   it('Cursor-only init writes .cursor/skills workflows with §5.4 frontmatter', async () => {
     const dir = await temp.copyFixture('next15-src');
     const result = await runCli(['init', '--yes', '--agents', 'cursor', '--cwd', dir]);
@@ -191,7 +223,7 @@ async function assertAgentFormats(root: string): Promise<void> {
       assertSkill(file, text);
     }
     else if (file.startsWith('.windsurf/rules/')) assertWindsurfRule(file, text);
-    else if (file.startsWith('.windsurf/workflows/')) assertDescriptionFrontmatter(file, text);
+    else if (file.startsWith('.devin/skills/') && file.endsWith('/SKILL.md')) assertSkill(file, text);
     else if (file.startsWith('.github/instructions/') && file.endsWith('.instructions.md')) {
       assertCopilotInstruction(file, text);
     } else if (file.startsWith('.github/prompts/') && file.endsWith('.prompt.md')) {
@@ -230,6 +262,9 @@ function assertSkill(file: string, text: string): void {
   expect(typeof frontmatter.name, file).toBe('string');
   expect(typeof frontmatter.description, file).toBe('string');
   expect(frontmatter['disable-model-invocation'], file).toBe(true);
+  if (file.startsWith('.devin/skills/') || file.startsWith('.claude/skills/')) {
+    expect(frontmatter.triggers, file).toEqual(['user']);
+  }
 }
 
 function assertWindsurfRule(file: string, text: string): void {
@@ -276,6 +311,7 @@ async function generatedFiles(root: string): Promise<string[]> {
       file.startsWith('.cursor/') ||
       file.startsWith('.claude/') ||
       file.startsWith('.windsurf/') ||
+      file.startsWith('.devin/') ||
       file.startsWith('.github/')
     );
   });

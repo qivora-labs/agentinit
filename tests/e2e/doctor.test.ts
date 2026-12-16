@@ -379,7 +379,6 @@ describe('doctor', () => {
     const dir = await initYes('next15-src');
     const customizePaths = [
       '.claude/skills/agentinit-customize/SKILL.md',
-      '.windsurf/workflows/agentinit-customize.md',
       '.github/prompts/agentinit-customize.prompt.md',
     ];
     for (const file of customizePaths) {
@@ -407,6 +406,55 @@ describe('doctor', () => {
         fix: `npx @agentinit/cli@${pkg.version} init`,
       });
     }
+  });
+
+  it('warns for leftover .windsurf/workflows files under an older manifest', async () => {
+    const dir = await initYes('next15-src');
+    const leftover = '.windsurf/workflows/new-feature.md';
+    const body = '## Purpose\n\nLeftover Cascade workflow.\n';
+    await mkdir(path.join(dir, '.windsurf/workflows'), { recursive: true });
+    await writeFile(path.join(dir, leftover), body);
+    const manifest = await readAgentInitManifest(dir);
+    manifest.files[leftover] = { sha256: contentHash(body) };
+    manifest.cliVersion = pkg.version === '0.2.0' ? '0.1.0' : '0.2.0';
+    await writeAgentInitManifest(dir, manifest);
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(true);
+    expect(report.issues).toContainEqual({
+      kind: 'stale',
+      severity: 'warning',
+      path: leftover,
+      message: `${leftover} is a leftover workflow from agentinit ${manifest.cliVersion} and is no longer generated.`,
+      fix: `npx @agentinit/cli@${pkg.version} init`,
+    });
+  });
+
+  it('warns for unrecorded .devin/skills files under an older Windsurf-only manifest', async () => {
+    const dir = await copyFixture('next15-src');
+    expect((await runCli(['init', '--yes', '--agents', 'windsurf', '--cwd', dir])).code).toBe(0);
+    const file = '.devin/skills/agentinit-customize/SKILL.md';
+    await unlink(path.join(dir, file));
+    const manifest = await readAgentInitManifest(dir);
+    manifest.files = Object.fromEntries(
+      Object.entries(manifest.files).filter(([key]) => key !== file),
+    );
+    manifest.cliVersion = pkg.version === '0.2.0' ? '0.1.0' : '0.2.0';
+    await writeAgentInitManifest(dir, manifest);
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(true);
+    expect(report.issues).toContainEqual({
+      kind: 'missing',
+      severity: 'warning',
+      path: file,
+      message: `${file} is new in agentinit ${pkg.version} and hasn't been generated yet.`,
+      fix: `npx @agentinit/cli@${pkg.version} init`,
+    });
   });
 
   it('errors with missing when a recorded file is deleted under an older cliVersion', async () => {

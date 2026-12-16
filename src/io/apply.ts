@@ -269,10 +269,10 @@ async function decide(
 
 function defaultChoice(change: Change): Choice {
   if (change.kind === 'conflict-unmanaged' && change.opKind === 'managed-block') return 'adopt';
-  // Obsolete 0.1.0 Cursor commands still load in Cursor 2.4+ alongside skills.
-  // Leaving a hand-edited leftover would reintroduce duplicate slash entries, so
-  // --yes backs it up and removes it (PRD §6.3).
-  if (isLegacyCursorCommandRemoval(change)) return 'backup-replace';
+  // Cursor still lists leftover 0.1.0 commands beside skills. Devin Local does
+  // not load leftover Cascade workflows, but leaving a hand-edited leftover
+  // would keep a stale slash file, so --yes backs it up and removes it (PRD §6.3).
+  if (isLegacySlashLeftoverRemoval(change)) return 'backup-replace';
   return 'skip';
 }
 
@@ -302,10 +302,10 @@ async function ask(prompter: Prompter, change: Change): Promise<Choice> {
     );
   }
   const removing = change.content === undefined;
-  if (isLegacyCursorCommandRemoval(change)) {
+  if (isLegacySlashLeftoverRemoval(change)) {
     return choose(
       prompter,
-      `${label} is a leftover Cursor command. Cursor may list it alongside the new skill and show the workflow twice. What should we do?`,
+      leftoverSlashMessage(change.path, label),
       'backup-replace',
       [
         {
@@ -313,7 +313,7 @@ async function ask(prompter: Prompter, change: Change): Promise<Choice> {
           label: 'Backup & remove',
           hint: 'Back up the file, then remove it so the skill is the only slash entry',
         },
-        { value: 'skip', label: 'Keep', hint: 'Leave the command file on disk' },
+        { value: 'skip', label: 'Keep', hint: 'Leave the leftover file on disk' },
       ],
     );
   }
@@ -331,15 +331,29 @@ async function ask(prompter: Prompter, change: Change): Promise<Choice> {
   ]);
 }
 
-/** Stale `.cursor/commands/*` from 0.1.0 that agentinit no longer generates. */
-function isLegacyCursorCommandRemoval(change: Change): boolean {
+/**
+ * Stale slash leftovers agentinit no longer generates: 0.1.0 Cursor commands
+ * and Cascade Windsurf workflows.
+ */
+function isLegacySlashLeftoverRemoval(change: Change): boolean {
   return (
     change.kind === 'conflict-edited' &&
     change.content === undefined &&
     change.opKind === 'file' &&
-    change.path.startsWith('.cursor/commands/') &&
-    change.path.endsWith('.md')
+    isLegacySlashLeftoverPath(change.path)
   );
+}
+
+function isLegacySlashLeftoverPath(filePath: string): boolean {
+  if (!filePath.endsWith('.md')) return false;
+  return filePath.startsWith('.cursor/commands/') || filePath.startsWith('.windsurf/workflows/');
+}
+
+function leftoverSlashMessage(filePath: string, label: string): string {
+  if (filePath.startsWith('.windsurf/workflows/')) {
+    return `${label} is a leftover Windsurf workflow. Devin Local does not load workflow files, and leaving it would keep a stale slash entry. What should we do?`;
+  }
+  return `${label} is a leftover Cursor command. Cursor may list it alongside the new skill and show the workflow twice. What should we do?`;
 }
 
 async function askRemove(prompter: Prompter, change: Change): Promise<Choice> {
