@@ -17,10 +17,10 @@ Decided by the owner on 2026-11-12. It replaces the earlier order (v0.2 lifecycl
 | :--- | :--- | :--- |
 | 0.1.2 | Fixes for projects that are already supported | T55–T58 (were P1.4a, P1.4b, P1.8, P1.6) |
 | 0.2 | JavaScript projects and older stacks | T59–T76 (were J1–J6, P1.1, plus language-change, module-system, and version-aware `unselected`) |
-| 0.3 | Lifecycle and customization | T77–T93 (were P2.1–P2.6, plus version-aware `missing`) |
+| 0.3 | Lifecycle and customization | T77–T95 (were P2.1–P2.6, plus version-aware `missing`; T94–T95 added 2026-12-16 as 0.3 release blockers) |
 | 0.4 | Breadth and proof | P3.1–P3.4 |
 | 0.5+ | Frameworks beyond JavaScript and TypeScript | P3.5 |
-| Unscheduled | Low impact, or blocked on a third party | P1.5, P1.7 |
+| Unscheduled | Low impact, or blocked on a third party | P1.5 |
 
 Decisions behind this order:
 
@@ -152,12 +152,6 @@ Owner decisions on 2026-11-30: all six items ship in 0.3 (P2.4 and P2.5 join the
 - **Open decisions:** this reverses the M7 decision "init always shows the full wordmark" (`docs/tasks/README.md`), so it needs owner sign-off.
 - **Depends on:** —. **Size:** S. **PRD:** §3.1.
 
-### P1.7 Windsurf workflows move to skills
-- **Problem:** T48 found that Windsurf (now Devin Desktop) 3.6.22 says workflows are being deprecated in favor of skills. The Windsurf target writes `.windsurf/workflows/<id>.md`.
-- **Proposal:** once the deprecation lands in official docs, write Windsurf workflows as skills, the same way T51 handles Cursor. Keep the old paths owned so re-runs clean them up.
-- **Open decisions:** the skills folder and format, and whether Windsurf also loads `.claude/skills/` (which would cause the same duplicates T51 fixes for Cursor).
-- **Depends on:** T51 (same pattern). **Size:** M. **PRD:** §5.2, §5.4.
-
 ---
 
 ## Promoted to task files
@@ -166,6 +160,8 @@ Owner decisions on 2026-11-30: all six items ship in 0.3 (P2.4 and P2.5 join the
 - ~~P1.3 Duplicate H1 when adopting an existing file~~ — [T54](T54-adopt-duplicate-h1.md).
 - ~~J1–J6, P1.1, and 2026-11-13 0.2 additions~~ — [T59](T59-javascript-language-fragments.md)–[T76](T76-release-gate-0-2.md) (see the v0.2 section above).
 - ~~P2.1–P2.6 and the 2026-11-30 0.3 addition~~ — [T77](T77-sync-core.md)–[T93](T93-release-gate-0-3.md) (see the v0.3 section above).
+- ~~P1.7 Windsurf workflows move to skills~~ — [T94](T94-windsurf-workflow-skills.md). Owner (2026-12-16): 0.3 release blocker after T93 compatibility re-verify.
+- ~~Copilot workflows move to skills~~ — [T95](T95-copilot-workflow-skills.md). Owner (2026-12-16): 0.3 release blocker; Copilot harness sessions do not load `.github/prompts/*.prompt.md`.
 
 ## Owner operations (not tasks)
 
