@@ -2,7 +2,7 @@
 
 The oldest version of each agent that loads each kind of file `@agentinit/cli` writes. Older versions silently ignore newer formats, so a rule that never loads looks the same as a rule the agent chose to ignore.
 
-**Last verified: 2026-12-14**, against each vendor's official changelog or release notes (Copilot instruction surfaces re-checked for T90). Re-verify every row before each release (`docs/release-checklist.md`). Cursor workflows re-verified against [Agent Skills](https://cursor.com/docs/skills) and [Changelog 2.4](https://cursor.com/changelog/2-4).
+**Last verified: 2026-12-16**, against each vendor's official changelog or release notes (0.3 release-gate re-check, including slash-command support for `/agentinit-customize` and Copilot inline surfaces). Re-verify every row before each release (`docs/release-checklist.md`). Cursor workflows re-verified against [Agent Skills](https://cursor.com/docs/skills) and [Changelog 2.4](https://cursor.com/changelog/2-4).
 
 ## Minimums
 
@@ -35,25 +35,26 @@ The **Minimum** column in the README is the highest floor in each agent's rows b
 
 | Output | What we write | Since | Source |
 | :--- | :--- | :--- | :--- |
-| Rules | `.windsurf/rules/agentinit-*.md` (`trigger`, `globs`) | 1.8.2 | [Changelog](https://docs.devin.ai/desktop/changelog) 1.8.2 (May 7, 2025): "Rules files are saved in the workspace, under .windsurf/rules" |
-| Workflows | `.windsurf/workflows/<id>.md`, run as `/<id>` | 1.8.2 | Changelog 1.8.2: "Workflow files are saved in the workspace, under .windsurf/workflows" |
-| `AGENTS.md` | Root `AGENTS.md` (always on) | 1.12.25 | Changelog 1.12.25 (October 23, 2025): "Support and fixes for AGENTS.md" |
+| Rules | `.windsurf/rules/agentinit-*.md` (`trigger`, `globs`) | 1.8.2 | [Changelog](https://docs.devin.ai/desktop/changelog) 1.8.2 (May 7, 2025): "Rules files are saved in the workspace, under .windsurf/rules". Current Devin Local still imports the legacy folder: [Devin Local Customizations](https://docs.devin.ai/desktop/devin-local/customizations) |
+| Workflows | `.windsurf/workflows/<id>.md`, run as `/<id>` | 1.8.2 (Cascade only) | Changelog 1.8.2: "Workflow files are saved in the workspace, under .windsurf/workflows". [Cascade (legacy)](https://docs.devin.ai/desktop/cascade): "Workflows are specific to Cascade — Devin Local does not support them." |
+| `AGENTS.md` | Root `AGENTS.md` (always on) | 1.12.25 | Changelog 1.12.25 (October 23, 2025): "Support and fixes for AGENTS.md". Current: [Devin Local Customizations → AGENTS.md](https://docs.devin.ai/desktop/devin-local/customizations) |
 
-- **Workflows are being deprecated.** Changelog 3.6.22 (July 29, 2026): "workflow surfaces explain that workflows are being deprecated in favor of skills". agentinit still writes `.windsurf/workflows` in 0.2; skills migration is a later concern.
+- **Current Devin Desktop does not load these workflow files.** Changelog 3.6.22 (July 29, 2026) deprecated workflows in favor of skills. Changelog 3.9.19 (September 8, 2026): "Cascade has been removed. Devin Local is now the only agent available in Devin Desktop." Devin Local slash commands are skills from `.devin/skills/`, `.agents/skills/`, and legacy `.windsurf/skills/` ([Devin Local Customizations → Skills](https://docs.devin.ai/desktop/devin-local/customizations)). agentinit still writes `.windsurf/workflows`; migrating those files to skills is backlog P1.7 and is a 0.3 release blocker (owner, 2026-12-16).
 
 ### GitHub Copilot in VS Code — minimum 1.104
 
 | Output | What we write | Since | Source |
 | :--- | :--- | :--- | :--- |
 | Rules | `.github/instructions/agentinit-*.instructions.md` (`description`, `applyTo`) | 1.102 | [VS Code 1.100](https://code.visualstudio.com/updates/v1_100): `.instructions.md` with `applyTo`. [VS Code 1.102](https://code.visualstudio.com/updates/v1_102): "the large language model can load instructions on demand" from their descriptions, which `auto` rules without `applyTo` rely on. |
-| Workflows | `.github/prompts/<id>.prompt.md` | 1.100 | [VS Code 1.100](https://code.visualstudio.com/updates/v1_100): "Prompt files use the `.prompt.md` file suffix". Docs: [Prompt files](https://code.visualstudio.com/docs/agent-customization/prompt-files) |
+| Workflows | `.github/prompts/<id>.prompt.md` | 1.100 (Local harness only) | [VS Code 1.100](https://code.visualstudio.com/updates/v1_100): "Prompt files use the `.prompt.md` file suffix". Docs: [Prompt files](https://code.visualstudio.com/docs/agent-customization/prompt-files) |
 | `AGENTS.md` | Root `AGENTS.md`, plus a pointer in `.github/copilot-instructions.md` (or inlined core with `--copilot-inline`) | 1.104 | [VS Code 1.104](https://code.visualstudio.com/updates/v1_104): "when you have an `AGENTS.md` file in your workspace root(s), it is automatically picked up" (setting `chat.useAgentsMdFile`, on by default) |
 
-- **Which file each surface reads** (verified 2026-12-14 against [Support for different types of custom instructions](https://docs.github.com/en/copilot/reference/custom-instructions-support)):
+- **Prompt files do not run in Copilot harness sessions.** [Prompt files](https://code.visualstudio.com/docs/agent-customization/prompt-files) (updated 2026-12-15): "Prompt files run only in Local harness sessions." The Local harness "is deprecated and will be removed by February 2027." [Migrate customizations](https://code.visualstudio.com/docs/agent-customization/migrate-customizations): "Copilot harness sessions use agent skills for reusable workflows and do not load `*.prompt.md` files." Copilot project skills live in `.github/skills/<id>/SKILL.md` ([Agent Skills](https://code.visualstudio.com/docs/agent-customization/agent-skills)). agentinit still writes `.github/prompts`; migrating those files to skills is a 0.3 release blocker (owner, 2026-12-16).
+- **Which file each surface reads** (verified 2026-12-16 against [Support for different types of custom instructions](https://docs.github.com/en/copilot/reference/custom-instructions-support)):
   - **Reads `AGENTS.md` (agent instructions)** when supported: VS Code Copilot Chat; Copilot cloud agent; Copilot CLI; GitHub.com code review (and cloud agent). See also [Changelog 2025-08-28](https://github.blog/changelog/2025-08-28-copilot-coding-agent-now-supports-agents-md-custom-instructions/).
   - **Repository-wide instructions only (`.github/copilot-instructions.md`)** — no `AGENTS.md`: GitHub.com Copilot Chat; Visual Studio Copilot Chat; JetBrains / Eclipse / Xcode Copilot Chat (and Visual Studio / JetBrains code review where listed).
   - **Both formats** are supported on overlapping surfaces (VS Code Chat, cloud agent). agentinit defaults to a pointer in `copilot-instructions.md` so those surfaces defer to `AGENTS.md`; use `--copilot-inline` when a surface that ignores `AGENTS.md` must still see the always-on core.
-- Before 1.104, `.github/copilot-instructions.md` still loads ([repository instructions](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-repository-instructions)).
+- Before 1.104, `.github/copilot-instructions.md` still loads ([repository instructions](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions)). VS Code Copilot Chat still reads `AGENTS.md` and `.github/copilot-instructions.md` ([custom instructions](https://code.visualstudio.com/docs/agent-customization/custom-instructions)).
 
 ## Other agents that read root `AGENTS.md`
 
