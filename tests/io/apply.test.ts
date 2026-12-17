@@ -295,6 +295,23 @@ describe('applyChanges stale files', () => {
     expect(result.manifestFiles[workflow]).toBeUndefined();
   });
 
+  it('backs up and removes a stale edited .github/prompts leftover with --yes', async () => {
+    const root = await tempDir();
+    const prompt = '.github/prompts/refactor.prompt.md';
+    const edited = '## Purpose\n\nHand-edited leftover prompt.\n';
+    const previous = contentHash('owned prompt\n');
+    await writeProject(root, prompt, edited);
+    const changes = await planChanges(root, [], manifest({ [prompt]: previous }));
+
+    const result = await applyChanges(root, changes, applyOptions());
+
+    expect(changes[0]?.kind).toBe('conflict-edited');
+    expect(reportAction(result, prompt)).toBe('deleted');
+    expect(await readFile(path.join(root, `.agentinit/backups/${STAMP}/${prompt}`), 'utf8')).toBe(edited);
+    await expect(readFile(path.join(root, prompt))).rejects.toThrow();
+    expect(result.manifestFiles[prompt]).toBeUndefined();
+  });
+
   it('backs up a stale edited file before --force deletes it', async () => {
     const root = await tempDir();
     const edited = 'edited\n';

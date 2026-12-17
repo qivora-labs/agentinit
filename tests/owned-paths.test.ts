@@ -39,6 +39,8 @@ describe('isOwnedPath / isOwnedBlockKey', () => {
     '.windsurf/workflows/refactor.md',
     '.github/prompts/write-tests.prompt.md',
     '.github/prompts/agentinit-forms.prompt.md',
+    '.github/skills/write-tests/SKILL.md',
+    '.github/skills/agentinit-forms/SKILL.md',
   ])('accepts owned whole-file path %s', (filePath) => {
     expect(isOwnedPath(filePath)).toBe(true);
   });
@@ -89,6 +91,7 @@ describe('isOwnedPath / isOwnedBlockKey', () => {
     '.cursor/commands/new-feature.md',
     '.windsurf/workflows/refactor.md',
     '.github/prompts/write-tests.prompt.md',
+    '.github/skills/write-tests/SKILL.md',
     '.claude/skills/new-feature/SKILL.md',
     '.cursor/skills/new-feature/SKILL.md',
     '.devin/skills/new-feature/SKILL.md',

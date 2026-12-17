@@ -110,8 +110,8 @@ describe('copilotAdapter', () => {
       '.github/copilot-instructions.md',
       '.github/instructions/agentinit-app-router.instructions.md',
       '.github/instructions/agentinit-zustand.instructions.md',
-      '.github/prompts/agentinit-review.prompt.md',
-      '.github/prompts/new-feature.prompt.md',
+      '.github/skills/agentinit-review/SKILL.md',
+      '.github/skills/new-feature/SKILL.md',
     ]);
     expect(ops.map((op) => ({ kind: op.kind, target: op.target, blockId: op.blockId }))).toEqual([
       { kind: 'managed-block', target: 'copilot', blockId: 'copilot' },
@@ -124,8 +124,8 @@ describe('copilotAdapter', () => {
     const pointer = content(ops, '.github/copilot-instructions.md');
     const glob = content(ops, '.github/instructions/agentinit-app-router.instructions.md');
     const auto = content(ops, '.github/instructions/agentinit-zustand.instructions.md');
-    const manual = content(ops, '.github/prompts/agentinit-review.prompt.md');
-    const workflow = content(ops, '.github/prompts/new-feature.prompt.md');
+    const manual = content(ops, '.github/skills/agentinit-review/SKILL.md');
+    const workflow = content(ops, '.github/skills/new-feature/SKILL.md');
     for (const text of [pointer, glob, auto, manual, workflow]) {
       expect(text.endsWith('\n')).toBe(true);
       expect(text.endsWith('\n\n')).toBe(false);
@@ -143,8 +143,8 @@ describe('copilotAdapter', () => {
     await expect(pointer).toMatchFileSnapshot('../__snapshots__/targets/copilot-instructions.md');
     await expect(glob).toMatchFileSnapshot('../__snapshots__/targets/copilot-glob.instructions.md');
     await expect(auto).toMatchFileSnapshot('../__snapshots__/targets/copilot-auto.instructions.md');
-    await expect(manual).toMatchFileSnapshot('../__snapshots__/targets/copilot-manual.prompt.md');
-    await expect(workflow).toMatchFileSnapshot('../__snapshots__/targets/copilot-workflow.prompt.md');
+    await expect(manual).toMatchFileSnapshot('../__snapshots__/targets/copilot-manual-skill.md');
+    await expect(workflow).toMatchFileSnapshot('../__snapshots__/targets/copilot-workflow-skill.md');
   });
 
   it('serializes applyTo as one quoted comma-separated string that round-trips through yaml.parse', () => {
@@ -160,12 +160,16 @@ describe('copilotAdapter', () => {
       description: 'Client state that the server does not own.',
       applyTo: 'src/**/*.ts',
     });
-    expect(parseYaml(frontmatter(content(ops, '.github/prompts/agentinit-review.prompt.md')))).toEqual({
+    expect(parseYaml(frontmatter(content(ops, '.github/skills/agentinit-review/SKILL.md')))).toEqual({
+      name: 'agentinit-review',
       description: 'Manual only when mentioned.',
+      'disable-model-invocation': true,
     });
-    expect(parseYaml(frontmatter(content(ops, '.github/prompts/new-feature.prompt.md')))).toEqual({
+    expect(parseYaml(frontmatter(content(ops, '.github/skills/new-feature/SKILL.md')))).toEqual({
+      name: 'new-feature',
       description: 'A workflow.',
       'argument-hint': '<feature-name>',
+      'disable-model-invocation': true,
     });
   });
 
@@ -250,7 +254,7 @@ describe('copilotAdapter', () => {
     );
   });
 
-  it('rejects a workflow prompt path that matches a manual prompt', () => {
+  it('rejects a workflow skill path that matches a manual skill', () => {
     const run = (): FileOp[] =>
       copilotAdapter(
         renderTargetContext(
@@ -273,11 +277,11 @@ describe('copilotAdapter', () => {
       );
     expect(run).toThrow(AgentInitError);
     expect(run).toThrow(
-      'Workflow "agentinit-review" and manual fragment "review" both write ".github/prompts/agentinit-review.prompt.md". Rename one of them so the Copilot prompt paths differ.',
+      'Workflow "agentinit-review" and manual fragment "review" both write ".github/skills/agentinit-review/SKILL.md". Rename one of them so the Copilot skill paths differ.',
     );
   });
 
-  it('writes a workflow whose id starts with agentinit- when that prompt path is free', () => {
+  it('writes a workflow whose id starts with agentinit- when that skill path is free', () => {
     const ops = copilotAdapter(
       renderTargetContext(
         profile(),
@@ -287,7 +291,25 @@ describe('copilotAdapter', () => {
         ),
       ),
     );
-    expect(ops.map((op) => op.path)).toContain('.github/prompts/agentinit-customize.prompt.md');
+    expect(ops.map((op) => op.path)).toContain('.github/skills/agentinit-customize/SKILL.md');
+  });
+
+  it('rejects a Copilot skill name longer than 64 characters', () => {
+    const id = `a${'b'.repeat(64)}`;
+    const run = (): FileOp[] =>
+      copilotAdapter(
+        renderTargetContext(
+          profile(),
+          resolved(
+            [layeredFragment()],
+            [workflowFragment({ id, name: 'Too long', order: 50, body: 'WORKFLOW' })],
+          ),
+        ),
+      );
+    expect(run).toThrow(AgentInitError);
+    expect(run).toThrow(
+      `Copilot skill name "${id}" is 65 characters. Copilot skill names must stay within 64 characters.`,
+    );
   });
 
   it.each([
@@ -355,14 +377,16 @@ describe('copilotAdapter', () => {
           ),
         ),
       ),
-      '.github/prompts/review-arch.prompt.md',
+      '.github/skills/review-arch/SKILL.md',
     );
     expect(text).toContain(`${line}\n`);
     expect(text).not.toMatch(/^agent:/mu);
     expect(text).not.toMatch(/^mode:/mu);
     expect(parseYaml(frontmatter(text))).toEqual({
+      name: 'review-arch',
       description: 'A workflow.',
       'argument-hint': argumentHint,
+      'disable-model-invocation': true,
     });
   });
 
@@ -377,10 +401,14 @@ describe('copilotAdapter', () => {
           ),
         ),
       ),
-      '.github/prompts/review-arch.prompt.md',
+      '.github/skills/review-arch/SKILL.md',
     );
     expect(text).not.toMatch(/^argument-hint:/mu);
-    expect(parseYaml(frontmatter(text))).toEqual({ description: 'A workflow.' });
+    expect(parseYaml(frontmatter(text))).toEqual({
+      name: 'review-arch',
+      description: 'A workflow.',
+      'disable-model-invocation': true,
+    });
   });
 
   it('writes no Copilot file that copies always-on fragment text', () => {
@@ -494,8 +522,8 @@ describe('copilotAdapter', () => {
     expect(buildPlan(profile({ agents: ['copilot'] }), selection).ops.map((op) => op.path)).toEqual([
       '.github/copilot-instructions.md',
       '.github/instructions/agentinit-app-router.instructions.md',
-      '.github/prompts/agentinit-review.prompt.md',
-      '.github/prompts/new-feature.prompt.md',
+      '.github/skills/agentinit-review/SKILL.md',
+      '.github/skills/new-feature/SKILL.md',
       'AGENTS.md',
       'ARCHITECTURE.md',
     ]);
@@ -506,5 +534,41 @@ describe('copilotAdapter', () => {
       'AGENTS.md',
       'ARCHITECTURE.md',
     ]);
+  });
+
+  it('still writes Copilot workflow skills when Claude Code is also selected', () => {
+    const selection = resolved(
+      [layeredFragment()],
+      [workflowFragment({ id: 'new-feature', name: 'New feature', order: 50, body: 'WORKFLOW' })],
+    );
+    expect(buildPlan(profile({ agents: ['copilot', 'claude'] }), selection).ops.map((op) => op.path)).toEqual(
+      expect.arrayContaining([
+        '.github/skills/new-feature/SKILL.md',
+        '.claude/skills/new-feature/SKILL.md',
+      ]),
+    );
+  });
+
+  it('writes no Copilot workflow skills when workflows are omitted, and still writes manuals', () => {
+    const selection = resolved(
+      [
+        layeredFragment(),
+        ruleFragment({
+          id: 'review',
+          name: 'Review',
+          category: 'library',
+          scope: 'manual',
+          order: 40,
+          body: 'MANUAL_RULE',
+        }),
+      ],
+      [workflowFragment({ id: 'new-feature', name: 'New feature', order: 50, body: 'WORKFLOW' })],
+    );
+    const paths = buildPlan(profile({ agents: ['copilot'] }), selection, {
+      includeWorkflows: false,
+    }).ops.map((op) => op.path);
+    expect(paths).toContain('.github/skills/agentinit-review/SKILL.md');
+    expect(paths).not.toContain('.github/skills/new-feature/SKILL.md');
+    expect(paths.some((file) => file.startsWith('.github/prompts/'))).toBe(false);
   });
 });

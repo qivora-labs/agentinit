@@ -115,6 +115,21 @@ describe('output', () => {
     }
   });
 
+  it('Copilot-only init writes .github/skills workflows with §5.4 frontmatter', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    const result = await runCli(['init', '--yes', '--agents', 'copilot', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const files = await generatedFiles(dir);
+    const skills = files.filter(
+      (file) => file.startsWith('.github/skills/') && file.endsWith('/SKILL.md'),
+    );
+    expect(skills.length).toBeGreaterThan(0);
+    expect(files.some((file) => file.startsWith('.github/prompts/'))).toBe(false);
+    for (const file of skills) {
+      assertSkill(file, await readFile(path.join(dir, file), 'utf8'));
+    }
+  });
+
   it('Cursor-only init writes .cursor/skills workflows with §5.4 frontmatter', async () => {
     const dir = await temp.copyFixture('next15-src');
     const result = await runCli(['init', '--yes', '--agents', 'cursor', '--cwd', dir]);
@@ -226,8 +241,8 @@ async function assertAgentFormats(root: string): Promise<void> {
     else if (file.startsWith('.devin/skills/') && file.endsWith('/SKILL.md')) assertSkill(file, text);
     else if (file.startsWith('.github/instructions/') && file.endsWith('.instructions.md')) {
       assertCopilotInstruction(file, text);
-    } else if (file.startsWith('.github/prompts/') && file.endsWith('.prompt.md')) {
-      assertDescriptionFrontmatter(file, text);
+    } else if (file.startsWith('.github/skills/') && file.endsWith('/SKILL.md')) {
+      assertSkill(file, text);
     }
   }
 }
@@ -286,11 +301,6 @@ function assertCopilotInstruction(file: string, text: string): void {
     expect(typeof frontmatter.applyTo, file).toBe('string');
     expect(frontmatter.applyTo, file).not.toContain('\\');
   }
-}
-
-function assertDescriptionFrontmatter(file: string, text: string): void {
-  const frontmatter = requireFrontmatter(file, text);
-  expect(typeof frontmatter.description, file).toBe('string');
 }
 
 function requireFrontmatter(file: string, text: string): Record<string, unknown> {

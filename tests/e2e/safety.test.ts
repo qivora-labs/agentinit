@@ -153,6 +153,38 @@ describe('safety', () => {
     expect(again.stdout).toContain('deleted');
   });
 
+  it('removes unedited and hand-edited .github/prompts leftovers', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    expect((await runCli(['init', '--yes', '--agents', 'copilot', '--cwd', dir])).code).toBe(0);
+
+    const unedited = '.github/prompts/new-feature.prompt.md';
+    const edited = '.github/prompts/refactor.prompt.md';
+    const uneditedBody = '## Purpose\n\nUnedited leftover prompt.\n';
+    const editedBody = '## Purpose\n\nHand-edited leftover prompt.\n';
+    await mkdir(path.join(dir, '.github/prompts'), { recursive: true });
+    await writeFile(path.join(dir, unedited), uneditedBody);
+    await writeFile(path.join(dir, edited), editedBody);
+
+    const manifestPath = path.join(dir, '.agentinit/manifest.json');
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as {
+      files: Record<string, { sha256: string }>;
+    };
+    manifest.files[unedited] = { sha256: contentHash(uneditedBody) };
+    manifest.files[edited] = { sha256: contentHash('original prompt body\n') };
+    await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+
+    const again = await runCli(['init', '--yes', '--cwd', dir], {
+      now: new Date('2026-11-02T01:10:00.000Z'),
+      backupSuffix: SUFFIX,
+    });
+    expect(again.code).toBe(0);
+    expect(await listFiles(dir)).not.toContain(unedited);
+    expect(await listFiles(dir)).not.toContain(edited);
+    expect(await listFiles(dir)).toContain('.github/skills/new-feature/SKILL.md');
+    expect(await readFile(path.join(dir, '.agentinit/backups', STAMP, edited), 'utf8')).toBe(editedBody);
+    expect(again.stdout).toContain('deleted');
+  });
+
   it('An existing same-named workflow file is never overwritten without confirmation or --force', async () => {
     const skipped = await temp.copyFixture('existing-workflow-file');
     const skip = await runCli(['init', '--yes', '--agents', 'cursor', '--cwd', skipped]);
