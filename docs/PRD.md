@@ -230,7 +230,7 @@ Every prompt has a defined non-interactive answer:
 | Already up to date: Done or Change setup | Done |
 | Existing unmanaged shared file | Adopt (§6.3) |
 | Existing unmanaged non-shared file | Skip and report |
-| Managed content edited by hand | Skip and report (stale `.cursor/commands/*.md` and `.windsurf/workflows/*.md` leftovers are backed up and removed; §6.3) |
+| Managed content edited by hand | Skip and report (stale `.cursor/commands/*.md`, `.windsurf/workflows/*.md`, and `.github/prompts/*.prompt.md` leftovers are backed up and removed; §6.3) |
 | `selections.excluded` | Kept as saved; `--yes` never adds or removes excluded ids |
 | `selections.workflows` | Kept as saved unless `--no-workflows` is passed |
 
@@ -672,7 +672,7 @@ Adopting or updating a block leaves every byte outside the markers unchanged. Ba
 - **Forward compatibility (from 0.1.1):** unknown keys at the top level, in `selections`, and in each file entry are ignored for validation and preserved on rewrite (appended after known keys, values kept). Manifest changes in 0.x are additive and optional only. 0.1.0 readers remain strict and reject unknown keys; keep the strict window short by shipping tolerant readers promptly.
 - **Closed-field values (from 0.1.2):** a new value in a closed manifest field (`language`, `agents`, `mode`) needs a minor release. Older readers that fail the schema but see a newer valid `cliVersion` answer with the upgrade message (§3.4), not a corrupt-file recover hint. From 0.2.0, `selections.language` may also be `javascript` or `javascript-jsdoc` (closed set; not arbitrary registry ids).
 - Hash matches → safe to regenerate silently.
-- Hash differs (user edited) → show the diff and ask; with `--yes`, skip and report. Exception: a stale hand-edited `.cursor/commands/*.md` leftover from 0.1.0, or a stale hand-edited `.windsurf/workflows/*.md` leftover, is backed up and removed even with `--yes` (see §6.3), so the old slash file is not listed beside the new skill.
+- Hash differs (user edited) → show the diff and ask; with `--yes`, skip and report. Exception: a stale hand-edited `.cursor/commands/*.md` leftover from 0.1.0, a stale hand-edited `.windsurf/workflows/*.md` leftover, or a stale hand-edited `.github/prompts/*.prompt.md` leftover, is backed up and removed even with `--yes` (see §6.3), so the old slash file is not listed beside the new skill.
 
 ### 6.3 Conflicts With Existing Files
 For each existing file AgentInit wants to write that it doesn't already own:
@@ -911,6 +911,7 @@ There is no telemetry, so every metric uses public signals. Targets are for the 
 ## 13. Known Limitations (v0.3)
 
 - **Copilot surfaces that ignore `AGENTS.md`** (e.g., JetBrains / Visual Studio / GitHub.com Chat — see `docs/compatibility.md`) only see `.github/copilot-instructions.md`. Opt-in with `init --copilot-inline` (or *Customize* when Copilot is selected) to copy the always-on core (including Project conventions) into that file. A `project-domain` block is not copied.
+- **Copilot on Eclipse and Xcode** do not support agent skills, so workflow and manual skills under `.github/skills/` never load there. Always-on rules still reach those surfaces through `.github/copilot-instructions.md` when inline mode is on (see `docs/compatibility.md`).
 - **Glob-scoped rules in Claude Code** may not load when a new file is being created. Claude has no description-based rule activation, so `auto` falls back to globs there.
 - **Copilot on GitHub.com** reads `applyTo` on path-specific instructions, so those rules may not load when a new file is being created. VS Code loads the same file when `description` matches the task.
 - **Monorepos** are detected but not compiled; users run the CLI inside one package.

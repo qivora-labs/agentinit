@@ -15,11 +15,11 @@ T93 compatibility re-verify (2026-12-16) found that current VS Code Copilot no l
 - [Agent Skills reference](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference): Copilot project skills live in `.github/skills/<id>/SKILL.md`. `name` must match the folder. `disable-model-invocation: true` keeps slash-only invocation. `argument-hint` is supported.
 - [GitHub agent skills](https://docs.github.com/en/copilot/concepts/customizations/agent-skills): Copilot cloud agent, Copilot CLI, and IDE agent mode use skills. Project folders listed there are `.github/skills`, `.claude/skills`, or `.agents/skills`; locations depend on the surface.
 
-`src/targets/copilot.ts` still writes workflows to `.github/prompts/<id>.prompt.md` and manual fragments to `.github/prompts/agentinit-<id>.prompt.md`. Rules, `AGENTS.md`, and `--copilot-inline` still match vendor docs. Owner (2026-12-16): T93 stays a no-go until this migration and T94 land.
+Before this task, `src/targets/copilot.ts` wrote workflows to `.github/prompts/<id>.prompt.md` and manual fragments to `.github/prompts/agentinit-<id>.prompt.md`. Rules, `AGENTS.md`, and `--copilot-inline` still matched vendor docs. Owner (2026-12-16): T93 stayed a no-go until this migration and T94 landed.
 
-Manual fragments share the prompt-file format. If Copilot harness sessions ignore those files too, manuals are silent on current Copilot the same way workflows are. Confirm at task time.
+Manual fragments shared the prompt-file format. If Copilot harness sessions ignored those files too, manuals were silent on current Copilot the same way workflows were. Confirmed at task time (see **Notes**).
 
-GitHub docs say some Copilot surfaces load `.claude/skills`. VS Code's Copilot harness table lists `.github/skills` as the native project folder. Verify before skipping Copilot skills when Claude is selected: a skip that is right for cloud agent can hide workflows in VS Code.
+GitHub docs said some Copilot surfaces load `.claude/skills`. VS Code's Copilot harness table lists `.github/skills` as the native project folder. Verified before skipping Copilot skills when Claude is selected: a skip that is right for cloud agent can hide workflows in VS Code (decision 4B).
 
 ## Decisions (owner, before starting)
 First re-verify current VS Code and GitHub Copilot docs and record the URLs under **Notes**: skill folders per surface, slash-only frontmatter, and whether manuals as prompt files still load. Then choose:
