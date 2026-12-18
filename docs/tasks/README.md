@@ -117,7 +117,7 @@ Size: **S** ≈ under 1 hour of agent work · **M** ≈ 1–3 hours · **L** ≈
 | [T92](T92-effectiveness-eval-0-3.md) | Effectiveness eval: conventions and customize | M19 | T85, T87 | M | done |
 | [T94](T94-windsurf-workflow-skills.md) | Windsurf workflows move to skills | M19 | T51 | M | done |
 | [T95](T95-copilot-workflow-skills.md) | Copilot workflows move to skills | M19 | T51, T90 | M | done |
-| [T93](T93-release-gate-0-3.md) | 0.3 release gate | M19 | T91, T92, T94, T95 | M | todo |
+| [T93](T93-release-gate-0-3.md) | 0.3 release gate | M19 | T91, T92, T94, T95 | M | done |
 
 **M14 — Lifecycle commands** comes from PRD §6.6 and backlog P2.1. T77 pulls the "re-sync from a manifest" path out of `init` so `update`, `add`, and `remove <id>` share one pipeline and one set of safety rules. Owner decision on 2026-11-30: `add` of a fragment outside its `appliesTo` range exits `1` unless `--force`.
 
