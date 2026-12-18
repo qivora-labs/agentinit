@@ -25,10 +25,10 @@ Final gate for the minor; mirrors T76 for 0.2. Work lands on `release/0.3` first
 - Creating `release/0.3` (owner operation in backlog).
 
 ## Acceptance criteria
-- [ ] T77–T92, T94, and T95 marked `done`.
-- [ ] T92 go recorded; compatibility dates updated.
-- [ ] `docs/release-checklist.md` has a 0.3 path an owner can follow.
-- [ ] `pnpm changeset status` on the release branch proposes `0.3.0` with accurate notes.
+- [x] T77–T92, T94, and T95 marked `done`.
+- [x] T92 go recorded; compatibility dates updated.
+- [x] `docs/release-checklist.md` has a 0.3 path an owner can follow.
+- [x] `pnpm changeset status` on the release branch proposes `0.3.0` with accurate notes.
 
 ## Verify
 ```bash
@@ -42,7 +42,16 @@ node dist/cli.js doctor
 `docs: add 0.3 release gate and refresh compatibility`
 
 ## Notes
-- **No-go (owner, 2026-12-16):** do not mark T93 done, and do not treat `release/0.3` as ready to merge, until Windsurf and Copilot workflows are migrated to skills. Implementing those adapters is outside this task's scope.
+- **No-go lifted:** T94 and T95 are `done`; Windsurf and Copilot workflows ship as skills.
 - **Eval:** T92 is go. Owner signed `docs/evals/results-v0.3.md` on 2026-12-16.
-- **Compatibility re-verify (2026-12-16):** Cursor 2.4 and Claude Code 2.1.84 still load the skills agentinit writes, including `/agentinit-customize`. Rules, `AGENTS.md`, and Copilot inline surfaces still match vendor docs. Devin Desktop 3.9.19 removed Cascade; Devin Local does not load `.windsurf/workflows/`. VS Code Copilot harness sessions do not load `.github/prompts/*.prompt.md` (Local harness only; removal February 2027). Facts recorded in `docs/compatibility.md`.
-- **Unblocks:** [T94](T94-windsurf-workflow-skills.md) and [T95](T95-copilot-workflow-skills.md) write skills for those two targets and keep the old paths owned so re-runs clean them up. Re-run this gate after both are `done`.
+- **Compatibility re-verify (2026-12-18):** Cursor still loads `.cursor/skills/` (and `.claude/skills/` for compatibility) as `/` skills; Claude Code skills docs were briefly unreachable (HTTP 502) during this gate, so Claude skill floors stay on the prior verify plus the VS Code / Devin import tables. Devin Local / CLI load `.devin/skills/` with `triggers: [user]`; Cascade workflows remain unsupported. Copilot VS Code skills are GA in 1.109 under `.github/skills/` with slash invoke and `disable-model-invocation`; prompt files remain Local-harness-only (removal February 2027). Copilot AGENTS.md vs `copilot-instructions.md` surface matrix still matches GitHub's custom-instructions reference. Facts recorded in `docs/compatibility.md`.
+- **Changesets:** `pnpm changeset status --verbose` → `@agentinit/cli -> 0.3.0` from thirteen pending files; lifecycle, team fragments, customize, conventions, doctor CI / `fragment-update`, Copilot inline, Windsurf and Copilot skills, and `--json` kinds `team-fragment-invalid` / `fragment-update` are covered. No consolidation.
+- **Pre-merge re-check (2026-12-18):** an audit of T77–T95 against the PRD found three defects, fixed on this branch with tests:
+  - `remove <id>` ignored libraries that were detected but not yet saved. It wrote their rules instead of recording the opt-out, and the dependents check missed detected dependents. The sync core now passes detected ids to the selection transform, and saves the manifest when only selections or fragment versions change.
+  - Import-style detection skipped multi-line `import { … } from` lists, which could render the wrong Project conventions bullet.
+  - `--help` showed `(default: true)` on `--no-copilot-inline`.
+- **Changesets (revised 2026-12-18):** added `BREAKING CHANGE` notes per `CONTRIBUTING.md` for the new `--json` kinds `team-fragment-invalid` and `fragment-update`, and for `missing` and leftover-workflow `stale` severities that can be `warning`. Also corrected the Copilot manual skill path to `.github/skills/agentinit-<id>/`, recorded the raised minimums (Windsurf 3.9.19, Copilot VS Code 1.109), and noted that 0.2.x cannot read a 0.3 manifest with skill paths, so a pinned `doctor` must be bumped together with the project. `CONTRIBUTING.md` lists the 0.3 kinds.
+- **Claude Code skills docs re-checked (2026-12-18):** [Skills](https://code.claude.com/docs/en/skills) returns HTTP 200 again. It confirms `.claude/skills/<name>/SKILL.md`, `/name` invocation, `disable-model-invocation`, and that Claude Code ignores unrecognized frontmatter fields.
+- **Known follow-up (not in 0.3):** Windsurf + Copilot without Claude Code lists each workflow twice in Devin (documented in PRD §5.4 and `docs/compatibility.md`); Windsurf should skip skills when Copilot is selected.
+- **Dogfood:** `node dist/cli.js doctor` → "No issues found." (exit 0); init not re-run.
+- **Owner next:** merge `main` → `release/0.3`, PR `release/0.3` → `main`, Version Packages → publish. Move T77–T95 into `completed.md` when the next release is planned. Record merge PR URL and npm `0.3.0` here when published.

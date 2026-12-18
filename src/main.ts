@@ -137,10 +137,9 @@ function createCli(): CAC {
   cli.command('update', 'Re-sync rules and list fragment version changes');
   cli.command('add <...ids>', 'Add fragments to the saved selection and regenerate');
   // cac sets default:true for negated flags and prints "(default: true)", which
-  // reads as if workflows are skipped by default. Strip that from help only;
-  // absence of the flag still leaves workflows on (`options.workflows === false`
-  // only when the flag is passed).
-  cli.help(omitNoWorkflowsDefault);
+  // reads as if workflows are skipped, or Copilot inline mode is on, by default.
+  // Strip that from help only; parsing is unchanged.
+  cli.help(omitNegatedFlagDefaults);
   cli.version(pkg.version);
   // Help and version are printed by run() so tests can capture the streams.
   cli.showHelpOnExit = false;
@@ -369,8 +368,11 @@ function printHelp(cli: CAC, stdout: Writable): void {
   }
 }
 
-/** Drop cac's misleading `(default: true)` from the `--no-workflows` help line. */
-function omitNoWorkflowsDefault(
+/**
+ * cac prints `(default: true)` on every `--no-*` option, which reads as if the
+ * negation were on by default (`--no-workflows`, `--no-copilot-inline`). Drop it.
+ */
+function omitNegatedFlagDefaults(
   sections: readonly { readonly title?: string; readonly body: string }[],
 ): { title?: string; body: string }[] {
   return sections.map((section) => {
@@ -380,7 +382,7 @@ function omitNoWorkflowsDefault(
       body: section.body
         .split('\n')
         .map((line) =>
-          line.includes('--no-workflows') ? line.replace(/\s*\(default: true\)\s*$/u, '') : line,
+          /^\s*--no-/u.test(line) ? line.replace(/\s*\(default: true\)\s*$/u, '') : line,
         )
         .join('\n'),
     };

@@ -23,9 +23,9 @@ import {
   requireValidTeamRegistry,
 } from './load-project-registry.js';
 import {
-  asSavedSelections,
   emitSyncReport,
   syncFromManifest,
+  type DetectedSelectionIds,
   type SyncOptions,
 } from './sync.js';
 import pkg from '../../package.json' with { type: 'json' };
@@ -104,17 +104,23 @@ async function removeIds(
     throw new AgentInitError('Not initialized.', { hint: INIT_FIX });
   }
 
-  const saved = asSavedSelections(manifest.selections);
-  const plan = planRemovals(registry, saved, ids);
-
+  // Detection joins saved selections inside the sync, so the plan is made there:
+  // a library that is detected but not yet saved is still "selected" (PRD §6.6).
+  let plan: RemovePlan | undefined;
   const result = await syncFromManifest(
     ctx,
     logger,
     registry,
     manifest,
-    (current) => applyRemoveTransform(current, plan),
+    (current, detected) => {
+      plan = planRemovals(registry, current, ids, detected);
+      return applyRemoveTransform(current, plan);
+    },
     options,
   );
+  if (plan === undefined) {
+    throw new AgentInitError('Could not plan the removal.');
+  }
 
   const notices = [...removeReportNotices(registry, plan), ...result.notices];
   return emitSyncReport(ctx, logger, options, { ...result, notices });
@@ -127,11 +133,15 @@ async function removeIds(
  *
  * A sticky id that left the registry (deleted team file) can still be removed
  * from the manifest so projects are not stuck on `Unknown fragment`.
+ *
+ * `detected` holds the ids the re-sync would add from detection. They count as
+ * selected, both for the id being removed and for its dependents.
  */
 export function planRemovals(
   registry: Registry,
   saved: SavedSelections,
   ids: readonly string[],
+  detected: DetectedSelectionIds = { frameworks: [], libraries: [] },
 ): RemovePlan {
   const matched = matchFragmentIds(registry, ids);
   const removable: { readonly id: string; readonly category: 'framework' | 'library' }[] = [];
@@ -150,7 +160,7 @@ export function planRemovals(
     });
   }
 
-  const selected = selectedIds(saved);
+  const selected = selectedIds(saved, detected);
   const excluded = new Set(saved.excluded);
   const notSelected: string[] = [];
   const toRemoveSet = new Set<string>();
@@ -165,7 +175,7 @@ export function planRemovals(
     categoryById.set(entry.id, entry.category);
   }
 
-  assertNoOrphanDependents(registry, saved, toRemoveSet);
+  assertNoOrphanDependents(registry, saved, detected, toRemoveSet);
 
   const frameworks: string[] = [];
   const libraries: string[] = [];
@@ -296,12 +306,13 @@ function reportRemoveAll(
 function assertNoOrphanDependents(
   registry: Registry,
   saved: SavedSelections,
+  detected: DetectedSelectionIds,
   toRemove: ReadonlySet<string>,
 ): void {
   if (toRemove.size === 0) return;
 
   const remaining = new Set(
-    [...saved.frameworks, ...saved.libraries].filter(
+    [...selectedIds(saved, detected)].filter(
       (id) => !toRemove.has(id) && !saved.excluded.includes(id),
     ),
   );
@@ -364,8 +375,13 @@ function removableCategory(fragment: Fragment): 'framework' | 'library' {
   }
 }
 
-function selectedIds(saved: SavedSelections): Set<string> {
-  return new Set([...saved.frameworks, ...saved.libraries]);
+function selectedIds(saved: SavedSelections, detected: DetectedSelectionIds): Set<string> {
+  return new Set([
+    ...saved.frameworks,
+    ...saved.libraries,
+    ...detected.frameworks,
+    ...detected.libraries,
+  ]);
 }
 
 function unknownFragmentError(id: string, suggestion: string | undefined): AgentInitError {
