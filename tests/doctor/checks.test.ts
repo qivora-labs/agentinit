@@ -305,6 +305,19 @@ describe('checkChanges', () => {
     ]);
   });
 
+  it('errors on leftover Copilot prompt files when CLI versions match', () => {
+    const path = '.github/prompts/new-feature.prompt.md';
+    expect(checkChanges([{ kind: 'delete-stale', path }], SAME_VERSIONS, new Set([path]))).toEqual([
+      {
+        kind: 'stale',
+        severity: 'error',
+        path,
+        message: `${path} is no longer generated.`,
+        fix: FIX,
+      },
+    ]);
+  });
+
   it('errors on leftover Windsurf workflows when CLI versions match', () => {
     const path = '.windsurf/workflows/new-feature.md';
     expect(checkChanges([{ kind: 'delete-stale', path }], SAME_VERSIONS, new Set([path]))).toEqual([
