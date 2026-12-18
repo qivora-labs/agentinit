@@ -122,6 +122,41 @@ describe('detectConventions', () => {
     ).toBe('separate');
   });
 
+  it('counts imports and re-exports whose binding list spans several lines', async () => {
+    const root = await tempDir();
+    await mkdir(path.join(root, 'src', 'feature'), { recursive: true });
+    await writeFile(
+      path.join(root, 'package.json'),
+      JSON.stringify({ name: 'multiline-imports', devDependencies: { typescript: '5.9.0' } }),
+    );
+    await writeFile(
+      path.join(root, 'tsconfig.json'),
+      JSON.stringify({ compilerOptions: { strict: true, paths: { '@/*': ['./src/*'] } } }),
+    );
+    // Prettier output: one alias import on a line, three wrapped relative ones.
+    await writeFile(
+      path.join(root, 'src', 'feature', 'index.ts'),
+      [
+        "import { one } from '@/lib/one';",
+        'import {',
+        '  alpha,',
+        '  beta,',
+        "} from '../lib/alpha';",
+        'import type {',
+        '  Gamma,',
+        '  Delta,',
+        "} from '../lib/types';",
+        'export {',
+        '  epsilon,',
+        '  zeta,',
+        "} from '../lib/epsilon';",
+        '',
+      ].join('\n'),
+    );
+
+    expect(detectConventions(root, pkg(root)).importStyle).toBe('relative');
+  });
+
   it('does not treat a bare * path mapping as matching every import', async () => {
     const root = await tempDir();
     await mkdir(path.join(root, 'src', 'lib'), { recursive: true });

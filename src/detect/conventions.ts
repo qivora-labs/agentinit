@@ -58,9 +58,13 @@ const OXLINT_CONFIGS = ['.oxlintrc.json', 'oxlint.json'] as const;
 /**
  * `import … from '…'`, side-effect `import '…'`, `export … from '…'`, and
  * `require('…')`. No AST dependency (PRD §4.2).
+ *
+ * The binding list may span lines (Prettier wraps long `import { … }` lists),
+ * so it excludes quotes and `;` instead of newlines: a match cannot run past
+ * the next string or statement end.
  */
 const SPECIFIER_RE =
-  /(?:import\s+(?:type\s+)?(?:[^'"\n]*?\s+from\s+)?|export\s+(?:type\s+)?(?:[^'"\n]*?\s+from\s+)|require\s*\(\s*)['"]([^'"]+)['"]/g;
+  /(?:\bimport\s+(?:type\s+)?(?:[^'";]*?\s+from\s+)?|\bexport\s+(?:type\s+)?(?:[^'";]*?\s+from\s+)|\brequire\s*\(\s*)['"]([^'"\n]+)['"]/g;
 
 export interface ConventionScanLimits {
   readonly maxFiles: number;
