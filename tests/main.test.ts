@@ -92,6 +92,16 @@ describe('run', () => {
     );
   });
 
+  it('lists --no-copilot-inline without a misleading default', async () => {
+    const result = await runCli(['--help']);
+    expect(result.code).toBe(0);
+    const inlineLine = result.stdout
+      .split('\n')
+      .find((line) => line.includes('--no-copilot-inline'));
+    expect(inlineLine).toBeDefined();
+    expect(inlineLine).not.toContain('(default:');
+  });
+
   it('prints the wordmark above help on a terminal and does not close the frame', async () => {
     const result = await runCli(['--help'], { stdoutTTY: true });
     expect(result.code).toBe(0);
