@@ -166,6 +166,46 @@ describe('planRemovals', () => {
   });
 });
 
+describe('planRemovals with detected ids', () => {
+  const detected = { frameworks: [], libraries: ['zustand'] };
+
+  it('removes a detected library that is not saved yet', () => {
+    const plan = planRemovals(removeRegistry, saved({ libraries: ['tailwind'] }), ['zustand'], detected);
+    expect(plan.toRemove).toEqual(['zustand']);
+    expect(plan.notSelected).toEqual([]);
+  });
+
+  it('reports a detected library that is already excluded as not selected', () => {
+    const plan = planRemovals(
+      removeRegistry,
+      saved({ libraries: ['tailwind'], excluded: ['zustand'] }),
+      ['zustand'],
+      detected,
+    );
+    expect(plan.toRemove).toEqual([]);
+    expect(plan.notSelected).toEqual(['zustand']);
+  });
+
+  it('exits 1 when a detected dependent that is not saved still requires the id', () => {
+    expect(() =>
+      planRemovals(removeRegistry, saved({ libraries: ['tailwind'] }), ['tailwind'], {
+        frameworks: [],
+        libraries: ['shadcn'],
+      }),
+    ).toThrow('Cannot remove "tailwind" — required by "shadcn".');
+  });
+
+  it('allows the removal when the detected dependent is excluded', () => {
+    const plan = planRemovals(
+      removeRegistry,
+      saved({ libraries: ['tailwind'], excluded: ['shadcn'] }),
+      ['tailwind'],
+      { frameworks: [], libraries: ['shadcn'] },
+    );
+    expect(plan.toRemove).toEqual(['tailwind']);
+  });
+});
+
 describe('applyRemoveTransform', () => {
   it('drops ids from selections and adds them to excluded', () => {
     const plan = planRemovals(removeRegistry, saved(), ['zustand', 'react-query']);

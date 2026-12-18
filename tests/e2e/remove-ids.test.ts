@@ -12,6 +12,15 @@ const STAMP = `20261106T093700000Z-${SUFFIX}`;
 
 afterEach(() => temp.cleanup());
 
+async function addDevDependency(dir: string, name: string, version: string): Promise<void> {
+  const file = path.join(dir, 'package.json');
+  const parsed: unknown = JSON.parse(await readFile(file, 'utf8'));
+  if (typeof parsed !== 'object' || parsed === null) throw new Error('package.json is not an object');
+  const pkgJson = parsed as { devDependencies?: Record<string, string> };
+  pkgJson.devDependencies = { ...pkgJson.devDependencies, [name]: version };
+  await writeFile(file, `${JSON.stringify(pkgJson, null, 2)}\n`);
+}
+
 describe('remove <id...>', () => {
   it('removes a library, records the opt-out, and leaves doctor clean', async () => {
     const dir = await temp.copyFixture('next15-app');
@@ -59,6 +68,56 @@ describe('remove <id...>', () => {
     const result = await runCli(['remove', 'zustand', '--yes', '--cwd', dir]);
     expect(result.code).toBe(0);
     expect(result.stdout + result.stderr).toMatch(/not selected/iu);
+    expect(await treeDigest(dir)).toBe(before);
+  });
+
+  it('records the opt-out for a library detected after init and writes none of its rules', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
+    await addDevDependency(dir, 'vitest', '3.1.1');
+    const unselected = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(unselected.stdout).toContain('"unselected"');
+    const filesBefore = await listFiles(dir);
+
+    const result = await runCli(['remove', 'vitest', '--yes', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    expect(result.stdout + result.stderr).toContain('Removed: Vitest');
+    expect(result.stdout + result.stderr).not.toMatch(/not selected/iu);
+    expect(await listFiles(dir)).toEqual(filesBefore);
+
+    const manifest = await readManifest(dir, pkg.version);
+    expect(manifest?.selections.libraries).not.toContain('vitest');
+    expect(manifest?.selections.excluded).toContain('vitest');
+
+    const doctor = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(doctor.code).toBe(0);
+    const again = await runCli(['init', '--yes', '--cwd', dir]);
+    expect(again.code).toBe(0);
+    expect(await listFiles(dir)).toEqual(filesBefore);
+  });
+
+  it('writes the rules again when add follows a remove that changed only the manifest', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
+    await addDevDependency(dir, 'vitest', '3.1.1');
+    expect((await runCli(['remove', 'vitest', '--yes', '--cwd', dir])).code).toBe(0);
+
+    const added = await runCli(['add', 'vitest', '--yes', '--cwd', dir]);
+    expect(added.code).toBe(0);
+    expect(await listFiles(dir)).toContain('.cursor/rules/agentinit-vitest.mdc');
+    const manifest = await readManifest(dir, pkg.version);
+    expect(manifest?.selections.libraries).toContain('vitest');
+    expect(manifest?.selections.excluded).not.toContain('vitest');
+  });
+
+  it('leaves the manifest byte-identical on --dry-run of a manifest-only removal', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
+    await addDevDependency(dir, 'vitest', '3.1.1');
+    const before = await treeDigest(dir);
+
+    const result = await runCli(['remove', 'vitest', '--yes', '--dry-run', '--cwd', dir]);
+    expect(result.code).toBe(0);
     expect(await treeDigest(dir)).toBe(before);
   });
 

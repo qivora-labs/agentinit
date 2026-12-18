@@ -1,3 +1,5 @@
+import { rename, rm, writeFile } from 'node:fs/promises';
+import * as path from 'node:path';
 import type { Writable } from 'node:stream';
 import {
   assessCliCompat,
@@ -19,7 +21,12 @@ import {
   sharedFilesWithOutsideH1,
   type Change,
 } from '../io/changes.js';
-import { withPreservedExtras, type Manifest } from '../io/manifest.js';
+import {
+  MANIFEST_PATH,
+  serializeManifest,
+  withPreservedExtras,
+  type Manifest,
+} from '../io/manifest.js';
 import { languageFamily } from '../language-family.js';
 import { buildPlan } from '../plan/build-plan.js';
 import { ALWAYS_ON_TOKEN_LIMIT } from '../plan/tokens.js';
@@ -83,8 +90,21 @@ export interface SyncOptions {
   readonly onAtomicWrite?: (active: boolean) => void;
 }
 
+/**
+ * Framework and library ids fresh detection suggests on this re-sync, before
+ * `excluded` is applied. `setupFromSaved` unions these with saved ids, so a
+ * transform that decides what is "selected" must count them too.
+ */
+export interface DetectedSelectionIds {
+  readonly frameworks: readonly string[];
+  readonly libraries: readonly string[];
+}
+
 /** Mutate saved selections before the non-interactive re-sync (identity, add, remove). */
-export type SelectionsTransform = (saved: SavedSelections) => SavedSelections;
+export type SelectionsTransform = (
+  saved: SavedSelections,
+  detected: DetectedSelectionIds,
+) => SavedSelections;
 
 export interface Setup {
   readonly selection: Selection;
@@ -168,7 +188,7 @@ export async function syncFromManifest(
   const compat = assessCliCompat(pkg.version, manifest.cliVersion);
   enforceWriteCompat(ctx, logger, compat);
 
-  const saved = transform(asSavedSelections(manifest.selections));
+  const saved = transform(asSavedSelections(manifest.selections), detectedSelectionIds(detection));
   const setup = setupFromSaved(ctx, detection, saved, registry);
   const prepared = await prepareWrite(root, registry, detection, setup, manifest, ctx, prompts);
   const notices = noticeLines(registry, detection, prepared.resolved, setup.notices, {
@@ -178,6 +198,11 @@ export async function syncFromManifest(
   });
 
   if (!hasWork(prepared.changes)) {
+    // No file changes, but `remove <id>` of a detected-only id, `add` of an
+    // excluded id, or a fragment-only version bump still changes the manifest.
+    if (!ctx.dryRun) {
+      await persistManifestOnly(root, manifest, prepared, setup, options);
+    }
     return {
       kind: 'up-to-date',
       plan: prepared.plan,
@@ -260,6 +285,54 @@ export function emitSyncReport(
     fragmentChanges,
     teamFragments: countResolvedTeamFragments(result.resolved, result.workflows),
   });
+}
+
+export function detectedSelectionIds(detection: DetectionResult): DetectedSelectionIds {
+  if (detection.mode === 'greenfield') return { frameworks: [], libraries: [] };
+  return { frameworks: detection.draft.frameworks, libraries: detection.draft.libraries };
+}
+
+/**
+ * Rewrite only the manifest when selections or fragment versions changed and
+ * no generated file did. File entries are kept as they are. The running CLI
+ * version is ignored when comparing, so an up-to-date re-sync under a newer CLI
+ * does not rewrite the manifest just to bump `cliVersion`.
+ */
+async function persistManifestOnly(
+  root: string,
+  previous: Manifest,
+  prepared: PreparedWrite,
+  setup: Setup,
+  options: SyncOptions,
+): Promise<void> {
+  const body = withPreservedExtras(
+    manifestBody(prepared.profile, prepared.resolved, setup.excluded, setup.workflows, setup.copilotInline),
+    previous,
+  );
+  const next: Manifest = { ...body, files: previous.files };
+  const unchanged =
+    serializeManifest({ ...next, cliVersion: previous.cliVersion }) === serializeManifest(previous);
+  if (unchanged) return;
+
+  const absolute = path.join(root, MANIFEST_PATH);
+  const tmp = path.join(path.dirname(absolute), `.agentinit-manifest-${String(process.pid)}.tmp`);
+  options.onAtomicWrite?.(true);
+  try {
+    await writeFile(tmp, serializeManifest(next), 'utf8');
+    if (options.shouldStop?.() === true) {
+      throw new AgentInitError('Interrupted.', { exitCode: CANCELLED });
+    }
+    await rename(tmp, absolute);
+  } catch (error) {
+    try {
+      await rm(tmp, { force: true });
+    } catch {
+      // The original error is the one the caller needs.
+    }
+    throw error;
+  } finally {
+    options.onAtomicWrite?.(false);
+  }
 }
 
 export function asSavedSelections(selections: Manifest['selections']): SavedSelections {
