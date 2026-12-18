@@ -399,7 +399,7 @@ describe('buildPlan', () => {
     // Windsurf omits skills when Claude is selected; Claude skills cover Devin Local.
     expect(withWorkflows.ops.some((op) => op.path.startsWith('.devin/skills/'))).toBe(false);
     expect(withWorkflows.ops.some((op) => op.path.includes('/workflows/'))).toBe(false);
-    expect(withWorkflows.ops.some((op) => op.path.includes('/prompts/'))).toBe(true);
+    expect(withWorkflows.ops.some((op) => op.path.startsWith('.github/skills/'))).toBe(true);
     expect(
       buildPlan(profile({ ...allAgents, agents: ['windsurf'] }), sample).ops.some((op) =>
         op.path.startsWith('.devin/skills/'),

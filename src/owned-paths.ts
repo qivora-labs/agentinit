@@ -40,6 +40,7 @@ const RULE_FORMS = [
  * Whole-file workflow and manual outputs (`<id>` in the named slot).
  * `.cursor/commands/` stays owned so 0.1.0 leftovers can be deleted as stale.
  * `.windsurf/workflows/` stays owned so Cascade leftovers can be deleted as stale.
+ * `.github/prompts/` stays owned so Copilot prompt-file leftovers can be deleted as stale.
  */
 const WORKFLOW_FORMS = [
   { prefix: '.cursor/commands/', suffix: '.md' },
@@ -47,11 +48,12 @@ const WORKFLOW_FORMS = [
   { prefix: '.github/prompts/', suffix: '.prompt.md' },
 ] as const;
 
-/** Skill folders: Claude, Cursor, and Devin Local workflow skills. */
+/** Skill folders: Claude, Cursor, Devin Local, and Copilot workflow skills. */
 const SKILL_FORMS = [
   { prefix: '.claude/skills/', suffix: '/SKILL.md' },
   { prefix: '.cursor/skills/', suffix: '/SKILL.md' },
   { prefix: '.devin/skills/', suffix: '/SKILL.md' },
+  { prefix: '.github/skills/', suffix: '/SKILL.md' },
 ] as const;
 
 /**

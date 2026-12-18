@@ -92,12 +92,17 @@ Piped or CI output (and `--dry-run`) keeps the full file tree. New files are lis
 │   ├── copilot-instructions.md (created)
 │   ├── instructions
 │   │   └── agentinit-nextjs-app-router.instructions.md (created)
-│   └── prompts
-│       ├── agentinit-customize.prompt.md (created)
-│       ├── new-feature.prompt.md (created)
-│       ├── refactor.prompt.md (created)
-│       ├── review-arch.prompt.md (created)
-│       └── write-tests.prompt.md (created)
+│   └── skills
+│       ├── agentinit-customize
+│       │   └── SKILL.md (created)
+│       ├── new-feature
+│       │   └── SKILL.md (created)
+│       ├── refactor
+│       │   └── SKILL.md (created)
+│       ├── review-arch
+│       │   └── SKILL.md (created)
+│       └── write-tests
+│           └── SKILL.md (created)
 ├── .windsurf
 │   └── rules
 │       └── agentinit-nextjs-app-router.md (created)
@@ -148,7 +153,7 @@ Older versions may silently ignore newer formats. **Minimum** is the oldest vers
 | **Cursor** | 2.4 | `.cursor/rules/*.mdc`, `.cursor/skills/*/SKILL.md` (skipped when Claude Code is selected); reads `AGENTS.md` |
 | **Claude Code** | 2.1.84 | `CLAUDE.md` → `@AGENTS.md`, `.claude/rules/*.md`, `.claude/skills/*/SKILL.md` |
 | **Windsurf** | 3.9.19 | `.windsurf/rules/*.md`, `.devin/skills/*/SKILL.md` (skipped when Claude Code is selected); root `AGENTS.md` always-on |
-| **GitHub Copilot** (VS Code) | 1.104 | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `.github/prompts/*.prompt.md`; reads `AGENTS.md` |
+| **GitHub Copilot** (VS Code) | 1.109 | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `.github/skills/*/SKILL.md`; reads `AGENTS.md` |
 
 [`docs/compatibility.md`](docs/compatibility.md) has the minimum for each kind of file (rules, workflows, `AGENTS.md`), the changelog entry behind each one, and known caveats. For example, no Cursor changelog says when it started reading `AGENTS.md`.
 

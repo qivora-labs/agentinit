@@ -687,19 +687,20 @@ function edited(change: DriftChange): DoctorIssue {
 }
 
 /**
- * Leftover `.windsurf/workflows/` files from an older CLI are `stale`. Warning
- * when CLI versions differ so unpinned CI does not fail before `init`; error
- * when versions match.
+ * Leftover `.windsurf/workflows/` and `.github/prompts/` files from an older
+ * CLI are `stale`. Warning when CLI versions differ so unpinned CI does not
+ * fail before `init`; error when versions match.
  */
 function staleIssue(change: DriftChange, cliVersions: DoctorCliVersions): DoctorIssue {
-  if (cliVersionsDiffer(cliVersions) && isLeftoverWindsurfWorkflow(change.path)) {
+  if (cliVersionsDiffer(cliVersions) && isLeftoverMigratedSlashFile(change.path)) {
     return staleVersionAware(change, cliVersions);
   }
   return drifted(change, 'stale', 'is no longer generated');
 }
 
-function isLeftoverWindsurfWorkflow(filePath: string): boolean {
-  return filePath.startsWith('.windsurf/workflows/') && filePath.endsWith('.md');
+function isLeftoverMigratedSlashFile(filePath: string): boolean {
+  if (filePath.startsWith('.windsurf/workflows/') && filePath.endsWith('.md')) return true;
+  return filePath.startsWith('.github/prompts/') && filePath.endsWith('.prompt.md');
 }
 
 function staleVersionAware(change: DriftChange, cliVersions: DoctorCliVersions): DoctorIssue {

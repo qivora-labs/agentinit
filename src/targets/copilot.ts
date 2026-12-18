@@ -6,6 +6,9 @@ import type { FileOp } from '../types.js';
 
 const POINTER = 'Follow `AGENTS.md` at the repository root.\n\nScoped rules are in `.github/instructions/`.';
 
+/** VS Code Copilot silently drops a skill whose `name` is longer than this. */
+const SKILL_NAME_LIMIT = 64;
+
 /**
  * Copilot reads `AGENTS.md` on many surfaces and only
  * `.github/copilot-instructions.md` on others (PRD §5.1, §5.3, §13). By
@@ -15,22 +18,24 @@ const POINTER = 'Follow `AGENTS.md` at the repository root.\n\nScoped rules are 
  * GitHub.com reads. `applyTo` is one double-quoted comma-separated string. A
  * pattern that contains a comma is a plan error. A `glob` fragment with no
  * rendered patterns is omitted. An `auto` fragment in that case still writes
- * `description` and omits `applyTo`. Manual prompts use the `agentinit-`
- * prefix. A workflow that would take the same prompt path is a plan error.
- * Prompt frontmatter uses `description` and, for workflows, `argument-hint`.
- * `agent` stays unset so the current agent runs the prompt. Markers are
- * added by the IO layer.
+ * `description` and omits `applyTo`. Manual fragments and workflows are
+ * skills under `.github/skills/`. Manual skills use the `agentinit-` prefix
+ * so the slash command stays `/agentinit-<id>`. A workflow that would take
+ * the same skill path is a plan error. Skill frontmatter uses `name`,
+ * `description`, optional `argument-hint`, and `disable-model-invocation:
+ * true` so the skill runs only when invoked. `name` must match the folder
+ * and stay within 64 characters. Markers are added by the IO layer.
  */
 export const copilotAdapter: TargetAdapter = (ctx) => {
-  assertDistinctPromptPaths(ctx.fragments.manual, ctx.workflows);
+  assertDistinctSkillPaths(ctx.fragments.manual, ctx.workflows);
   const ops: FileOp[] = [copilotInstructionsOp(ctx)];
   for (const fragment of ctx.fragments.glob) {
     const op = globInstruction(fragment);
     if (op !== undefined) ops.push(op);
   }
   for (const fragment of ctx.fragments.auto) ops.push(autoInstruction(fragment));
-  for (const fragment of ctx.fragments.manual) ops.push(manualPromptOp(fragment));
-  for (const workflow of ctx.workflows) ops.push(workflowPromptOp(workflow));
+  for (const fragment of ctx.fragments.manual) ops.push(manualSkillOp(fragment));
+  for (const workflow of ctx.workflows) ops.push(workflowSkillOp(workflow));
   return ops;
 };
 
@@ -90,48 +95,67 @@ function applyTo(globs: readonly string[]): string {
 }
 
 /**
- * Manual prompts and workflows share `.github/prompts/`, and the filename is
+ * Manual skills and workflows share `.github/skills/`, and the folder name is
  * the slash command. `agentinit-<id>` is reserved for the manual fragment
  * `<id>` only when that fragment is in the plan.
  */
-function assertDistinctPromptPaths(
+function assertDistinctSkillPaths(
   manuals: readonly RenderedFragment[],
   workflows: readonly RenderedWorkflow[],
 ): void {
-  const manualIds = new Map(manuals.map((fragment) => [manualPromptPath(fragment.id), fragment.id]));
+  const manualIds = new Map(manuals.map((fragment) => [manualSkillPath(fragment.id), fragment.id]));
   for (const workflow of workflows) {
-    const path = workflowPromptPath(workflow.id);
+    const path = workflowSkillPath(workflow.id);
     const manualId = manualIds.get(path);
     if (manualId !== undefined) {
       throw new AgentInitError(
         `Workflow "${workflow.id}" and manual fragment "${manualId}" both write "${path}". ` +
-          'Rename one of them so the Copilot prompt paths differ.',
+          'Rename one of them so the Copilot skill paths differ.',
       );
     }
   }
 }
 
-function manualPromptPath(id: string): string {
-  return `.github/prompts/agentinit-${id}.prompt.md`;
+function manualSkillName(id: string): string {
+  return `agentinit-${id}`;
 }
 
-function workflowPromptPath(id: string): string {
-  return `.github/prompts/${id}.prompt.md`;
+function manualSkillPath(id: string): string {
+  return `.github/skills/${manualSkillName(id)}/SKILL.md`;
 }
 
-function manualPromptOp(fragment: RenderedFragment): FileOp {
-  return fileOp(
-    manualPromptPath(fragment.id),
-    document(frontmatter([`description: ${yamlScalar(fragment.description)}`]), agentRuleBody(fragment)),
-  );
+function workflowSkillPath(id: string): string {
+  return `.github/skills/${id}/SKILL.md`;
 }
 
-function workflowPromptOp(workflow: RenderedWorkflow): FileOp {
-  const lines = [`description: ${yamlScalar(workflow.description)}`];
+function manualSkillOp(fragment: RenderedFragment): FileOp {
+  const name = manualSkillName(fragment.id);
+  assertSkillName(name);
+  const lines = [
+    `name: ${yamlScalar(name)}`,
+    `description: ${yamlScalar(fragment.description)}`,
+    'disable-model-invocation: true',
+  ];
+  return fileOp(manualSkillPath(fragment.id), document(frontmatter(lines), agentRuleBody(fragment)));
+}
+
+function workflowSkillOp(workflow: RenderedWorkflow): FileOp {
+  assertSkillName(workflow.id);
+  const lines = [`name: ${yamlScalar(workflow.id)}`, `description: ${yamlScalar(workflow.description)}`];
   if (workflow.argumentHint !== undefined) {
     lines.push(`argument-hint: ${yamlScalar(workflow.argumentHint)}`);
   }
-  return fileOp(workflowPromptPath(workflow.id), document(frontmatter(lines), workflow.body));
+  lines.push('disable-model-invocation: true');
+  return fileOp(workflowSkillPath(workflow.id), document(frontmatter(lines), workflow.body));
+}
+
+function assertSkillName(name: string): void {
+  if (name.length > SKILL_NAME_LIMIT) {
+    throw new AgentInitError(
+      `Copilot skill name "${name}" is ${String(name.length)} characters. ` +
+        `Copilot skill names must stay within ${String(SKILL_NAME_LIMIT)} characters.`,
+    );
+  }
 }
 
 function fileOp(path: string, content: string): FileOp {

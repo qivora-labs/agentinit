@@ -15,11 +15,11 @@ T93 compatibility re-verify (2026-12-16) found that current VS Code Copilot no l
 - [Agent Skills reference](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference): Copilot project skills live in `.github/skills/<id>/SKILL.md`. `name` must match the folder. `disable-model-invocation: true` keeps slash-only invocation. `argument-hint` is supported.
 - [GitHub agent skills](https://docs.github.com/en/copilot/concepts/customizations/agent-skills): Copilot cloud agent, Copilot CLI, and IDE agent mode use skills. Project folders listed there are `.github/skills`, `.claude/skills`, or `.agents/skills`; locations depend on the surface.
 
-`src/targets/copilot.ts` still writes workflows to `.github/prompts/<id>.prompt.md` and manual fragments to `.github/prompts/agentinit-<id>.prompt.md`. Rules, `AGENTS.md`, and `--copilot-inline` still match vendor docs. Owner (2026-12-16): T93 stays a no-go until this migration and T94 land.
+Before this task, `src/targets/copilot.ts` wrote workflows to `.github/prompts/<id>.prompt.md` and manual fragments to `.github/prompts/agentinit-<id>.prompt.md`. Rules, `AGENTS.md`, and `--copilot-inline` still matched vendor docs. Owner (2026-12-16): T93 stayed a no-go until this migration and T94 landed.
 
-Manual fragments share the prompt-file format. If Copilot harness sessions ignore those files too, manuals are silent on current Copilot the same way workflows are. Confirm at task time.
+Manual fragments shared the prompt-file format. If Copilot harness sessions ignored those files too, manuals were silent on current Copilot the same way workflows were. Confirmed at task time (see **Notes**).
 
-GitHub docs say some Copilot surfaces load `.claude/skills`. VS Code's Copilot harness table lists `.github/skills` as the native project folder. Verify before skipping Copilot skills when Claude is selected: a skip that is right for cloud agent can hide workflows in VS Code.
+GitHub docs said some Copilot surfaces load `.claude/skills`. VS Code's Copilot harness table lists `.github/skills` as the native project folder. Verified before skipping Copilot skills when Claude is selected: a skip that is right for cloud agent can hide workflows in VS Code (decision 4B).
 
 ## Decisions (owner, before starting)
 First re-verify current VS Code and GitHub Copilot docs and record the URLs under **Notes**: skill folders per surface, slash-only frontmatter, and whether manuals as prompt files still load. Then choose:
@@ -66,14 +66,14 @@ First re-verify current VS Code and GitHub Copilot docs and record the URLs unde
 - T94 may land first or second. If Devin Local loads `.github/skills/`, record that overlap under **Notes** so T94 or a rebase can apply its duplicate rule.
 
 ## Acceptance criteria
-- [ ] Decisions and verified sources recorded under **Notes** and in the PRD.
-- [ ] `init --yes --agents copilot` writes one skill per workflow under the folder from decision 1, with slash-only frontmatter.
-- [ ] Manual Copilot fragments follow decision 3; they are not left unloadable on current Copilot harness sessions unless the owner chose 3B.
-- [ ] Re-running on a project generated with the old prompt files removes unedited leftovers at migrated paths and backs up then removes hand-edited ones.
-- [ ] `--no-workflows` writes no Copilot workflow skills; manuals still follow decision 3.
-- [ ] `--copilot-inline` still copies the always-on core into `.github/copilot-instructions.md`.
-- [ ] The "every plan path is owned" test passes.
-- [ ] Docs, PRD, and a `minor` changeset are updated.
+- [x] Decisions and verified sources recorded under **Notes** and in the PRD.
+- [x] `init --yes --agents copilot` writes one skill per workflow under the folder from decision 1, with slash-only frontmatter.
+- [x] Manual Copilot fragments follow decision 3; they are not left unloadable on current Copilot harness sessions unless the owner chose 3B.
+- [x] Re-running on a project generated with the old prompt files removes unedited leftovers at migrated paths and backs up then removes hand-edited ones.
+- [x] `--no-workflows` writes no Copilot workflow skills; manuals still follow decision 3.
+- [x] `--copilot-inline` still copies the always-on core into `.github/copilot-instructions.md`.
+- [x] The "every plan path is owned" test passes.
+- [x] Docs, PRD, and a `minor` changeset are updated.
 
 ## Verify
 ```bash
@@ -85,3 +85,17 @@ cp -r tests/fixtures/next15-src /tmp/ai-t95 && node dist/cli.js init --yes --age
 `feat(targets): write copilot workflows as skills`
 
 ## Notes
+- **Decisions (owner, 2026-12-17):** 1A `.github/skills/<id>/SKILL.md` for every Copilot selection; slash-only frontmatter `name`, `description`, optional `argument-hint`, `disable-model-invocation: true`; 3A move manuals to `.github/skills/agentinit-<id>/SKILL.md` and keep old prompt paths owned for cleanup; 4B always write the Copilot skill folder; 5A stop writing migrated prompt paths, keep `.github/prompts/*.prompt.md` owned, delete unedited leftovers, backup then remove hand-edited leftovers.
+- Verified sources (2026-12-17):
+  - [Prompt files](https://code.visualstudio.com/docs/agent-customization/prompt-files) — prompt files run only in Local harness sessions; Local is deprecated and will be removed by February 2027.
+  - [Migrate customizations](https://code.visualstudio.com/docs/agent-customization/migrate-customizations) — Copilot harness sessions use skills and do not load `*.prompt.md`; conversion adds `disable-model-invocation: true`. Native skill destinations are `.github/skills` or `.agents/skills`.
+  - [Agent Skills reference](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference) — VS Code Copilot project skills live in `.github/skills/`; `name` must match the folder and stay within 64 characters; `disable-model-invocation` and `argument-hint` are supported. Deprecated Local also reads `.claude/skills/` and `.agents/skills/`.
+  - [Use Agent Skills in VS Code](https://code.visualstudio.com/docs/agent-customization/agent-skills) — `disable-model-invocation: true` keeps slash invocation and blocks auto-load.
+  - [VS Code 1.109](https://code.visualstudio.com/updates/v1_109) — Agent Skills generally available and usable as slash commands.
+  - [GitHub agent skills](https://docs.github.com/en/copilot/concepts/customizations/agent-skills), [CLI skills](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills), [cloud/IDE skills](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills), [customization cheat sheet](https://docs.github.com/en/copilot/reference/customization-cheat-sheet) — GitHub surfaces list `.github/skills`, `.claude/skills`, or `.agents/skills`; locations depend on the surface. Prompt files are not supported on GitHub.com or Copilot CLI. Eclipse and Xcode do not support agent skills.
+  - [Copilot CLI command reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference) — documents `disable-model-invocation` and `argument-hint`.
+- Manuals as prompt files do not load in Copilot harness sessions, so they moved to skills with the `agentinit-` prefix. `name` is `agentinit-<id>` so it matches the folder.
+- Copilot always writes `.github/skills/` when selected, including with Claude Code. Surfaces that also load `.claude/skills/` may list `/new-feature` twice.
+- Devin CLI imports `.github/skills/`. Selecting Windsurf with Copilot and without Claude Code may list each workflow twice until Windsurf skips skills when Copilot is selected. That skip is outside T95 scope.
+- Unpinned `doctor` warns (does not error) on leftover `.github/prompts/` and on unrecorded `.github/skills/` when `manifest.cliVersion` differs from the running CLI.
+- Copilot documented minimum raised to 1.109 because workflows now require slash-command skills.

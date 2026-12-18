@@ -291,6 +291,33 @@ describe('checkChanges', () => {
     ]);
   });
 
+  it('warns on leftover Copilot prompt files when CLI versions differ', () => {
+    const path = '.github/prompts/new-feature.prompt.md';
+    const versions: DoctorCliVersions = { running: '0.3.0', manifest: '0.2.0' };
+    expect(checkChanges([{ kind: 'delete-stale', path }], versions, new Set([path]))).toEqual([
+      {
+        kind: 'stale',
+        severity: 'warning',
+        path,
+        message: `${path} is a leftover workflow from agentinit 0.2.0 and is no longer generated.`,
+        fix: 'npx @agentinit/cli@0.3.0 init',
+      },
+    ]);
+  });
+
+  it('errors on leftover Copilot prompt files when CLI versions match', () => {
+    const path = '.github/prompts/new-feature.prompt.md';
+    expect(checkChanges([{ kind: 'delete-stale', path }], SAME_VERSIONS, new Set([path]))).toEqual([
+      {
+        kind: 'stale',
+        severity: 'error',
+        path,
+        message: `${path} is no longer generated.`,
+        fix: FIX,
+      },
+    ]);
+  });
+
   it('errors on leftover Windsurf workflows when CLI versions match', () => {
     const path = '.windsurf/workflows/new-feature.md';
     expect(checkChanges([{ kind: 'delete-stale', path }], SAME_VERSIONS, new Set([path]))).toEqual([

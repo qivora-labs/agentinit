@@ -197,6 +197,16 @@ describe('0.3 lifecycle acceptance', () => {
     await expectDoctorClean(dir);
   });
 
+  it('writes Copilot workflows as skills including /agentinit-customize', async () => {
+    const dir = await temp.copyFixture('vitest-2');
+    expect((await runCli(['init', '--yes', '--agents', 'copilot', '--cwd', dir])).code).toBe(0);
+    const files = await listFiles(dir);
+    expect(files).toContain('.github/skills/agentinit-customize/SKILL.md');
+    expect(files).toContain('.github/skills/new-feature/SKILL.md');
+    expect(files.some((file) => file.startsWith('.github/prompts/'))).toBe(false);
+    await expectDoctorClean(dir);
+  });
+
   it('inlines Copilot core with the Project conventions section', async () => {
     const dir = await temp.copyFixture('vitest-2');
     expect((await runCli(['init', '--yes', '--copilot-inline', '--cwd', dir])).code).toBe(0);
@@ -219,7 +229,7 @@ describe('0.3 lifecycle acceptance', () => {
 
     const customizePaths = [
       '.claude/skills/agentinit-customize/SKILL.md',
-      '.github/prompts/agentinit-customize.prompt.md',
+      '.github/skills/agentinit-customize/SKILL.md',
     ] as const;
     for (const file of customizePaths) {
       await unlink(path.join(dir, file));

@@ -273,6 +273,16 @@ describe('init --no-workflows', () => {
     expect(await listFiles(dir)).toEqual(files);
   });
 
+  it('writes no Copilot workflow skills when --no-workflows is set', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    const result = await runCli(['init', '--yes', '--no-workflows', '--agents', 'copilot', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const files = await listFiles(dir);
+    expect(files.some((file) => file.startsWith('.github/skills/'))).toBe(false);
+    expect(files.some((file) => file.startsWith('.github/prompts/'))).toBe(false);
+    expect(files.some((file) => file.startsWith('.github/instructions/'))).toBe(true);
+  });
+
   it('writes no Windsurf skill files when --no-workflows is set', async () => {
     const dir = await temp.copyFixture('next15-src');
     const result = await runCli(['init', '--yes', '--no-workflows', '--agents', 'windsurf', '--cwd', dir]);

@@ -270,8 +270,9 @@ async function decide(
 function defaultChoice(change: Change): Choice {
   if (change.kind === 'conflict-unmanaged' && change.opKind === 'managed-block') return 'adopt';
   // Cursor still lists leftover 0.1.0 commands beside skills. Devin Local does
-  // not load leftover Cascade workflows, but leaving a hand-edited leftover
-  // would keep a stale slash file, so --yes backs it up and removes it (PRD §6.3).
+  // not load leftover Cascade workflows. Copilot harness sessions do not load
+  // leftover prompt files, but Local still can until February 2027, so --yes
+  // backs a hand-edited leftover up and removes it (PRD §6.3).
   if (isLegacySlashLeftoverRemoval(change)) return 'backup-replace';
   return 'skip';
 }
@@ -332,8 +333,8 @@ async function ask(prompter: Prompter, change: Change): Promise<Choice> {
 }
 
 /**
- * Stale slash leftovers agentinit no longer generates: 0.1.0 Cursor commands
- * and Cascade Windsurf workflows.
+ * Stale slash leftovers agentinit no longer generates: 0.1.0 Cursor commands,
+ * Cascade Windsurf workflows, and Copilot prompt files.
  */
 function isLegacySlashLeftoverRemoval(change: Change): boolean {
   return (
@@ -345,6 +346,7 @@ function isLegacySlashLeftoverRemoval(change: Change): boolean {
 }
 
 function isLegacySlashLeftoverPath(filePath: string): boolean {
+  if (filePath.startsWith('.github/prompts/') && filePath.endsWith('.prompt.md')) return true;
   if (!filePath.endsWith('.md')) return false;
   return filePath.startsWith('.cursor/commands/') || filePath.startsWith('.windsurf/workflows/');
 }
@@ -352,6 +354,9 @@ function isLegacySlashLeftoverPath(filePath: string): boolean {
 function leftoverSlashMessage(filePath: string, label: string): string {
   if (filePath.startsWith('.windsurf/workflows/')) {
     return `${label} is a leftover Windsurf workflow. Devin Local does not load workflow files, and leaving it would keep a stale slash entry. What should we do?`;
+  }
+  if (filePath.startsWith('.github/prompts/')) {
+    return `${label} is a leftover Copilot prompt file. Copilot harness sessions do not load prompt files, and leaving it would keep a stale slash entry. What should we do?`;
   }
   return `${label} is a leftover Cursor command. Cursor may list it alongside the new skill and show the workflow twice. What should we do?`;
 }
