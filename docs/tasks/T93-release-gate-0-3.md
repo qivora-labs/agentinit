@@ -48,4 +48,3 @@ node dist/cli.js doctor
 - **Changesets:** `pnpm changeset status --verbose` → `@agentinit/cli -> 0.3.0` from thirteen pending files; lifecycle, team fragments, customize, conventions, doctor CI / `fragment-update`, Copilot inline, Windsurf and Copilot skills, and `--json` kinds `team-fragment-invalid` / `fragment-update` are covered. Left as-is (no consolidation).
 - **Dogfood:** `node dist/cli.js doctor` → "No issues found." (exit 0); init not re-run.
 - **Owner next:** merge `main` → `release/0.3`, PR `release/0.3` → `main`, Version Packages → publish. Move T77–T95 into `completed.md` when the next release is planned. Record merge PR URL and npm `0.3.0` here when published.
-- **Unblocks:** [T94](T94-windsurf-workflow-skills.md) and [T95](T95-copilot-workflow-skills.md) write skills for those two targets and keep the old paths owned so re-runs clean them up.
