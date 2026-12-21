@@ -62,7 +62,7 @@ A fast CLI that acts as **ESLint + Prettier for AI coding agent rules**: it gene
 | Pillar | Name | Description | Output Artifact(s) |
 | :--- | :--- | :--- | :--- |
 | **1** | **Scoped Micro-Rules Engine** | Compiles modular rules so agents only load relevant context. Always-on content is written once. | `AGENTS.md`, `.cursor/rules/*.mdc`, `.claude/rules/*.md`, `.windsurf/rules/*.md`, `.github/instructions/*.instructions.md` |
-| **2** | **Pre-Built Workflows** | Generates structured slash commands (§5.5) so developers can trigger senior-level workflows without writing prompts. | `.cursor/skills/*/SKILL.md`, `.claude/skills/*/SKILL.md`, `.windsurf/workflows/*.md`, `.github/prompts/*.prompt.md` |
+| **2** | **Pre-Built Workflows** | Generates structured slash commands (§5.5) so developers can trigger senior-level workflows without writing prompts. | `.cursor/skills/*/SKILL.md`, `.claude/skills/*/SKILL.md`, `.devin/skills/*/SKILL.md`, `.github/skills/*/SKILL.md` |
 | **3** | **Architecture Map** | Describes the project's **current** layout, what belongs where, and allowed dependency directions. Target conventions apply to new code only. No folders are created or moved. | `ARCHITECTURE.md` |
 | **4** | **Composable Fragment Registry** | Atomic, version-aware Markdown fragments with validated frontmatter and cited sources, bundled in the npm package and contributed via PRs. | Internal `registry/**/*.md` |
 | **5** | **Zero-API Customizer** *(v0.3)* | A slash command that uses the developer's own IDE agent to interview them about business logic and write domain rules into a managed section. | `/agentinit-customize` in every target |
@@ -89,6 +89,8 @@ npx @agentinit/cli init --agents cursor,claude
 
 # Check that generated rules match the project (read-only; exit 2 on issues)
 npx @agentinit/cli doctor
+npx @agentinit/cli doctor --format github   # GitHub Actions annotations (doctor only)
+npx @agentinit/cli doctor --strict          # warnings fail (doctor only)
 
 # Browse available fragments
 npx @agentinit/cli list
@@ -110,13 +112,22 @@ npx @agentinit/cli update
 
 | Flag | Behavior |
 | :--- | :--- |
-| `--yes`, `-y` | Never prompt; use the defaults in §3.5. Required when stdin is not a TTY. |
+| `--yes`, `-y` | Never prompt; use the defaults in §3.5. Required when stdin is not a TTY (except `update`, which never prompts). |
 | `--dry-run` | Print the planned file tree and diffs for files that already exist; write nothing. New files are listed, not diffed. |
 | `--agents <list>` | Comma-separated subset of `cursor,claude,windsurf,copilot`. `AGENTS.md` is always written. |
 | `--cwd <path>` | Run against another directory. |
 | `--force` | Replace unmanaged and edited files after backing them up (§6.4). |
-| `--json` | Machine-readable output (for `init`, `list`, `doctor`, `remove`, and `--dry-run`). |
+| `--json` | Machine-readable output (for `init`, `list`, `doctor`, `remove`, `update`, `add`, and `--dry-run`). |
 | `--no-workflows` | On `init`, omit slash-command workflow files and store `selections.workflows: false`. |
+| `--copilot-inline` | On `init`, copy the always-on core into `.github/copilot-instructions.md` and store `selections.copilotInline: true`. |
+| `--no-copilot-inline` | On `init`, keep a pointer to `AGENTS.md` in `.github/copilot-instructions.md` and store `selections.copilotInline: false`. |
+
+**`doctor`-only flags**
+
+| Flag | Behavior |
+| :--- | :--- |
+| `--format <text\|github>` | Output format (default `text`). `github` prints one `::error` / `::warning` workflow command per issue, then the plain-text summary. Not combined with `--json` (exit `1`). No auto-detect from `GITHUB_ACTIONS`. |
+| `--strict` | Warnings count as failures for the exit code (`2`) and for `--json` `ok`; each issue's `severity` field is unchanged. |
 
 **Exit codes:** `0` success · `1` error (including unsupported project) · `2` `doctor` found issues · `130` cancelled by the user.
 
@@ -165,8 +176,17 @@ Triggered when `package.json` exists in the target directory.
    - **Scripts:** only scripts that actually exist (`build`, `dev`, `lint`, `test`, `typecheck`) are documented, using the detected package manager.
    - **Compiler config:** prefers `tsconfig.json` when present (JSONC, `extends`, `strict`, `allowJs`, `checkJs`, `paths`); otherwise reads `jsconfig.json` for `paths` and `checkJs`. Records `allowJs`, `checkJs`, and module system from `package.json` `"type"` (`"module"` → esm, `"commonjs"` → cjs, otherwise unset) on the profile every run; these facts are not stored in the manifest. The plan layer states the module system in JavaScript language rules (`{{moduleSystem}}`): bundler frameworks (`nextjs-app-router`, `nextjs-app-router-15`, `nextjs-pages-router`, `react-vite`, `react-vite-18`) count as ES modules; otherwise `"type": "module"` → ES modules and everything else on an existing project → CommonJS (Node's default when `"type"` is absent). Greenfield without a bundler drops the line.
    - **Layout:** `src/` vs. root (`.ts` / `.tsx` / `.js` / `.jsx` / `.mjs` / `.cjs`; declaration files do not count); Next.js `app/` and/or `pages/` (both fragments are selected when both exist); architecture inference with a confidence score.
-   - **Existing agent files:** `AGENTS.md`, `CLAUDE.md`, `.cursor/`, `.cursorrules`, `.claude/`, `.windsurfrules`, `.windsurf/`, `.devin/`, `.github/copilot-instructions.md`, `.github/instructions/`. `.devin/` is Windsurf's directory in Devin Desktop and preselects `windsurf`, the same as `.windsurf/` and `.windsurfrules`. v0.1 still writes `.windsurf/` (§5.2).
+   - **Project conventions:** path aliases, test location, lint and format tools, and import style from static analysis (see **Project conventions** below). Re-detected every run; not stored in the manifest.
+   - **Existing agent files:** `AGENTS.md`, `CLAUDE.md`, `.cursor/`, `.cursorrules`, `.claude/`, `.windsurfrules`, `.windsurf/`, `.devin/`, `.github/copilot-instructions.md`, `.github/instructions/`. `.devin/` is Windsurf's directory in Devin Desktop and preselects `windsurf`, the same as `.windsurf/` and `.windsurfrules`. Scoped rules stay in `.windsurf/rules/`; workflows are skills under `.devin/skills/` (§5.2).
    - **Subdirectory:** if run below the git root, notes it and offers to use the git root instead.
+
+**Project conventions** (v0.3; detected without an LLM):
+- **Sampling:** at most 200 source files and 64 KB of each; skip `node_modules`, build output, and the same gitignored-style folders the layout scan skips. Stop early once the import-style ratio is settled.
+- **Path aliases:** `compilerOptions.paths` keys from `tsconfig.json` or `jsconfig.json` (after `extends`).
+- **Import style:** among cross-folder imports in the sample, report `alias` or `relative` only when one style is at least 70%; otherwise omit. Same-folder `./foo` and bare package specifiers are ignored.
+- **Test location:** `colocated` (`*.test.*` / `*.spec.*` next to sources), `separate` (a top-level `tests/`, `test/`, or `__tests__/` — including under `src/` — holds most tests), or omit when mixed/unknown.
+- **Lint and format tools:** ESLint (flat or legacy), Biome, Prettier, and oxlint from config files and `package.json` keys / `devDependencies`; each reported with its config file path (`package.json` when that is the only signal).
+- **Manifest:** convention facts are not stored. `doctor` regenerates `AGENTS.md` and reports drift as `outdated` when a convention changes (no new issue kind).
 3. **Version Check:** a detected package whose version is outside every fragment's `appliesTo` range (e.g., Tailwind v3 when only a v4 fragment exists) is skipped with a notice: *"tailwindcss@3 detected — no matching rules yet."*
    - No supported framework detected (e.g., a CLI, library, or an unsupported framework) → continue with base rules (§3.6).
 4. **Summary Confirmation:** a formatted box showing the detected stack, package manager, layout, and architecture. Labels are aligned in one column and values in another. Each framework or library shows the version of the package it was detected from; other package versions are not listed. Architecture confidence is shown in words (*likely* at ≥ 0.7); the number is shown only below 0.7, next to the question it triggers.
@@ -180,12 +200,14 @@ Triggered when `package.json` exists in the target directory.
 ### 3.4 Re-Running `init`
 `init` is idempotent and is the update path in v0.1.
 - When a manifest exists, its selections become the defaults. The CLI re-detects the project and lists framework and library ids that were added or removed. Ids in `selections.excluded` are omitted from that list and from the defaults, and the summary card shows them on one muted line (for example *"Excluded: Zustand"*). Layout is included when a greenfield manifest meets a new `package.json`. The manifest does not store package versions, so a version change is left out of that list. Unsupported-version notices and legacy-file warnings are included in the same summary.
+- **Non-interactive re-sync** (`init --yes`, `update`, `add`, and `remove <id>`): frameworks and libraries are the union of fresh detection and the saved selection, minus `excluded`. Newly detected packages are still added; a saved id whose package is gone, out of range, or was added with `add --force` stays selected until Customize, `remove <id>`, or exclusion. The interactive Added / Removed summary still compares detection-only lists so the change list stays honest.
 - **Language family drift:** when the project moves between JavaScript (`javascript` / `javascript-jsdoc`) and TypeScript (`typescript` / `typescript-strict`), the change list includes a Language line (saved → detected). *Use this configuration* adopts the detected language id for that family; *Customize* can override. Switching only within a family (strictness or JSDoc) is a preference and is not listed.
 - Content is regenerated under the safe-write rules in §6. If nothing changed, nothing is written and the CLI prints *"Already up to date."* Those notices and warnings are still printed. The up-to-date shortcut also ignores excluded ids when comparing selections to detection, and treats a language-family mismatch as a change (so the shortcut does not run).
 - Interactive re-run: when the saved selections still match detection and no file would change, the CLI says so first (*"Already up to date"* with the file and agent counts), then asks *Done* (default) · *Change setup*. It does not ask "Use this configuration, or customize?" in that case.
 - A greenfield manifest followed by a scaffolded project switches to existing mode automatically, keeping the chosen architecture and agents, and adds the project-commands section.
 - In *Customize*, deselecting a fragment that detection suggested adds its id to `selections.excluded`; selecting it again removes the id. Ids that are no longer in the registry are dropped with a notice.
 - *Customize* also asks *"Include workflows (slash commands)?"* (yes/no), preselecting the saved `selections.workflows` value (default yes). Turning workflows off on a re-run removes previously generated workflow files through the stale-file path.
+- When Copilot is among the selected agents, *Customize* asks whether to copy always-on rules into `.github/copilot-instructions.md` (Copilot inline mode), preselecting `selections.copilotInline` (default no). Greenfield and `--yes` paths set the flag only via `--copilot-inline` / `--no-copilot-inline`.
 - When `manifest.cliVersion` is a newer major or minor than the running CLI, `init` exits `1` with a message to run that version or newer, unless `--force` is passed. A same major.minor with an older patch only warns and continues. An invalid `cliVersion` warns and never blocks. The notice *"Set up with agentinit \<manifest\> · running \<cli\>"* is printed (and included in `--json` notices) whenever the versions differ.
 - When the manifest is valid JSON but fails the schema, and `cliVersion` is valid semver newer than the running CLI (major, minor, or patch), `init` exits `1` with the same upgrade message and version notice. It never suggests fixing or deleting the manifest. `--force` does not override this case: there are no readable selections to continue with, and nothing is written.
 
@@ -194,7 +216,8 @@ Every prompt has a defined non-interactive answer:
 
 | Prompt | Default with `--yes` |
 | :--- | :--- |
-| Greenfield wizard | Exit `1`: interactive input required |
+| Greenfield wizard (no manifest) | Exit `1`: interactive input required |
+| Greenfield with an existing manifest | Re-sync from saved selections (same non-interactive path as an existing project; §3.4) |
 | Existing JavaScript project | Detected language defaults (`javascript` or `javascript-jsdoc` when `checkJs` is on) |
 | Language family changed (JS ↔ TS) on re-run | Switch to the detected family default id; print a notice; regenerate |
 | Monorepo root | Exit `1` with instructions to run inside a package |
@@ -207,7 +230,7 @@ Every prompt has a defined non-interactive answer:
 | Already up to date: Done or Change setup | Done |
 | Existing unmanaged shared file | Adopt (§6.3) |
 | Existing unmanaged non-shared file | Skip and report |
-| Managed content edited by hand | Skip and report (stale `.cursor/commands/*.md` leftovers are backed up and removed; §6.3) |
+| Managed content edited by hand | Skip and report (stale `.cursor/commands/*.md`, `.windsurf/workflows/*.md`, and `.github/prompts/*.prompt.md` leftovers are backed up and removed; §6.3) |
 | `selections.excluded` | Kept as saved; `--yes` never adds or removes excluded ids |
 | `selections.workflows` | Kept as saved unless `--no-workflows` is passed |
 
@@ -253,11 +276,14 @@ JavaScript and TypeScript libraries, CLIs, scripts, and projects using a framewo
 │   │   ├── packages.ts              # Installed versions, lockfile, package manager, scripts, marker files
 │   │   ├── tsconfig.ts              # JSONC + extends (get-tsconfig)
 │   │   ├── layout.ts                # srcDir, app/pages, architecture + confidence
+│   │   ├── conventions.ts           # Path aliases, tests, lint/format, import style (v0.3)
 │   │   ├── workspace.ts             # Monorepo detection
 │   │   └── existing-agents.ts
 │   ├── registry/
 │   │   ├── schema.ts                # zod schema for frontmatter
-│   │   ├── load.ts                  # Bundled registry (+ team fragments in v0.3)
+│   │   ├── load.ts                  # Bundled registry
+│   │   ├── load-team.ts             # `.agentinit/fragments/*.md` (v0.3)
+│   │   ├── merge.ts                 # Pure bundled + team merge (v0.3)
 │   │   └── resolve.ts               # Compatibility, appliesTo, requires/conflicts
 │   ├── plan/
 │   │   ├── build-plan.ts            # Fragments → FileOp[]
@@ -325,6 +351,28 @@ export type FragmentCategory = 'architecture' | 'language' | 'framework' | 'libr
 /** How a rule is activated; see the mapping in §5.3 */
 export type FragmentScope = 'always' | 'glob' | 'auto' | 'manual';
 
+/** Dominant import style among cross-folder imports. */
+export type ImportStyle = 'alias' | 'relative';
+
+/** Where most test files live. Mixed or unknown is omitted. */
+export type TestLocation = 'colocated' | 'separate';
+
+export type LintFormatToolId = 'eslint' | 'biome' | 'prettier' | 'oxlint';
+
+export interface LintFormatTool {
+  readonly id: LintFormatToolId;
+  /** POSIX path relative to the project root (config file or `package.json`). */
+  readonly configPath: string;
+}
+
+/** Every field optional so an unknown fact renders nothing. Not stored in the manifest. */
+export interface ProjectConventions {
+  readonly pathAliases?: readonly string[];
+  readonly testLocation?: TestLocation;
+  readonly lintFormatTools?: readonly LintFormatTool[];
+  readonly importStyle?: ImportStyle;
+}
+
 export interface ProjectProfile {
   root: string;
   mode: 'existing' | 'greenfield';
@@ -345,6 +393,8 @@ export interface ProjectProfile {
   architecture: { id: string; confidence: number };
   /** Existing folders under srcDir (depth ≤ 2), used for the descriptive ARCHITECTURE.md */
   folders: string[];
+  /** Path aliases, test location, lint/format tools, import style; re-detected every run */
+  conventions: ProjectConventions;
   agents: AgentTarget[];
   existingAgentFiles: string[];
   isMonorepo: boolean;
@@ -389,10 +439,12 @@ Architecture fragments additionally contain a `## Summary` section (≤ 10 lines
 | `conflictsWith` | | Fragment ids that can't be manually selected together (warn + ask) |
 | `compatibleWith` | | Framework ids this library supports (wizard filtering) |
 | `argumentHint` | workflows | Hint shown after the slash command (e.g. `<feature-name>`) |
-| `sources` | ✓ | Official documentation URLs the guidance was checked against |
-| `verifiedAt` | ✓ | Date (`YYYY-MM-DD`) the content was last verified against `sources` |
+| `sources` | ✓ (bundled) | Official documentation URLs the guidance was checked against. Optional for team fragments. |
+| `verifiedAt` | ✓ (bundled) | Date (`YYYY-MM-DD`) the content was last verified against `sources`. Optional for team fragments; the six-month freshness warning is skipped for team fragments. |
 
-**Default scope by category:** architecture and language → `always`; framework and library → `glob` or `auto`; workflows have no scope.
+**Default scope by category:** architecture and language → `always`; framework and library → `glob` or `auto`; workflows have no scope. Team fragments may use `scope: always`; that text counts toward the always-on budget.
+
+**Team fragments** (v0.3): a project may add Markdown under `.agentinit/fragments/<id>.md` (flat layout; `category` comes from frontmatter). They use the same schema and content checks as bundled fragments (with optional `sources` / `verifiedAt`), including workflows (`category: workflow`). A team fragment whose `id` matches a bundled fragment **replaces** it completely (frontmatter and body). A team framework/library fragment **without** `detect` rules is selected automatically (the team put it there on purpose); ones with `detect` follow the same suggestion rules as bundled fragments. `remove <id>` / Customize can still exclude a team id. The manifest records team fragment versions in `fragments` like bundled ones; there is no separate source field — whether an id came from the team folder is derived again on each run. agentinit never writes or deletes team fragment files; `remove --all` keeps `.agentinit/` when `fragments/` (or backups) still hold files. Invalid team fragments are reported with the file path (commands exit `1`; `doctor` uses kind `team-fragment-invalid`, one issue per file under the manifest check group, and other checks still run using only the valid team fragments). Content-check warnings are shown and are not fatal.
 
 **Placeholders** available in fragment bodies and globs: `{{src}}`, `{{pm}}` (package manager), `{{scripts.<name>}}` (full command, e.g. `pnpm test`; `bun run test` for Bun, because `bun test` runs Bun's own test runner), `{{ext}}` (`ts` or `js`), `{{jsxExt}}` (`tsx` or `jsx`) for prose file names in Summary, Map, and directives, and `{{moduleSystem}}` (`ES modules` or `CommonJS`) for JavaScript language rules (§3.3). A line that references a missing script, an unset `{{moduleSystem}}` (greenfield without a bundler), or `{{pm}}` in greenfield mode is dropped, a heading left with no content is dropped too, and ordered lists that lost an item are renumbered (same starting number, no gaps). Unknown placeholders are an error.
 
@@ -479,9 +531,14 @@ export default function Page() { /* useEffect(() => fetch('/api/posts')) */ }
 ### 5.1 Layered Output Model
 Most agents read `AGENTS.md` **and** their own files. To avoid loading the same rules twice:
 
-1. **Always-on core → `AGENTS.md` only.** Project commands, the architecture summary (with a link to `ARCHITECTURE.md`), language rules, and other `scope: always` fragments, sorted by `order`, with a short table of contents. For JavaScript projects, the language rules name the module system (`ES modules` or `CommonJS`) via `{{moduleSystem}}` (§3.3, §4.4); TypeScript language fragments do not.
+1. **Always-on core → `AGENTS.md` only** (except Copilot opt-in inline mode below). Project commands, **Project conventions** (when detection found any; see below), the architecture summary (with a link to `ARCHITECTURE.md`), language rules, and other `scope: always` fragments, sorted by `order`, with a short table of contents. For JavaScript projects, the language rules name the module system (`ES modules` or `CommonJS`) via `{{moduleSystem}}` (§3.3, §4.4); TypeScript language fragments do not.
+
+**Project conventions** (v0.3; rendered from §3.3 detection, not registry fragments):
+- **Placement:** immediately after Project commands (omitted entirely when no fact was detected), heading `## Project conventions`, listed in Contents.
+- **Wording:** one registry-style directive bullet per detected fact (path aliases / import style, test location, lint and format tools). Lint bullets use the same package-manager command form as Project commands (`pnpm lint`, `npm run lint`, …).
+- **Budget:** the section body should stay ≤ **~120 tokens** (`ceil(characters / 4)`); when many path aliases exist, list the first three and say how many more.
 2. **Scoped fragments → each tool's native scoped format only.** Never copied into `AGENTS.md`.
-3. **Tool entry files reference `AGENTS.md`** instead of duplicating it.
+3. **Tool entry files reference `AGENTS.md`** instead of duplicating it — except **Copilot inline mode** (`selections.copilotInline: true`): `.github/copilot-instructions.md` then contains the same always-on core as `AGENTS.md` (including Project conventions; not a `project-domain` block), with a one-line note that the content is copied from `AGENTS.md`. The always-on token estimate still measures one agent's load (`AGENTS.md` only); the review card notes when inline mode is on. Exempt from the no-duplication check for that path.
 4. **Workflows → each tool's native slash-command format.**
 
 ### 5.2 Output Matrix
@@ -491,8 +548,8 @@ Most agents read `AGENTS.md` **and** their own files. To avoid loading the same 
 | **Shared** | `AGENTS.md` | — | — |
 | **Cursor** | reads `AGENTS.md` | `.cursor/rules/agentinit-<id>.mdc` | `.cursor/skills/<id>/SKILL.md` (omitted when Claude Code is also selected) |
 | **Claude Code** | `CLAUDE.md` → `@AGENTS.md` | `.claude/rules/agentinit-<id>.md` | `.claude/skills/<id>/SKILL.md` |
-| **Windsurf** | reads `AGENTS.md` | `.windsurf/rules/agentinit-<id>.md` | `.windsurf/workflows/<id>.md` |
-| **GitHub Copilot** | `.github/copilot-instructions.md` → `AGENTS.md` | `.github/instructions/agentinit-<id>.instructions.md` | `.github/prompts/<id>.prompt.md` |
+| **Windsurf** | reads `AGENTS.md` | `.windsurf/rules/agentinit-<id>.md` | `.devin/skills/<id>/SKILL.md` (omitted when Claude Code is also selected) |
+| **GitHub Copilot** | `.github/copilot-instructions.md` → `AGENTS.md` (or inlined core when `copilotInline`) | `.github/instructions/agentinit-<id>.instructions.md` | `.github/skills/<id>/SKILL.md` |
 | **Architecture** | `ARCHITECTURE.md` (linked from `AGENTS.md`) | — | — |
 
 - **Rule files** use the `agentinit-` prefix and are fully managed.
@@ -502,10 +559,10 @@ Most agents read `AGENTS.md` **and** their own files. To avoid loading the same 
 
 | Scope | Cursor | Claude Code | Windsurf | Copilot |
 | :--- | :--- | :--- | :--- | :--- |
-| `always` | `AGENTS.md` | `AGENTS.md` (via `@AGENTS.md`) | `AGENTS.md` | `AGENTS.md` (via pointer) |
+| `always` | `AGENTS.md` | `AGENTS.md` (via `@AGENTS.md`) | `AGENTS.md` | `AGENTS.md` (via pointer, or inlined when `copilotInline`) |
 | `glob` | `.mdc` with `globs` | rule with `paths` | `trigger: glob` | `applyTo` and `description` |
 | `auto` | `.mdc` with `description`, no `globs` (agent decides) | rule with `paths` (glob fallback) | `trigger: model_decision` | `applyTo` and `description` |
-| `manual` | `.mdc` with no `globs` or `description` (`@`-mention) | skill with `disable-model-invocation: true` (`/id`) | `trigger: manual` (`@`-mention) | prompt file `agentinit-<id>.prompt.md` |
+| `manual` | `.mdc` with no `globs` or `description` (`@`-mention) | skill with `disable-model-invocation: true` and `triggers: [user]` (`/id`) | `trigger: manual` (`@`-mention) | skill `agentinit-<id>` with `disable-model-invocation: true` (`/agentinit-<id>`) |
 
 `auto` exists because glob-scoped rules load only when the agent reads a matching file, so they can miss the moment a new file of that kind is created. Description-based activation covers that case where an agent supports it.
 
@@ -531,7 +588,7 @@ paths:
   - "src/app/**/*.tsx"
 ---
 ```
-Workflows are skills (`.claude/skills/new-feature/SKILL.md`, invoked as `/new-feature`) with `name`, `description`, `argument-hint`, and `disable-model-invocation: true`, so workflows run only when the user invokes them.
+Workflows are skills (`.claude/skills/new-feature/SKILL.md`, invoked as `/new-feature`) with `name`, `description`, `argument-hint`, `disable-model-invocation: true`, and `triggers: [user]`, so workflows run only when the user invokes them. Claude Code uses `disable-model-invocation` and ignores unrecognized frontmatter fields. Devin Local imports `.claude/skills/` and Local/CLI docs name `triggers: [user]` for slash-only invocation.
 
 **Windsurf** — root `AGENTS.md` is always-on in Windsurf; scoped rules use triggers:
 ```markdown
@@ -540,8 +597,9 @@ trigger: glob
 globs: src/app/**/*.ts,src/app/**/*.tsx
 ---
 ```
+Workflows are skills (`.devin/skills/new-feature/SKILL.md`, invoked as `/new-feature`) with `name`, `description`, `argument-hint`, `disable-model-invocation: true`, and `triggers: [user]`, so they run only when the user invokes them. Devin Local also loads `.claude/skills/`; when Claude Code is selected, the Windsurf adapter emits no workflow files so each workflow appears once, and those Claude skills carry the same slash-only keys. Owner decisions (2026-12-16): write `.devin/skills/`; slash-only via both `disable-model-invocation: true` and `triggers: [user]` (Local/CLI docs name `triggers`; Cloud docs honor `disable-model-invocation`); skip when Claude Code is selected; stop writing `.windsurf/workflows/` and remove leftovers on the next `init` or `update`. Verified sources: [Devin Local Customizations](https://docs.devin.ai/desktop/devin-local/customizations), [Skills Overview](https://docs.devin.ai/cli/extensibility/skills/overview), [Configuration Import](https://docs.devin.ai/cli/reference/configuration/read-config-from), [Cascade (legacy)](https://docs.devin.ai/desktop/cascade). Copilot writes `.github/skills/` (T95). Devin CLI also loads that folder, so selecting Windsurf with Copilot and without Claude Code may list each workflow twice until Windsurf skips skills when Copilot is selected.
 
-**GitHub Copilot** — `.github/copilot-instructions.md` contains a managed block pointing to `AGENTS.md`. Scoped rules carry `description` and one quoted `applyTo` string. VS Code loads a file when `description` matches the task, and when `applyTo` matches a file being created or edited. GitHub.com path-specific instructions read `applyTo`. An `auto` rule whose globs do not render still writes `description` and omits `applyTo`. A `glob` rule with no rendered patterns is omitted. A workflow id `agentinit-<id>` together with a manual fragment `<id>` is a plan error: both would write `.github/prompts/agentinit-<id>.prompt.md`.
+**GitHub Copilot** — By default `.github/copilot-instructions.md` contains a managed block pointing to `AGENTS.md`. With opt-in inline mode (`--copilot-inline` or *Customize*), that block instead holds the same always-on core as `AGENTS.md` (for surfaces that ignore `AGENTS.md`; see §13 and `docs/compatibility.md`). Scoped rules carry `description` and one quoted `applyTo` string. VS Code loads a file when `description` matches the task, and when `applyTo` matches a file being created or edited. GitHub.com path-specific instructions read `applyTo`. An `auto` rule whose globs do not render still writes `description` and omits `applyTo`. A `glob` rule with no rendered patterns is omitted. Workflows and manual fragments are skills (`.github/skills/new-feature/SKILL.md`, invoked as `/new-feature`; manuals as `/agentinit-<id>`) with `name`, `description`, optional `argument-hint`, and `disable-model-invocation: true`, so they run only when the user invokes them. `name` matches the folder and stays within 64 characters. Copilot always writes `.github/skills/` even when Claude Code is selected: VS Code Copilot's documented native folder is `.github/skills/`, and a missing slash command is worse than a possible duplicate listing on surfaces that also load `.claude/skills/`. A workflow id `agentinit-<id>` together with a manual fragment `<id>` is a plan error: both would write `.github/skills/agentinit-<id>/SKILL.md`. Owner decisions (2026-12-17): write `.github/skills/`; slash-only via `disable-model-invocation: true`; move manuals to skills; always write the Copilot skill folder; stop writing `.github/prompts/` and remove leftovers on the next `init` or `update`. Verified sources: [Prompt files](https://code.visualstudio.com/docs/agent-customization/prompt-files), [Migrate customizations](https://code.visualstudio.com/docs/agent-customization/migrate-customizations), [Agent Skills reference](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference), [Use Agent Skills in VS Code](https://code.visualstudio.com/docs/agent-customization/agent-skills), [GitHub agent skills](https://docs.github.com/en/copilot/concepts/customizations/agent-skills), [Copilot CLI skills](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills), [cloud agent skills](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills).
 ```markdown
 ---
 description: React Server Components by default, strict client boundaries, and App Router data conventions.
@@ -556,7 +614,7 @@ applyTo: "src/app/**/*.ts,src/app/**/*.tsx"
 ### 5.5 Workflow Specifications
 Every workflow fragment has the sections **Purpose**, **Input**, **Steps**, **Output**, and **Guardrails**, and references project commands through placeholders (e.g. `{{scripts.test}}`).
 
-By default v0.1 writes all four workflows for every selected agent. Teams that do not want slash-command files can pass `--no-workflows` (or answer *No* in *Customize*), which sets `selections.workflows: false` and omits workflow `FileOp`s. Re-runs keep that setting. Next steps do not suggest `/new-feature` when workflows are off.
+By default agentinit writes every bundled workflow for every selected agent. Teams that do not want slash-command files can pass `--no-workflows` (or answer *No* in *Customize*), which sets `selections.workflows: false` and omits workflow `FileOp`s. Re-runs keep that setting. Next steps do not suggest `/new-feature` when workflows are off.
 
 | Workflow | Input | Steps | Output |
 | :--- | :--- | :--- | :--- |
@@ -564,6 +622,9 @@ By default v0.1 writes all four workflows for every selected agent. Teams that d
 | `/review-arch` | optional `[path]` (default: uncommitted changes) | Read `ARCHITECTURE.md` and active rules → check boundaries, dependency directions, naming, and rule violations | Findings grouped by severity with `file:line` and a suggested fix. **Read-only.** |
 | `/refactor` | `<target>` + goal | Confirm tests cover the target (write characterization tests first if not) → refactor in small steps → run checks after each step | Summary of changes; behavior and public API unchanged unless requested |
 | `/write-tests` | `<target>` | Detect the test library from active rules → cover the happy path, edge cases, and error paths → never mock the unit under test → run tests | Tests written and their results |
+| `/agentinit-customize` | none | Read `AGENTS.md` and `ARCHITECTURE.md` → ask up to ~8 domain questions one at a time → draft a ≤~300-token `project-domain` block (`ALWAYS` / `NEVER` / `PREFER`) and **wait for approval** → write only between those markers (creating them at the end of `AGENTS.md` when absent) | Whether the block was created or updated; skipped questions |
+
+Owner decisions for `/agentinit-customize` (2026-12-08): id and slash name `agentinit-customize` (avoids clashing with a team's `/customize`); interview capped at about eight questions then a draft for approval; output budget about 300 tokens in the same directive style as registry fragments. No secrets, credentials, or customer data in the block.
 
 ---
 
@@ -576,7 +637,9 @@ Shared files (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `ARCH
 ...generated content...
 <!-- agentinit:end id=core -->
 ```
-Adopting or updating a block leaves every byte outside the markers unchanged. Backup & replace (§6.3) copies the original file to backups, then writes a fresh file; skipped or unchanged blocks from that file are kept. Whole-line markers inside a CommonMark fenced code block (`` ``` `` or `~~~`, three or more characters) are documentation and are ignored when finding blocks, so a user can document agentinit markers in `AGENTS.md` without breaking parse. Writing a managed block still refuses inner content that contains a real marker line. When adopting `AGENTS.md` or `ARCHITECTURE.md` whose content **outside** the managed block already has an ATX H1 (`# …`, outside fenced code), the managed block omits its own H1 so the file keeps a single top-level heading. New files, and adopted files with no outside H1, still get the H1 inside the block. The "has H1" fact is measured on outside content only, so the block's own H1 never flips the choice on a re-run.
+Adopting or updating a block leaves every byte outside the markers unchanged. Backup & replace (§6.3) copies the original file to backups, then writes a fresh file; skipped or unchanged blocks from that file are kept, and so is every **user-owned** block (below). Whole-line markers inside a CommonMark fenced code block (`` ``` `` or `~~~`, three or more characters) are documentation and are ignored when finding blocks, so a user can document agentinit markers in `AGENTS.md` without breaking parse. Writing a managed block still refuses inner content that contains a real marker line. When adopting `AGENTS.md` or `ARCHITECTURE.md` whose content **outside** the managed block already has an ATX H1 (`# …`, outside fenced code), the managed block omits its own H1 so the file keeps a single top-level heading. New files, and adopted files with no outside H1, still get the H1 inside the block. The "has H1" fact is measured on outside content only, so the block's own H1 never flips the choice on a re-run.
+
+**User-owned blocks (from 0.3):** `project-domain` is a managed block id whose content belongs to the user. Agentinit never creates it; the `/agentinit-customize` workflow (or a person) adds the markers in `AGENTS.md`. Regenerating `core` leaves a `project-domain` block byte-for-byte unchanged wherever it sits in that file. The block is never hashed in the manifest; a hand-edited `AGENTS.md#project-domain` key is ignored. Its tokens count toward the always-on estimate (§4.4); over budget raises the existing `always-on-tokens` warning and names the domain block.
 
 ### 6.2 Manifest (`.agentinit/manifest.json`, committed)
 ```json
@@ -590,7 +653,8 @@ Adopting or updating a block leaves every byte outside the markers unchanged. Ba
     "architecture": "feature-based",
     "agents": ["cursor", "claude", "windsurf", "copilot"],
     "excluded": [],
-    "workflows": true
+    "workflows": true,
+    "copilotInline": false
   },
   "fragments": { "nextjs-app-router": "1.0.0", "zustand": "1.0.0" },
   "files": {
@@ -602,12 +666,13 @@ Adopting or updating a block leaves every byte outside the markers unchanged. Ba
 ```
 - `selections.excluded` is a sorted list of unique kebab-case fragment ids the team intentionally left out of detection. Older manifests without the field still parse; the next write always includes `"excluded": []` (or the saved ids).
 - `selections.workflows` is a boolean (default `true`) controlling whether slash-command workflow files are planned. Older manifests without the field still parse; the next write always includes `"workflows": true` (or the saved value).
+- `selections.copilotInline` is a boolean (default `false`) controlling whether `.github/copilot-instructions.md` inlines the always-on core instead of a pointer. Older manifests without the field still parse; the next write always includes `"copilotInline": false` (or the saved value).
 - Hashes are computed on content with line endings normalized to LF, so Git's `autocrlf` doesn't make files look edited.
-- Manifest `files` keys are limited to agentinit-owned paths (the outputs in §5.2); a key for any other path is rejected.
+- Manifest `files` keys are limited to agentinit-owned paths (the outputs in §5.2); a key for any other path is rejected. User-owned block keys (`AGENTS.md#project-domain`, §6.1) are never written; a hand-edited key is ignored on read.
 - **Forward compatibility (from 0.1.1):** unknown keys at the top level, in `selections`, and in each file entry are ignored for validation and preserved on rewrite (appended after known keys, values kept). Manifest changes in 0.x are additive and optional only. 0.1.0 readers remain strict and reject unknown keys; keep the strict window short by shipping tolerant readers promptly.
 - **Closed-field values (from 0.1.2):** a new value in a closed manifest field (`language`, `agents`, `mode`) needs a minor release. Older readers that fail the schema but see a newer valid `cliVersion` answer with the upgrade message (§3.4), not a corrupt-file recover hint. From 0.2.0, `selections.language` may also be `javascript` or `javascript-jsdoc` (closed set; not arbitrary registry ids).
 - Hash matches → safe to regenerate silently.
-- Hash differs (user edited) → show the diff and ask; with `--yes`, skip and report. Exception: a stale hand-edited `.cursor/commands/*.md` leftover from 0.1.0 is backed up and removed even with `--yes` (see §6.3), so Cursor does not list the old command alongside the new skill.
+- Hash differs (user edited) → show the diff and ask; with `--yes`, skip and report. Exception: a stale hand-edited `.cursor/commands/*.md` leftover from 0.1.0, a stale hand-edited `.windsurf/workflows/*.md` leftover, or a stale hand-edited `.github/prompts/*.prompt.md` leftover, is backed up and removed even with `--yes` (see §6.3), so the old slash file is not listed beside the new skill.
 
 ### 6.3 Conflicts With Existing Files
 For each existing file AgentInit wants to write that it doesn't already own:
@@ -615,7 +680,7 @@ For each existing file AgentInit wants to write that it doesn't already own:
 - **Backup & replace** — back up (§6.4), then write a fresh file. For a managed block, the file contains that block plus any skipped or unchanged blocks from the original.
 - **Skip** — leave the file untouched (the `--yes` default for non-shared files, including same-named workflows).
 
-Nothing is destroyed unless the user chooses it or passes `--force`, except a stale hand-edited `.cursor/commands/*.md` leftover from 0.1.0: that path is no longer generated, and leaving it would duplicate the workflow in Cursor's slash menu, so init backs it up and removes it (interactive default and `--yes`). Legacy `.cursorrules` and `.windsurfrules` are never modified; the CLI warns that they still load alongside the new rules, once per run.
+Nothing is destroyed unless the user chooses it or passes `--force`, except a stale hand-edited `.cursor/commands/*.md` leftover from 0.1.0, a stale hand-edited `.windsurf/workflows/*.md` leftover, or a stale hand-edited `.github/prompts/*.prompt.md` leftover: those paths are no longer generated, and leaving them would keep a second slash entry (Cursor), a Cascade file Devin Local does not load, or a prompt file Copilot harness sessions do not load, so init backs them up and removes them (interactive default and `--yes`). Legacy `.cursorrules` and `.windsurfrules` are never modified; the CLI warns that they still load alongside the new rules, once per run.
 
 The conflict prompt names the file by its path. For an unmanaged shared file that needs a managed block: "`CLAUDE.md` already exists and has no agentinit section yet." For an unmanaged non-shared file: "`.cursor/skills/new-feature/SKILL.md` already exists and agentinit didn't create it." Edited managed content uses "the agentinit section of `CLAUDE.md`" (never a block id). The prompt shows only the diff hunks, without `Index:`, `===`, `---`, or `+++` header lines. On a TTY, added lines are green, removed lines red, and hunk headers gray. The product is written "agentinit" in every message.
 
@@ -626,36 +691,39 @@ The conflict prompt names the file by its path. For an unmanaged shared file tha
 - Permission errors produce a readable message, not a stack trace.
 
 ### 6.5 `doctor` (v0.1, read-only)
-Compares the manifest, the current project, and the files on disk. Never writes. Each issue has a severity. Exits `2` only when at least one **error** is found, so warnings do not fail CI:
+Compares the manifest, the current project, and the files on disk. Never writes. Each issue has a severity. Exits `2` only when at least one **error** is found, so warnings do not fail CI — unless `--strict` is passed, in which case warnings also exit `2` and make `--json` `ok` false (each issue's `severity` field stays as reported):
 
 | Severity | Exit | Kinds |
 | :--- | :---: | :--- |
-| **error** | `2` | `not-initialized`, `manifest-invalid`, `missing`, `edited`, `outdated`, `unmanaged`, `stale`, `unselected` (when CLI versions match), `language-changed`, `package-removed`, `unsupported-version` |
-| **warning** | `0` | `rules-update`, `unselected` (when CLI versions differ), `legacy-file`, `always-on-tokens` |
+| **error** | `2` | `not-initialized`, `manifest-invalid`, `team-fragment-invalid`, `missing` (when CLI versions match, or the path / `path#block` is in `manifest.files`), `edited`, `outdated`, `unmanaged`, `stale` (except leftover `.windsurf/workflows/` and `.github/prompts/` when CLI versions differ), `unselected` (when CLI versions match), `language-changed`, `package-removed`, `unsupported-version` |
+| **warning** | `0` (or `2` with `--strict`) | `rules-update`, `fragment-update`, `missing` (when CLI versions differ and the path / `path#block` is not in `manifest.files`), `unselected` (when CLI versions differ), `stale` leftover `.windsurf/workflows/` and `.github/prompts/` (when CLI versions differ), `legacy-file`, `always-on-tokens` |
 
 Checks:
 - No manifest found (suggests `init`).
 - Manifest present but unreadable or invalid JSON/schema (`manifest-invalid`); later checks are skipped. The fix is to repair or delete `.agentinit/manifest.json` and re-run `init`. `init` and `remove` still exit `1` on the same corrupt file.
 - **Exception (from 0.1.2):** when the file is valid JSON, fails the schema, and `cliVersion` is valid semver newer than the running CLI, `doctor` still reports `manifest-invalid` as an **error** (exit `2`) — it cannot run other checks, so exit `0` would be a false pass — but the message is *".agentinit/manifest.json was written by a newer agentinit (\<version\)."* and the fix is *"Run doctor with `@agentinit/cli@\<version\>` or newer."* The version notice is included in `--json` notices. This is the only case where `doctor` treats a version mismatch as blocking.
-- A managed file or block is missing, or was edited by hand. The `edited` fix depends on the output kind: for a managed block, move text outside the agentinit markers in that file and re-run `init`; for a rule file, re-run `init` and choose Backup & replace, or exclude the fragment under Customize; for a workflow file, re-run `init` and choose Backup & replace, or pass `--no-workflows`.
+- A managed file or block is missing, or was edited by hand. `missing` is an **error** when CLI versions match, or when the path (or `path#block`) is already in `manifest.files` — a recorded output that was deleted must still fail CI. When CLI versions differ and the path was never recorded, `missing` is a **warning** so a newer CLI's new output does not fail unpinned CI until someone re-runs `init`. When the running CLI is older than the manifest, the fix asks to run doctor with the manifest version or newer (same directional split as `rules-update` / `unselected`); when the running CLI is newer (or either version is not valid semver), the message is *"<path> is new in agentinit \<running\> and hasn't been generated yet."* and the fix is `npx @agentinit/cli@<running> init`. The `edited` fix depends on the output kind: for a managed block, move text outside the agentinit markers in that file and re-run `init`; for a rule file, re-run `init` and choose Backup & replace, or exclude the fragment under Customize; for a workflow file, re-run `init` and choose Backup & replace, or pass `--no-workflows`. User-owned blocks (§6.1) are never reported as `missing`, `edited`, or `outdated`; duplicate or unbalanced markers still fail with the usual marker-parse error.
 - An owned, unedited file whose content differs from what this CLI would generate is `outdated` (error) when `manifest.cliVersion` matches the running CLI, and `rules-update` (warning) when the versions differ — so a newer release that changes rule text does not fail unpinned CI. While the versions differ, doctor cannot tell a rule-text change from a project change that alters generated text; both are warnings until someone re-runs `init` with the current CLI.
+- A selected fragment whose version in the current registry differs from `manifest.fragments` is `fragment-update` (warning), one issue per changed id (e.g. `zustand 1.0.0 → 1.1.0`), with fix `npx @agentinit/cli update`. Added and removed ids are covered by `unselected` / `stale`, not this kind. Kept alongside `rules-update`: that kind is about file text; this kind is about rule versions (owner, 2026-12-12). `--strict` fails it like any other warning.
 - A detected package has a matching fragment that isn't selected and isn't in `selections.excluded`: `unselected` is an **error** when CLI versions match, and a **warning** when they differ — so new coverage from a newer CLI does not fail unpinned CI until someone re-runs `init` (or excludes the fragment under Customize). When the running CLI is older than the manifest, the fix asks to run doctor with the manifest version or newer (same directional split as `rules-update`); when the running CLI is newer (or either version is not valid semver), the fix is `npx @agentinit/cli@<running> init`.
 - **Language family drift (from 0.2):** the project moved between JavaScript and TypeScript (`language-changed`, error). Strictness and JSDoc preference flips within a family are not an issue. Fix: re-run `init` (with `--yes`, that switches to the detected family default and regenerates).
 - A selected fragment's package was removed, or its version left the `appliesTo` range.
-- The always-on core is over budget (warning).
+- The always-on core is over budget (warning). When a `project-domain` block contributed to the estimate, the message names that block.
 - Legacy rule files (`.cursorrules`, `.windsurfrules`) are still present (warning).
 
-Each issue includes the command that fixes it (usually re-running `init`). `--json` emits a machine-readable report with `severity` on every issue; `ok` is `true` when there are no errors (warnings may still be listed). On a TTY, the report lists every check above with a pass, warning, or fail icon, and the summary line counts errors and warnings separately.
+Each issue includes the command that fixes it (usually re-running `init`). `--json` emits a machine-readable report with `severity` on every issue; `ok` is `true` when there are no errors (warnings may still be listed), or — with `--strict` — when there are no issues at all. On a TTY, the report lists every check above with a pass, warning, or fail icon, and the summary line counts errors and warnings separately.
 
-**Flag errors.** An unknown `--agents` value or `--category` name suggests the closest valid value (for example, *Unknown agent "cursr". Did you mean "cursor"?*).
+**`--format github` (v0.3).** Prints one GitHub Actions workflow command per issue to stdout (`::error` / `::warning`), with `file=` from the issue path without `#blockId` when present, `title=agentinit <kind>`, and a message that includes the fix. Then prints the normal plain-text summary so the job log stays readable. Cannot be combined with `--json` (exit `1`). The format is explicit — `GITHUB_ACTIONS` does not switch it automatically. Unknown `--format` values suggest the closest match (same pattern as `--agents` / `--category`).
+
+**Flag errors.** An unknown `--agents` value, `--category` name, or `doctor --format` value suggests the closest valid value (for example, *Unknown agent "cursr". Did you mean "cursor"?*).
 
 ### 6.6 Lifecycle Commands
 **v0.1**
-- **`remove --all`:** deletes every AgentInit-owned file and unedited managed block. Edited files and blocks: interactive mode asks *Keep* (default) or *Delete after backup*; `--yes` keeps them and reports them; `--force` backs them up and deletes them. Then deletes the manifest and `.agentinit/.gitignore`. If `.agentinit/backups/` is not empty, it is kept and its path is printed; otherwise `.agentinit/` is removed. Supports `--dry-run` and `--json`. After a managed block is removed, a shared file that contains only whitespace is deleted. `remove` with fragment ids is not available yet (see v0.3). Same CLI-version guard as §3.4: an older major/minor exits `1` unless `--force`; a patch-only lag or invalid `cliVersion` only warns. An unreadable newer manifest (schema failure with a newer valid `cliVersion`) also exits `1` with the upgrade message; `--force` does not override. `doctor` never blocks on version alone — it only warns (and still applies §6.5 content checks) — except the unreadable-newer case in §6.5.
+- **`remove --all`:** deletes every AgentInit-owned file and unedited managed block. User-owned blocks (§6.1) and their content are kept; only agentinit-owned blocks (for example `core`) are removed from the shared file. Edited files and blocks: interactive mode asks *Keep* (default) or *Delete after backup*; `--yes` keeps them and reports them; `--force` backs them up and deletes them. Then deletes the manifest and `.agentinit/.gitignore`. If `.agentinit/backups/` is not empty, it is kept and its path is printed; otherwise `.agentinit/` is removed. Supports `--dry-run` and `--json`. After a managed block is removed, a shared file that contains only whitespace is deleted (a file that still holds a user-owned block is kept). Same CLI-version guard as §3.4: an older major/minor exits `1` unless `--force`; a patch-only lag or invalid `cliVersion` only warns. An unreadable newer manifest (schema failure with a newer valid `cliVersion`) also exits `1` with the upgrade message; `--force` does not override. `doctor` never blocks on version alone — it only warns (and still applies §6.5 content checks) — except the unreadable-newer case in §6.5.
 
 **v0.3**
-- **`add <id...>` / `remove <id...>`:** update selections in the manifest and regenerate affected files. Unknown ids get fuzzy suggestions. `add` of a fragment whose package version is outside its `appliesTo` range exits `1` and shows the supported range unless `--force` is passed; with `--force` it is written, and `doctor` reports `unsupported-version` for it until the package is upgraded (owner, 2026-11-30).
-- **`update`:** non-interactive re-sync (equivalent to `init --yes` with a manifest) that also lists fragment version changes since the last run.
+- **`add <id...>` / `remove <id...>`:** update selections in the manifest and regenerate affected files. Unknown ids get fuzzy suggestions. `add` of a fragment whose package version is outside its `appliesTo` range exits `1` and shows the supported range unless `--force` is passed; with `--force` it is written, and `doctor` reports `unsupported-version` for it until the package is upgraded (owner, 2026-11-30). `add` rejects language, architecture, and workflow ids (hint to run `init` / Change setup, or turn workflows on without `--no-workflows`). A library whose detect package is not in `package.json` exits `1` with *"<package> is not installed"* unless `--force`. When an added fragment `requires` another id that is not selected, both are added and the report says so. An id already selected is reported and is not an error. Adding a fragment that `conflictsWith` a selected one exits `1` and names both. An id in `excluded` is removed from `excluded` when added. `remove <id...>` drops the id from `frameworks` / `libraries` and adds it to `excluded` so `init` and `doctor` respect the opt-out; `add` reverses both (owner, 2026-12-03). Edited outputs use the same keep / backup-and-delete rules as `remove --all` (§6.6); the shared sync core never prompts, so interactive Keep/Delete applies on `remove --all`, while `remove <id>` with `--yes` keeps and reports and with `--force` backs up and deletes (same as `add` / `update`). Removing an id that another selected fragment still `requires` exits `1` and names the dependents, unless those dependents are removed in the same command. `remove` also rejects language, architecture, and workflow ids with the same hints as `add`. An id that is not selected is reported and is not an error. `remove --all` with fragment ids (or neither ids nor `--all`) exits `1`. Supports `--dry-run`, `--json`, and `--yes`. Shared non-interactive re-sync keeps sticky saved frameworks/libraries (§3.4) so `--force` adds survive a later `update`.
+- **`update`:** non-interactive re-sync (equivalent to `init --yes` with a manifest) that also lists fragment version changes since the last run. Without a manifest it exits `1` with *"Not initialized."* and the `init` hint (same as `remove`). It never prompts, even on a TTY: edited files are skipped and reported (as with `--yes`); `--force` keeps its backup-and-replace meaning. TTY output adds a "Rule updates" list after the usual grouped report (one line per change, e.g. `zustand 1.0.0 → 1.1.0`, plus `added` / `removed` for ids that enter or leave the resolved set); the list is omitted when empty, and an up-to-date project with no version changes prints "Already up to date". `--json` includes a `fragmentChanges` array of `{ id, from, to }` (`from` or `to` is `null` for added / removed). Supports `--dry-run` and `--json`.
 
 ---
 
@@ -708,14 +776,15 @@ Item-level tasks are T59–T76 in [`docs/tasks/README.md`](tasks/README.md). Own
 - [x] Work lands on a `release/0.2` branch that merges to `main` once for `0.2.0`.
 
 ### v0.3 — Lifecycle and customization
-Item-level tasks are T77–T93 in [`docs/tasks/README.md`](tasks/README.md); work lands on a `release/0.3` branch that merges to `main` once for `0.3.0`. Scope and decisions by the owner on 2026-11-30:
-- [ ] `add`, `remove <id...>`, `update` (§6.6), sharing one non-interactive sync path with `init --yes`.
-- [ ] Team fragments in `.agentinit/fragments/*.md`, validated with the registry schema and compiled to every target alongside registry fragments. A team fragment with the same `id` as a bundled fragment **replaces** it.
-- [ ] `/agentinit-customize` workflow (Pillar 5) writing into a user-owned `project-domain` block that `doctor` never reports as edited.
-- [ ] **Project conventions** (new for 0.3): path aliases, test location, lint and format tools, and import style, found by static analysis and rendered as a short always-on section of `AGENTS.md`.
-- [ ] **`doctor` for CI** (new for 0.3): GitHub annotations (`--format github`), `--strict` (warnings fail), and a warning when fragment versions changed since the manifest was written. SARIF and a separate GitHub Action are not planned.
-- [ ] Opt-in inline mode for Copilot surfaces that ignore `AGENTS.md`.
-- [ ] Unpinned CI keeps passing on upgrade: an output that is new in a newer CLI is a `missing` **warning** while CLI versions differ (§6.5).
+Item-level tasks are T77–T95 in [`docs/tasks/README.md`](tasks/README.md); work lands on a `release/0.3` branch that merges to `main` once for `0.3.0`. Scope and decisions by the owner on 2026-11-30:
+- [x] `add`, `remove <id...>`, `update` (§6.6), sharing one non-interactive sync path with `init --yes`.
+- [x] Team fragments in `.agentinit/fragments/*.md` (flat; category from frontmatter), validated with the registry schema (`sources` / `verifiedAt` optional; freshness skipped) and compiled to every target alongside registry fragments, including workflows. `scope: always` is allowed and counts toward the always-on budget. A team fragment with the same `id` as a bundled fragment **replaces** it. Invalid files fail commands with the path; `doctor` reports `team-fragment-invalid` (T82).
+- [x] `/agentinit-customize` workflow (Pillar 5) writing into a user-owned `project-domain` block that `doctor` never reports as edited.
+- [x] **Project conventions** (new for 0.3): path aliases, test location, lint and format tools, and import style, found by static analysis and rendered as a short always-on section of `AGENTS.md`.
+- [x] **`doctor` for CI** (new for 0.3): GitHub annotations (`--format github`), `--strict` (warnings fail), and a warning when fragment versions changed since the manifest was written. SARIF and a separate GitHub Action are not planned.
+- [x] Opt-in inline mode for Copilot surfaces that ignore `AGENTS.md`.
+- [x] Unpinned CI keeps passing on upgrade: an output that is new in a newer CLI is a `missing` **warning** while CLI versions differ (§6.5).
+- [x] Windsurf and Copilot workflows ship as skills (`.devin/skills/`, `.github/skills/`); leftover Cascade workflows and Local-only prompt files are cleaned up on re-run (T94, T95).
 
 ### v0.4 — Breadth
 - Full monorepo support (per-package globs or nested `AGENTS.md`), with a `{{pkg}}` placeholder.
@@ -793,6 +862,8 @@ The registry is **bundled in the npm package** rather than fetched at runtime:
 
 Rule fixes ship as patch releases via changesets. Team fragments (v0.3) and opt-in remote registries (v0.5+) provide extensibility.
 
+**Team fragments:** projects can ship local rules and workflows in `.agentinit/fragments/*.md` without waiting for a CLI release. They are validated with the same schema as the bundled registry (see §4.4), merge by id (team wins), and stay under the project's control—agentinit does not own those paths. Remote registries remain a later, opt-in concern (v0.5+).
+
 ---
 
 ## 10. Community Contribution Guidelines
@@ -838,11 +909,15 @@ There is no telemetry, so every metric uses public signals. Targets are for the 
 
 ---
 
-## 13. Known Limitations (v0.1)
+## 13. Known Limitations (v0.3)
 
-- **Copilot surfaces that ignore `AGENTS.md`** (e.g., some JetBrains features) only see the pointer in `copilot-instructions.md`. An opt-in inline mode is planned for v0.3.
+- **Copilot surfaces that ignore `AGENTS.md`** (e.g., JetBrains / Visual Studio / GitHub.com Chat — see `docs/compatibility.md`) only see `.github/copilot-instructions.md`. Opt-in with `init --copilot-inline` (or *Customize* when Copilot is selected) to copy the always-on core (including Project conventions) into that file. A `project-domain` block is not copied.
+- **Copilot on Eclipse and Xcode** do not support agent skills, so workflow and manual skills under `.github/skills/` never load there. Always-on rules still reach those surfaces through `.github/copilot-instructions.md` when inline mode is on (see `docs/compatibility.md`).
 - **Glob-scoped rules in Claude Code** may not load when a new file is being created. Claude has no description-based rule activation, so `auto` falls back to globs there.
 - **Copilot on GitHub.com** reads `applyTo` on path-specific instructions, so those rules may not load when a new file is being created. VS Code loads the same file when `description` matches the task.
 - **Monorepos** are detected but not compiled; users run the CLI inside one package.
 - **Legacy files** (`.cursorrules`, `.windsurfrules`) are left untouched and keep loading alongside the new rules.
 - **Greenfield mode** can't run with `--yes`.
+- **Team fragments** are flat files under `.agentinit/fragments/` only (no nested folders or remote registries). A team id that matches a bundled fragment replaces it for that project.
+- **Project conventions** come from static analysis (aliases, tests, lint/format). They are not editable fragments; tune detection or wait for a later release if a fact is wrong.
+- **`/agentinit-customize`** writes only into the user-owned `project-domain` block via the user's agent; the CLI never calls an LLM.

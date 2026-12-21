@@ -33,10 +33,10 @@ Record the answers under **Notes** and in the PRD (§5.1, §5.4, §6.2).
 - Keep both renders in one adapter; don't add a second Copilot target.
 
 ## Acceptance criteria
-- [ ] Decisions recorded under **Notes** and in the PRD.
-- [ ] Inline mode writes the core into `copilot-instructions.md` and turning it off restores the pointer.
-- [ ] Compatibility notes cite current Copilot docs.
-- [ ] A `minor` changeset exists.
+- [x] Decisions recorded under **Notes** and in the PRD.
+- [x] Inline mode writes the core into `copilot-instructions.md` and turning it off restores the pointer.
+- [x] Compatibility notes cite current Copilot docs.
+- [x] A `minor` changeset exists.
 
 ## Verify
 ```bash
@@ -47,3 +47,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 `feat(copilot): add opt-in inline mode`
 
 ## Notes
+- Owner accepted all three recommended decisions (2026-12-14).
+- Shared always-on section builder lives in `src/plan/core.ts` (used by `agents-md` and Copilot inline).
+- Customize asks after agent selection when Copilot is selected; greenfield / `--yes` use flags only.
+- Surfaces matrix documented in `docs/compatibility.md` from GitHub Docs (verified 2026-12-14).

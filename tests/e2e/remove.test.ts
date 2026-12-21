@@ -191,6 +191,20 @@ describe('remove --all', () => {
     expect(await listFiles(dir)).not.toContain(MANIFEST_PATH);
   });
 
+  it('keeps .agentinit/ when team fragments remain after --all', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
+    const teamFile = path.join(dir, '.agentinit/fragments', 'team-note.md');
+    await mkdir(path.dirname(teamFile), { recursive: true });
+    await writeFile(teamFile, '# team owned\n');
+
+    const result = await runCli(['remove', '--all', '--yes', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    expect(await readFile(teamFile, 'utf8')).toBe('# team owned\n');
+    expect(await listFiles(dir)).not.toContain(MANIFEST_PATH);
+    expect(await listFiles(dir)).toContain('.agentinit/fragments/team-note.md');
+  });
+
   it('writes nothing on --dry-run', async () => {
     const dir = await temp.copyFixture('next15-src');
     expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
@@ -219,16 +233,12 @@ describe('remove --all', () => {
     expect(await listFiles(dir)).toEqual(before);
   });
 
-  it('exits 1 without a manifest and rejects remove with ids', async () => {
+  it('exits 1 without a manifest', async () => {
     const dir = await temp.copyFixture('next15-src');
     const missing = await runCli(['remove', '--all', '--yes', '--cwd', dir]);
     expect(missing.code).toBe(1);
     expect(missing.stderr).toContain('Not initialized');
     expect(missing.stderr).toContain('init');
-
-    const withIds = await runCli(['remove', 'zustand', '--yes', '--cwd', dir]);
-    expect(withIds.code).toBe(1);
-    expect(withIds.stderr).toContain('Only `remove --all` is available in this version.');
   });
 });
 
@@ -247,6 +257,7 @@ describe('init --no-workflows', () => {
         file.startsWith('.cursor/') ||
         file.startsWith('.claude/') ||
         file.startsWith('.windsurf/') ||
+        file.startsWith('.devin/') ||
         file.startsWith('.github/'),
     );
     expect(generated).toHaveLength(8);
@@ -260,6 +271,26 @@ describe('init --no-workflows', () => {
     expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
     expect((await readManifest(dir, pkg.version))?.selections.workflows).toBe(false);
     expect(await listFiles(dir)).toEqual(files);
+  });
+
+  it('writes no Copilot workflow skills when --no-workflows is set', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    const result = await runCli(['init', '--yes', '--no-workflows', '--agents', 'copilot', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const files = await listFiles(dir);
+    expect(files.some((file) => file.startsWith('.github/skills/'))).toBe(false);
+    expect(files.some((file) => file.startsWith('.github/prompts/'))).toBe(false);
+    expect(files.some((file) => file.startsWith('.github/instructions/'))).toBe(true);
+  });
+
+  it('writes no Windsurf skill files when --no-workflows is set', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    const result = await runCli(['init', '--yes', '--no-workflows', '--agents', 'windsurf', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const files = await listFiles(dir);
+    expect(files.some((file) => file.startsWith('.devin/skills/'))).toBe(false);
+    expect(files.some((file) => file.startsWith('.windsurf/workflows/'))).toBe(false);
+    expect(files.some((file) => file.startsWith('.windsurf/rules/'))).toBe(true);
   });
 
   it('deletes old workflow files when Customize turns workflows off', async () => {

@@ -1,5 +1,5 @@
 {
-  "cliVersion": "0.1.2",
+  "cliVersion": "0.2.0",
   "mode": "existing",
   "selections": {
     "language": "typescript-strict",
@@ -13,34 +13,38 @@
       "claude"
     ],
     "excluded": [],
-    "workflows": true
+    "workflows": true,
+    "copilotInline": false
   },
   "fragments": {
-    "modular": "1.1.0",
+    "modular": "1.2.0",
     "typescript-strict": "1.1.0",
-    "vitest": "1.1.0"
+    "vitest": "1.2.0"
   },
   "files": {
     ".claude/rules/agentinit-vitest.md": {
       "sha256": "8bad7434f32fdefac6235e5ecf740d6d423de0da3ab0421e2a10e03a5177acde"
     },
+    ".claude/skills/agentinit-customize/SKILL.md": {
+      "sha256": "19e368bedacece517de6ca642433ec79ee6109552fd7550c239f0d4e2fa6b8e2"
+    },
     ".claude/skills/new-feature/SKILL.md": {
-      "sha256": "1187149547d0c342426b3be61e5bc6f6777bc894ed00c2c937c6065b21f6fc7d"
+      "sha256": "6eb5cde518549582625944be5f7c079320e5674d0153e9d6a44cbdf315cbac08"
     },
     ".claude/skills/refactor/SKILL.md": {
-      "sha256": "c7db5b1ed3b08989e42f163f93b0fd24178ced6f1e3e1f027a5d03ded8fd232c"
+      "sha256": "db5b4839bd66edf7a217cd7477be542627d95c7a41a4cd81a828ff35f0e77c87"
     },
     ".claude/skills/review-arch/SKILL.md": {
-      "sha256": "ad442d4b066318ed1668a87c6bfd71b7315946abeb140c2f30cbc9bde5ff8907"
+      "sha256": "171a074a7e7db8aaa2b4c8bc8f0015eaa9b874974323bd640a7d1fc83475bbb8"
     },
     ".claude/skills/write-tests/SKILL.md": {
-      "sha256": "c7f11876b98df17bbc04965ec69613989f940608b651fdd6b1e36dc6de3cd2a7"
+      "sha256": "296b82b6555459b527f15a365922ae8b6d8b383447056cadfc0a50bfc93a53eb"
     },
     ".cursor/rules/agentinit-vitest.mdc": {
       "sha256": "3b1de7ab0cc531fc4d193a9306db84dc4f5d35bb6f349ebf6fb2753731ef6fd9"
     },
     "AGENTS.md#core": {
-      "sha256": "406403affe81a5844efe528bc40f58d5c6340ab5d6359bd3c60150beade67e95"
+      "sha256": "27267a803feb8b081ed9565c201826c05c69c714d6041423ecc75f0116b69ee8"
     },
     "ARCHITECTURE.md#architecture": {
       "sha256": "ca4032ae3be801f4eab128114516d7fec7a7fc98a56f2cad30e3712ed4256915"

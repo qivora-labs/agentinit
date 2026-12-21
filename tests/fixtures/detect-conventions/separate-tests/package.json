@@ -1,0 +1,4 @@
+{
+  "name": "separate-tests",
+  "devDependencies": { "typescript": "5.9.0" }
+}

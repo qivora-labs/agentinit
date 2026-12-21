@@ -1,12 +1,7 @@
 import { readdirSync, statSync, type Dirent } from 'node:fs';
 import * as path from 'node:path';
 import { AgentInitError } from '../errors.js';
-
-/**
- * Directories that are never part of the project layout.
- * Dot-folders are skipped too, which also covers `.next`.
- */
-const IGNORED_DIRECTORIES = new Set(['node_modules', 'dist', 'build', '.next', 'coverage']);
+import { isSkippedDirectory } from './ignored-directories.js';
 
 const FEATURE_ROOTS = ['features', 'modules'] as const;
 const LAYER_NAMES = ['domain', 'application', 'infrastructure', 'presentation'] as const;
@@ -296,10 +291,6 @@ function isSourceFile(name: string): boolean {
   // `.d.ts` ends with `.ts` but is not application source.
   if (name.endsWith('.ts') && !name.endsWith('.d.ts')) return true;
   return name.endsWith('.js');
-}
-
-function isSkippedDirectory(name: string): boolean {
-  return name.startsWith('.') || IGNORED_DIRECTORIES.has(name);
 }
 
 function comparePaths(left: string, right: string): number {

@@ -19,4 +19,9 @@ export interface PromptedSetup {
    * leave this undefined so the caller keeps the flag or saved value.
    */
   readonly workflows?: boolean;
+  /**
+   * Whether Copilot inlines the always-on core. Set by *Customize* when Copilot
+   * is selected; other paths leave this undefined so the caller keeps the value.
+   */
+  readonly copilotInline?: boolean;
 }

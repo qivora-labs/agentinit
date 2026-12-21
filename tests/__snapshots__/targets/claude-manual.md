@@ -2,6 +2,8 @@
 name: review
 description: Manual only when mentioned.
 disable-model-invocation: true
+triggers:
+  - user
 ---
 
 ## Boundary

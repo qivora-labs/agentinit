@@ -17,6 +17,7 @@ export function sampleDraft(overrides: Partial<ProjectDraft> = {}): ProjectDraft
     libraries: ['vitest'],
     architecture: { id: 'feature-based', confidence: 0.875 },
     folders: ['features'],
+    conventions: {},
     existingAgentFiles: [],
     suggestedAgents: [],
     isMonorepo: false,

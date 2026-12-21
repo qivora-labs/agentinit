@@ -179,7 +179,7 @@ function categoryForFolder(folder: string): FragmentCategory | undefined {
   return undefined;
 }
 
-function createRegistry(fragments: readonly Fragment[]): Registry {
+export function createRegistry(fragments: readonly Fragment[]): Registry {
   const ordered = [...fragments].sort(compareFragments);
   const byId = new Map(ordered.map((fragment) => [fragment.meta.id, fragment]));
   return {

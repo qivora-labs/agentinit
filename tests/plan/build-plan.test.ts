@@ -281,6 +281,41 @@ describe('buildPlan', () => {
     ]);
   });
 
+  it('adds project-domain tokens to the always-on estimate and names them in the warning', () => {
+    const domain = 'd'.repeat(200);
+    const plan = buildPlan(profile({ scripts: {} }), resolved([layeredFragment()]), {
+      userOwnedBlocks: new Map([['project-domain', domain]]),
+    });
+    const core = estimateTokens(content(plan, 'AGENTS.md'));
+    const domainTokens = estimateTokens(domain);
+    expect(plan.alwaysOnTokens).toBe(core + domainTokens);
+    expect(plan.ops.some((op) => op.blockId === 'project-domain')).toBe(false);
+
+    const over = buildPlan(
+      profile({ scripts: {} }),
+      resolved([
+        layeredFragment(),
+        ruleFragment({
+          id: 'typescript-strict',
+          name: 'TypeScript strict',
+          category: 'language',
+          scope: 'always',
+          order: 20,
+          body: 'x'.repeat(7000),
+        }),
+      ]),
+      { userOwnedBlocks: new Map([['project-domain', domain]]) },
+    );
+    expect(over.warnings).toEqual([
+      {
+        kind: 'always-on-tokens',
+        tokens: over.alwaysOnTokens,
+        limit: 1500,
+        domainTokens,
+      },
+    ]);
+  });
+
   it('throws on a duplicate path or a duplicate managed block', () => {
     const selection = resolved([layeredFragment()]);
     withAdapter(
@@ -361,8 +396,15 @@ describe('buildPlan', () => {
     expect(withWorkflows.ops.some((op) => op.path.includes('/commands/'))).toBe(false);
     expect(withWorkflows.ops.some((op) => op.path.startsWith('.cursor/skills/'))).toBe(false);
     expect(withWorkflows.ops.some((op) => op.path.startsWith('.claude/skills/'))).toBe(true);
-    expect(withWorkflows.ops.some((op) => op.path.includes('/workflows/'))).toBe(true);
-    expect(withWorkflows.ops.some((op) => op.path.includes('/prompts/'))).toBe(true);
+    // Windsurf omits skills when Claude is selected; Claude skills cover Devin Local.
+    expect(withWorkflows.ops.some((op) => op.path.startsWith('.devin/skills/'))).toBe(false);
+    expect(withWorkflows.ops.some((op) => op.path.includes('/workflows/'))).toBe(false);
+    expect(withWorkflows.ops.some((op) => op.path.startsWith('.github/skills/'))).toBe(true);
+    expect(
+      buildPlan(profile({ ...allAgents, agents: ['windsurf'] }), sample).ops.some((op) =>
+        op.path.startsWith('.devin/skills/'),
+      ),
+    ).toBe(true);
     expect(without.ops.every((op) => !isWorkflowPath(op.path))).toBe(true);
     expect(without.ops.length).toBeLessThan(withWorkflows.ops.length);
   });

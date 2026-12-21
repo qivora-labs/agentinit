@@ -5,7 +5,12 @@ import * as z from 'zod';
 import { isManifestNewerThanRunning, olderCliMessage } from '../cli-compat.js';
 import { compareText } from '../compare-text.js';
 import { AgentInitError, NewerUnreadableManifestError } from '../errors.js';
-import { isOwnedBlockKey, isOwnedPath } from '../owned-paths.js';
+import {
+  isOwnedBlockKey,
+  isOwnedPath,
+  isSharedBlockFile,
+  isUserOwnedBlockId,
+} from '../owned-paths.js';
 import type { AgentTarget, Language } from '../types.js';
 
 /** Project-relative path of the committed manifest (PRD §6.2). */
@@ -74,6 +79,11 @@ const selectionsSchema = z
     excluded: excludedSchema,
     /** Include slash-command workflows. Optional on read; defaults to true; always written. */
     workflows: z.boolean().optional().default(true),
+    /**
+     * Inline always-on core into `.github/copilot-instructions.md`. Optional on
+     * read; defaults to false; always written.
+     */
+    copilotInline: z.boolean().optional().default(false),
   })
   .loose();
 
@@ -98,6 +108,7 @@ const KNOWN_SELECTION_KEYS = new Set([
   'agents',
   'excluded',
   'workflows',
+  'copilotInline',
 ]);
 const KNOWN_FILE_KEYS = new Set(['sha256']);
 
@@ -117,6 +128,7 @@ export interface ManifestSelections {
   readonly agents: readonly AgentTarget[];
   readonly excluded: readonly string[];
   readonly workflows: boolean;
+  readonly copilotInline: boolean;
   readonly extras?: ManifestExtras;
 }
 
@@ -163,6 +175,7 @@ export function serializeManifest(manifest: Manifest): string {
     agents: [...manifest.selections.agents],
     excluded: [...manifest.selections.excluded].sort(compareText),
     workflows: manifest.selections.workflows,
+    copilotInline: manifest.selections.copilotInline,
   };
   appendExtras(selections, manifest.selections.extras);
 
@@ -261,6 +274,8 @@ function toManifest(parsed: z.infer<typeof manifestSchema>): Manifest {
   const selectionExtras = pickExtras(parsed.selections, KNOWN_SELECTION_KEYS);
   const files: Record<string, ManifestFileEntry> = {};
   for (const [key, entry] of Object.entries(parsed.files)) {
+    // Hand-edited user-owned keys are accepted by the schema, then dropped.
+    if (isUserOwnedManifestKey(key)) continue;
     const extras = pickExtras(entry, KNOWN_FILE_KEYS);
     files[key] = extras === undefined ? { sha256: entry.sha256 } : { sha256: entry.sha256, extras };
   }
@@ -275,6 +290,7 @@ function toManifest(parsed: z.infer<typeof manifestSchema>): Manifest {
       agents: parsed.selections.agents,
       excluded: parsed.selections.excluded,
       workflows: parsed.selections.workflows,
+      copilotInline: parsed.selections.copilotInline,
       ...(selectionExtras === undefined ? {} : { extras: selectionExtras }),
     },
     fragments: parsed.fragments,
@@ -334,10 +350,23 @@ function fileKeyProblem(key: string): string | undefined {
   if (filePath.length === 0) return 'path before # must not be empty';
   // Same charset as managed-block ids: no whitespace, `#`, `\`, or `>`.
   if (blockId.length === 0 || /[\s>#\\]/.test(blockId)) return 'block id after # is not valid';
+  // User-owned keys are accepted so a hand edit does not fail the schema; toManifest drops them.
+  if (isUserOwnedBlockId(blockId)) {
+    if (hasBadPathSegment(filePath) || !isSharedBlockFile(filePath)) {
+      return `"${key}" is not a file agentinit writes`;
+    }
+    return undefined;
+  }
   if (hasBadPathSegment(filePath) || !isOwnedBlockKey(filePath, blockId)) {
     return `"${key}" is not a file agentinit writes`;
   }
   return undefined;
+}
+
+function isUserOwnedManifestKey(key: string): boolean {
+  const hash = key.indexOf('#');
+  if (hash === -1) return false;
+  return isUserOwnedBlockId(key.slice(hash + 1));
 }
 
 function hasBadPathSegment(filePath: string): boolean {

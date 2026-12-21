@@ -21,13 +21,16 @@ export interface SavedSelections {
   readonly excluded: readonly string[];
   /** Include slash-command workflows. Defaults to true when reading older manifests. */
   readonly workflows: boolean;
+  /** Inline always-on core into Copilot instructions. Defaults to false. */
+  readonly copilotInline: boolean;
 }
 
 /**
- * Manifest choices replace fresh suggestions when detection does not contradict them.
- * Framework and library membership stays with detection: a new package is added,
- * and a package that is gone is not kept — except ids in `excluded`, which stay out.
- * Architecture and agents are preferences, so the saved values win.
+ * Interactive summary / customize draft: merge saved preferences onto fresh detection.
+ * Framework and library *lists* stay detection-only here (new packages appear; gone
+ * packages drop from the draft) so the change list can show Added / Removed. The
+ * non-interactive sync path (`setupFromSaved`) unions saved ids back in — see PRD
+ * §3.4 / §6.6. Architecture and agents are preferences, so the saved values win.
  * Language is a preference within a family; a JavaScript ↔ TypeScript family change
  * adopts the detected language id instead.
  * Confidence is raised so a later `--yes` run does not replace a saved architecture
@@ -89,18 +92,30 @@ export function updateExcluded(input: {
   return [...next].sort(compareText);
 }
 
-/** Drop ids the registry no longer has. Callers print a notice per dropped id. */
+/**
+ * Split ids into those still in the registry and those that left.
+ * Callers print a notice per dropped id.
+ */
+export function pruneRegistryIds(
+  ids: readonly string[],
+  registry: Registry,
+): { readonly kept: string[]; readonly dropped: string[] } {
+  const kept: string[] = [];
+  const dropped: string[] = [];
+  for (const id of ids) {
+    if (registry.byId.has(id)) kept.push(id);
+    else dropped.push(id);
+  }
+  return { kept: kept.sort(compareText), dropped: dropped.sort(compareText) };
+}
+
+/** Drop excluded ids the registry no longer has. */
 export function pruneExcluded(
   excluded: readonly string[],
   registry: Registry,
 ): { readonly excluded: string[]; readonly dropped: string[] } {
-  const kept: string[] = [];
-  const dropped: string[] = [];
-  for (const id of excluded) {
-    if (registry.byId.has(id)) kept.push(id);
-    else dropped.push(id);
-  }
-  return { excluded: kept.sort(compareText), dropped: dropped.sort(compareText) };
+  const { kept, dropped } = pruneRegistryIds(excluded, registry);
+  return { excluded: kept, dropped };
 }
 
 export function formatSelectionChanges(input: {

@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { createPatch } from 'diff';
 import { AgentInitError, NotInteractiveError } from '../errors.js';
 import { CANCELLED } from '../exit-codes.js';
-import { isOwnedBlockKey, isOwnedPath } from '../owned-paths.js';
+import { isOwnedBlockKey, isOwnedPath, isUserOwnedBlockId } from '../owned-paths.js';
 import type { Prompter } from '../ui/prompter.js';
 import {
   canonicalBlockInner,
@@ -167,7 +167,8 @@ export async function applyChanges(
 /**
  * Delete every owned file and managed block from a remove plan. Edited entries
  * prompt (or follow `--yes` / `--force`). Then drop the manifest and
- * `.agentinit/.gitignore`, keeping `.agentinit/backups/` when it still holds files.
+ * `.agentinit/.gitignore`, keeping `.agentinit/` when it still holds files
+ * (backups or team `fragments/`).
  */
 export async function applyRemoveAll(
   root: string,
@@ -268,10 +269,11 @@ async function decide(
 
 function defaultChoice(change: Change): Choice {
   if (change.kind === 'conflict-unmanaged' && change.opKind === 'managed-block') return 'adopt';
-  // Obsolete 0.1.0 Cursor commands still load in Cursor 2.4+ alongside skills.
-  // Leaving a hand-edited leftover would reintroduce duplicate slash entries, so
-  // --yes backs it up and removes it (PRD §6.3).
-  if (isLegacyCursorCommandRemoval(change)) return 'backup-replace';
+  // Cursor still lists leftover 0.1.0 commands beside skills. Devin Local does
+  // not load leftover Cascade workflows. Copilot harness sessions do not load
+  // leftover prompt files, but Local still can until February 2027, so --yes
+  // backs a hand-edited leftover up and removes it (PRD §6.3).
+  if (isLegacySlashLeftoverRemoval(change)) return 'backup-replace';
   return 'skip';
 }
 
@@ -301,10 +303,10 @@ async function ask(prompter: Prompter, change: Change): Promise<Choice> {
     );
   }
   const removing = change.content === undefined;
-  if (isLegacyCursorCommandRemoval(change)) {
+  if (isLegacySlashLeftoverRemoval(change)) {
     return choose(
       prompter,
-      `${label} is a leftover Cursor command. Cursor may list it alongside the new skill and show the workflow twice. What should we do?`,
+      leftoverSlashMessage(change.path, label),
       'backup-replace',
       [
         {
@@ -312,7 +314,7 @@ async function ask(prompter: Prompter, change: Change): Promise<Choice> {
           label: 'Backup & remove',
           hint: 'Back up the file, then remove it so the skill is the only slash entry',
         },
-        { value: 'skip', label: 'Keep', hint: 'Leave the command file on disk' },
+        { value: 'skip', label: 'Keep', hint: 'Leave the leftover file on disk' },
       ],
     );
   }
@@ -330,15 +332,33 @@ async function ask(prompter: Prompter, change: Change): Promise<Choice> {
   ]);
 }
 
-/** Stale `.cursor/commands/*` from 0.1.0 that agentinit no longer generates. */
-function isLegacyCursorCommandRemoval(change: Change): boolean {
+/**
+ * Stale slash leftovers agentinit no longer generates: 0.1.0 Cursor commands,
+ * Cascade Windsurf workflows, and Copilot prompt files.
+ */
+function isLegacySlashLeftoverRemoval(change: Change): boolean {
   return (
     change.kind === 'conflict-edited' &&
     change.content === undefined &&
     change.opKind === 'file' &&
-    change.path.startsWith('.cursor/commands/') &&
-    change.path.endsWith('.md')
+    isLegacySlashLeftoverPath(change.path)
   );
+}
+
+function isLegacySlashLeftoverPath(filePath: string): boolean {
+  if (filePath.startsWith('.github/prompts/') && filePath.endsWith('.prompt.md')) return true;
+  if (!filePath.endsWith('.md')) return false;
+  return filePath.startsWith('.cursor/commands/') || filePath.startsWith('.windsurf/workflows/');
+}
+
+function leftoverSlashMessage(filePath: string, label: string): string {
+  if (filePath.startsWith('.windsurf/workflows/')) {
+    return `${label} is a leftover Windsurf workflow. Devin Local does not load workflow files, and leaving it would keep a stale slash entry. What should we do?`;
+  }
+  if (filePath.startsWith('.github/prompts/')) {
+    return `${label} is a leftover Copilot prompt file. Copilot harness sessions do not load prompt files, and leaving it would keep a stale slash entry. What should we do?`;
+  }
+  return `${label} is a leftover Cursor command. Cursor may list it alongside the new skill and show the workflow twice. What should we do?`;
 }
 
 async function askRemove(prompter: Prompter, change: Change): Promise<Choice> {
@@ -499,6 +519,12 @@ function settleBlocks(relPath: string, items: readonly Resolved[], original: str
     files.push({ key, sha256: contentHash(canonicalBlockInner(change.content)) });
   }
 
+  // Backup & replace rebuilds from an empty file; copy user-owned blocks back
+  // so their content is never destroyed (PRD §6.1).
+  if (original !== null) {
+    text = retainUserOwnedBlocks(text, original, relPath);
+  }
+
   let next: string | null = text;
   let mode: PathOutcome['mode'] = 'write';
   // After the last managed block is gone, drop a file that only has whitespace
@@ -540,6 +566,16 @@ function retainSkippedBlock(text: string, original: string, blockId: string, rel
   return placeBlock(text, blockId, existing.inner, relPath, original);
 }
 
+function retainUserOwnedBlocks(text: string, original: string, relPath: string): string {
+  let next = text;
+  for (const block of findBlocks(original, relPath)) {
+    if (!isUserOwnedBlockId(block.id)) continue;
+    if (findBlocks(next, relPath).some((existing) => existing.id === block.id)) continue;
+    next = placeBlock(next, block.id, block.inner, relPath, original);
+  }
+  return next;
+}
+
 function actionFor(item: Resolved): ApplyAction {
   if (item.decision === 'skip') return 'skipped';
   if (item.decision === 'adopt') return 'adopted';
@@ -578,7 +614,11 @@ function proposedFile(change: Change, original: string | null): string | null {
   if (change.kind === 'conflict-unmanaged') {
     return placeBlock(original ?? '', blockId, change.content, change.path, original);
   }
-  if (change.kind === 'conflict-edited') return freshBlock(blockId, change.content, original);
+  if (change.kind === 'conflict-edited') {
+    let next = freshBlock(blockId, change.content, original);
+    if (original !== null) next = retainUserOwnedBlocks(next, original, change.path);
+    return next;
+  }
   return placeBlock(original ?? '', blockId, change.content, change.path, original);
 }
 
@@ -740,7 +780,8 @@ async function commit(
 
 /**
  * Same atomic staging as `commit`, then delete the manifest and gitignore.
- * Keeps `.agentinit/backups/` when it still has files; otherwise removes `.agentinit/`.
+ * Keeps `.agentinit/` when anything remains (backups or team fragments);
+ * otherwise removes it. Returns the backups path when backups were kept.
  */
 async function commitRemove(
   root: string,
@@ -800,7 +841,10 @@ async function rmOwned(root: string, relPath: string): Promise<void> {
 }
 
 async function finishAgentinitDir(root: string): Promise<string | undefined> {
-  if (await backupsDirHasFiles(root)) return BACKUPS_DIR;
+  const hasBackups = await backupsDirHasFiles(root);
+  if (await agentinitDirHasFiles(root)) {
+    return hasBackups ? BACKUPS_DIR : undefined;
+  }
   try {
     await rm(resolveProjectPath(root, AGENTINIT_DIR), { recursive: true, force: true });
   } catch (error) {
@@ -812,6 +856,10 @@ async function finishAgentinitDir(root: string): Promise<string | undefined> {
 async function backupsDirHasFiles(root: string): Promise<boolean> {
   const abs = resolveProjectPath(root, BACKUPS_DIR);
   return hasFilesRecursive(abs);
+}
+
+async function agentinitDirHasFiles(root: string): Promise<boolean> {
+  return hasFilesRecursive(resolveProjectPath(root, AGENTINIT_DIR));
 }
 
 async function hasFilesRecursive(dir: string): Promise<boolean> {

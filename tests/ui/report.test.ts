@@ -58,6 +58,9 @@ describe('formatTokenLine', () => {
     expect(formatTokenLine(1600, { tokens: 1600, limit: 1500 })).toBe(
       'Always-on tokens: 1600, over the 1500 token budget.',
     );
+    expect(formatTokenLine(1600, { tokens: 1600, limit: 1500, domainTokens: 200 })).toBe(
+      'Always-on tokens: 1600 (including 200 in the project-domain block), over the 1500 token budget.',
+    );
   });
 
   it('spells out context cost on a TTY', () => {
@@ -104,6 +107,19 @@ describe('formatAgentReport', () => {
         'GitHub Copilot  1 file  .github/',
         'Shared          AGENTS.md',
       ].join('\n'),
+    );
+  });
+
+  it('lists Windsurf rule and skill folders when both are written', () => {
+    const report = formatAgentReport(
+      [
+        { path: '.windsurf/rules/a.md', action: 'created', target: 'windsurf' },
+        { path: '.devin/skills/new-feature/SKILL.md', action: 'created', target: 'windsurf' },
+      ],
+      plain,
+    );
+    expect(report).toBe(
+      ['Wrote 2 files for 1 agent', 'Windsurf  2 files  .windsurf/ + .devin/'].join('\n'),
     );
   });
 
@@ -200,14 +216,14 @@ describe('formatAgentReport', () => {
         { path: '.claude/skills/refactor/SKILL.md', action: 'created', target: 'claude' },
         { path: '.claude/skills/review-arch/SKILL.md', action: 'created', target: 'claude' },
         { path: '.claude/skills/write-tests/SKILL.md', action: 'created', target: 'claude' },
-        { path: '.windsurf/workflows/new-feature.md', action: 'created', target: 'windsurf' },
-        { path: '.windsurf/workflows/refactor.md', action: 'created', target: 'windsurf' },
-        { path: '.windsurf/workflows/review-arch.md', action: 'created', target: 'windsurf' },
-        { path: '.windsurf/workflows/write-tests.md', action: 'created', target: 'windsurf' },
-        { path: '.github/prompts/new-feature.prompt.md', action: 'created', target: 'copilot' },
-        { path: '.github/prompts/refactor.prompt.md', action: 'created', target: 'copilot' },
-        { path: '.github/prompts/review-arch.prompt.md', action: 'created', target: 'copilot' },
-        { path: '.github/prompts/write-tests.prompt.md', action: 'created', target: 'copilot' },
+        { path: '.devin/skills/new-feature/SKILL.md', action: 'created', target: 'windsurf' },
+        { path: '.devin/skills/refactor/SKILL.md', action: 'created', target: 'windsurf' },
+        { path: '.devin/skills/review-arch/SKILL.md', action: 'created', target: 'windsurf' },
+        { path: '.devin/skills/write-tests/SKILL.md', action: 'created', target: 'windsurf' },
+        { path: '.github/skills/new-feature/SKILL.md', action: 'created', target: 'copilot' },
+        { path: '.github/skills/refactor/SKILL.md', action: 'created', target: 'copilot' },
+        { path: '.github/skills/review-arch/SKILL.md', action: 'created', target: 'copilot' },
+        { path: '.github/skills/write-tests/SKILL.md', action: 'created', target: 'copilot' },
       ],
       plain,
     );

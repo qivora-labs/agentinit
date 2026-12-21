@@ -29,9 +29,9 @@ Record the answers under **Notes** and in the PRD §6.5.
 - `doctor/checks.ts` stays pure.
 
 ## Acceptance criteria
-- [ ] Decisions recorded under **Notes** and in the PRD.
-- [ ] A new output from a newer CLI is a warning; a deleted recorded file is still an error.
-- [ ] A `minor` changeset exists.
+- [x] Decisions recorded under **Notes** and in the PRD.
+- [x] A new output from a newer CLI is a warning; a deleted recorded file is still an error.
+- [x] A `minor` changeset exists.
 
 ## Verify
 ```bash
@@ -42,3 +42,5 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 `fix(doctor): warn on outputs that are new in a newer cli`
 
 ## Notes
+- **Kind (2026-12-08):** keep `missing`; warning when CLI versions differ and the path / `path#block` is not in `manifest.files`; recorded-then-deleted stays error.
+- **Message (2026-12-08):** *"<path> is new in agentinit \<running\> and hasn't been generated yet."* Fix `npx @agentinit/cli@<running> init`; when running is older than the manifest, fix asks to run doctor with the manifest version or newer (same split as `unselected`).

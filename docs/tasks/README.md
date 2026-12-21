@@ -25,7 +25,7 @@ For registry content, `/write-fragment <id>` guides authoring one fragment at a 
 1. Merge this planning change to `main`, then cut `release/0.3` from `main`.
 2. Each task PR targets `release/0.3` (not `main`). CI runs on every pull request; `release.yml` publishes only from `main`.
 3. After any 0.2.x patch lands on `main`, merge `main` into `release/0.3`.
-4. When T77–T92 are done, T93 merges `release/0.3` into `main`; the Version Packages PR proposes `0.3.0`.
+4. When T77–T92, T94, and T95 are done, T93 merges `release/0.3` into `main`; the Version Packages PR proposes `0.3.0`.
 
 Creating and protecting `release/0.3` is an owner operation listed in [`backlog.md`](backlog.md).
 
@@ -35,7 +35,7 @@ Creating and protecting `release/0.3` is an owner operation listed in [`backlog.
 - If the task conflicts with the PRD or the code from a previous task, stop and ask.
 - Record decisions or discovered gaps in the task file's **Notes** section.
 - Tasks with a **Decisions (owner, before starting)** section: stop and ask before writing code; record answers under **Notes** and in the PRD when the task says so.
-- **Invariant:** for an existing project whose setup doesn't change, `init` output stays byte-identical, apart from two planned changes: the new `/agentinit-customize` workflow files (T85) and the Project conventions section in `AGENTS.md` (T87). Everything else in 0.3 is opt-in: new commands, team fragments, the `project-domain` block, `--format github`, `--strict`, and Copilot inline mode.
+- **Invariant:** for an existing project whose setup doesn't change, `init` output stays byte-identical, apart from planned changes: the new `/agentinit-customize` workflow files (T85), the Project conventions section in `AGENTS.md` (T87), and Windsurf / Copilot workflows moving to skills (T94, T95). Everything else in 0.3 is opt-in: new commands, team fragments, the `project-domain` block, `--format github`, `--strict`, and Copilot inline mode.
 - **Unpinned CI must not break on upgrade.** When `manifest.cliVersion` differs from the running CLI, any doctor issue caused only by the newer CLI's new output is a **warning**, not an error (T49, T71, T84).
 
 ## Definition of Done (every task)
@@ -74,6 +74,8 @@ graph LR
   T78 & T79 & T80 & T82 & T85 & T87 & T88 & T89 & T90 --> T91
   T91 --> T93
   T92 --> T93
+  T94 --> T93
+  T95 --> T93
 ```
 
 **Parallel waves** (tasks in the same wave can run in separate sessions at the same time):
@@ -84,11 +86,12 @@ graph LR
 | 32 | T78, T79, T80, T82, T85, T87 |
 | 33 | T89, T92 |
 | 34 | T91 |
-| 35 | T93 |
+| 35 | T94, T95 |
+| 36 | T93 |
 
-Running tasks in parallel is optional. When working solo, follow the ID order; it respects every dependency.
+Running tasks in parallel is optional. When working solo, follow the index order (T94 and T95 before T93); it respects every dependency.
 
-Tasks in the same wave can touch the same files (`src/main.ts`, `src/doctor/checks.ts`, `src/io/manifest.ts`). Rebase on `release/0.3` before opening each PR.
+Tasks in the same wave can touch the same files (`src/main.ts`, `src/doctor/checks.ts`, `src/io/manifest.ts`, `src/owned-paths.ts`, snapshots). Rebase on `release/0.3` before opening each PR.
 
 ## Task Index
 
@@ -96,23 +99,25 @@ Size: **S** ≈ under 1 hour of agent work · **M** ≈ 1–3 hours · **L** ≈
 
 | ID | Task | Milestone | Depends on | Size | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [T77](T77-sync-core.md) | Shared sync core and fragment id matching | M14 | — | M | todo |
-| [T78](T78-update-command.md) | `update` command | M14 | T77 | M | todo |
-| [T79](T79-add-command.md) | `add <id...>` command | M14 | T77 | M | todo |
-| [T80](T80-remove-ids.md) | `remove <id...>` | M14 | T77 | M | todo |
-| [T81](T81-team-fragments-load.md) | Team fragments: load, validate, and merge | M15 | — | M | todo |
-| [T82](T82-team-fragments-commands.md) | Team fragments in `init`, `doctor`, and `list` | M15 | T81 | M | todo |
-| [T83](T83-project-domain-block.md) | User-owned `project-domain` block | M15 | — | M | todo |
-| [T84](T84-doctor-version-aware-missing.md) | Version-aware `missing` for new outputs | M15 | — | S | todo |
-| [T85](T85-customize-workflow.md) | Content: `/agentinit-customize` workflow | M15 | T83, T84 | M | todo |
-| [T86](T86-detect-conventions.md) | Detect project conventions | M16 | — | L | todo |
-| [T87](T87-render-conventions.md) | Project conventions section in `AGENTS.md` | M16 | T86 | M | todo |
-| [T88](T88-doctor-github-format-strict.md) | `doctor --format github` and `--strict` | M17 | — | M | todo |
-| [T89](T89-doctor-fragment-update.md) | `doctor` reports newer fragment versions | M17 | T78 | S | todo |
-| [T90](T90-copilot-inline.md) | Copilot inline mode | M18 | — | M | todo |
-| [T91](T91-lifecycle-fixtures-docs.md) | 0.3 fixtures, acceptance tests, and docs | M19 | T78–T80, T82, T85, T87–T90 | M | todo |
-| [T92](T92-effectiveness-eval-0-3.md) | Effectiveness eval: conventions and customize | M19 | T85, T87 | M | todo |
-| [T93](T93-release-gate-0-3.md) | 0.3 release gate | M19 | T91, T92 | M | todo |
+| [T77](T77-sync-core.md) | Shared sync core and fragment id matching | M14 | — | M | done |
+| [T78](T78-update-command.md) | `update` command | M14 | T77 | M | done |
+| [T79](T79-add-command.md) | `add <id...>` command | M14 | T77 | M | done |
+| [T80](T80-remove-ids.md) | `remove <id...>` | M14 | T77 | M | done |
+| [T81](T81-team-fragments-load.md) | Team fragments: load, validate, and merge | M15 | — | M | done |
+| [T82](T82-team-fragments-commands.md) | Team fragments in `init`, `doctor`, and `list` | M15 | T81 | M | done |
+| [T83](T83-project-domain-block.md) | User-owned `project-domain` block | M15 | — | M | done |
+| [T84](T84-doctor-version-aware-missing.md) | Version-aware `missing` for new outputs | M15 | — | S | done |
+| [T85](T85-customize-workflow.md) | Content: `/agentinit-customize` workflow | M15 | T83, T84 | M | done |
+| [T86](T86-detect-conventions.md) | Detect project conventions | M16 | — | L | done |
+| [T87](T87-render-conventions.md) | Project conventions section in `AGENTS.md` | M16 | T86 | M | done |
+| [T88](T88-doctor-github-format-strict.md) | `doctor --format github` and `--strict` | M17 | — | M | done |
+| [T89](T89-doctor-fragment-update.md) | `doctor` reports newer fragment versions | M17 | T78 | S | done |
+| [T90](T90-copilot-inline.md) | Copilot inline mode | M18 | — | M | done |
+| [T91](T91-lifecycle-fixtures-docs.md) | 0.3 fixtures, acceptance tests, and docs | M19 | T78–T80, T82, T85, T87–T90 | M | done |
+| [T92](T92-effectiveness-eval-0-3.md) | Effectiveness eval: conventions and customize | M19 | T85, T87 | M | done |
+| [T94](T94-windsurf-workflow-skills.md) | Windsurf workflows move to skills | M19 | T51 | M | done |
+| [T95](T95-copilot-workflow-skills.md) | Copilot workflows move to skills | M19 | T51, T90 | M | done |
+| [T93](T93-release-gate-0-3.md) | 0.3 release gate | M19 | T91, T92, T94, T95 | M | done |
 
 **M14 — Lifecycle commands** comes from PRD §6.6 and backlog P2.1. T77 pulls the "re-sync from a manifest" path out of `init` so `update`, `add`, and `remove <id>` share one pipeline and one set of safety rules. Owner decision on 2026-11-30: `add` of a fragment outside its `appliesTo` range exits `1` unless `--force`.
 
@@ -124,7 +129,7 @@ Size: **S** ≈ under 1 hour of agent work · **M** ≈ 1–3 hours · **L** ≈
 
 **M18 — Copilot inline mode** comes from PRD §7 v0.3 and backlog P2.6.
 
-**M19 — 0.3 release gate** covers fixtures, docs, an effectiveness eval for the two content changes that reach every project (PRD §8.3), and the merge/publish checklist for `0.3.0`.
+**M19 — 0.3 release gate** covers fixtures, docs, an effectiveness eval for the two content changes that reach every project (PRD §8.3), Windsurf and Copilot workflows moving to skills (T94, T95; owner no-go on 2026-12-16 until those land), and the merge/publish checklist for `0.3.0`.
 
 **Later releases:** breadth (v0.4) and frameworks beyond JavaScript and TypeScript (v0.5+) stay in [`backlog.md`](backlog.md).
 

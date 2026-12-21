@@ -1,7 +1,7 @@
 Wrote 20 files for 4 agents
 Cursor          1 file   .cursor/
 Claude Code     6 files  .claude/
-Windsurf        5 files  .windsurf/
+Windsurf        5 files  .windsurf/ + .devin/
 GitHub Copilot  6 files  .github/
 Shared          AGENTS.md  ARCHITECTURE.md
 Context cost  ~830 tokens loaded in every chat (budget 1,500)

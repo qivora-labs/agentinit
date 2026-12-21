@@ -35,6 +35,14 @@ Hand-written agent docs for this repo: [`AGENTS.md`](AGENTS.md) and [`ARCHITECTU
 4. **Check** — `pnpm registry:check`
 5. **Open a PR** — one fragment (or a small related set) per PR. `registry/` changes need CODEOWNERS review.
 
+Team fragments in a user's `.agentinit/fragments/` use the same registry schema and content checks as bundled fragments (with optional `sources` / `verifiedAt`). When contributing to `registry/`, the rules below still apply in full.
+
+### Team fragment vs. upstream
+
+Keep a rule as a **team fragment** when it is specific to one product, company, or private stack (internal APIs, house style, proprietary libraries). Put it under `.agentinit/fragments/<id>.md` and commit it with the repo; you can override a bundled id the same way.
+
+**Propose it upstream** (a PR into `registry/`) when other projects would benefit: a public library or framework, version-specific guidance with official sources, and directives that do not encode private domain knowledge. Upstream fragments need `sources`, `verifiedAt`, and CODEOWNERS review. Prefer a new id over renaming a published one; use a team override locally until the upstream fragment ships.
+
 ### Rules for fragments (PRD §10)
 
 1. **No CLI code required** — a library or framework is one `.md` under `registry/` with valid frontmatter.
@@ -83,7 +91,7 @@ Public contracts after `0.1.0`:
 
 1. **Fragment ids** — published registry `id`s never change. Deprecate and replace with a new id instead of renaming.
 2. **Manifest** — changes in `0.x` are additive and optional only. From `0.1.1`, readers ignore unknown keys at the top level, in `selections`, and in file entries, and rewrites preserve them. Do not remove or reinterpret known keys without a migration story. A new value in a closed field (`language`, `agents`, `mode`) needs a minor release; from `0.1.2`, older readers that cannot parse the file answer with the upgrade message when `cliVersion` is newer.
-3. **`--json` shapes and exit codes** — these are public. Breaking changes need a minor release (pre-1.0) and a `BREAKING CHANGE` note in the changeset. From `0.2.0`, `doctor --json` issue `kind` may be `language-changed` (consumers that exhaust kinds must handle the new value).
+3. **`--json` shapes and exit codes** — these are public. Breaking changes need a minor release (pre-1.0) and a `BREAKING CHANGE` note in the changeset. From `0.2.0`, `doctor --json` issue `kind` may be `language-changed`; from `0.3.0`, it may also be `team-fragment-invalid` or `fragment-update` (consumers that exhaust kinds must handle the new values). From `0.3.0`, `severity` for `missing` and for leftover-workflow `stale` issues can be `warning` when CLI versions differ.
 
 See also the short pointer in [`AGENTS.md`](AGENTS.md) and PRD §6.2 / §9.
 

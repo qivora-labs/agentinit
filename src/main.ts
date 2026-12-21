@@ -2,10 +2,13 @@ import { cac, type CAC, type Command } from 'cac';
 import { stat } from 'node:fs/promises';
 import * as path from 'node:path';
 import type { Readable, Writable } from 'node:stream';
-import { doctor } from './commands/doctor.js';
+import { add } from './commands/add.js';
+import { doctor, parseDoctorFormat } from './commands/doctor.js';
+import type { DoctorFormat } from './doctor/github-format.js';
 import { init } from './commands/init.js';
 import { list, type ListOptions } from './commands/list.js';
 import { remove } from './commands/remove.js';
+import { update } from './commands/update.js';
 import type { Prompter } from './ui/prompter.js';
 import { AGENT_TARGETS, createRunContext, parseAgents, type RunContext } from './context.js';
 import { AgentInitError } from './errors.js';
@@ -40,6 +43,8 @@ export interface RunOptions {
   readonly shouldStop?: () => boolean;
   /** True while temp files exist and the process must not exit yet. */
   readonly onAtomicWrite?: (active: boolean) => void;
+  /** Tests load a fixture registry instead of the packaged one. */
+  readonly registryDir?: string;
 }
 
 export async function run(argv: string[], io: CommandIo = defaultIo, options: RunOptions = {}): Promise<number> {
@@ -67,22 +72,31 @@ export async function run(argv: string[], io: CommandIo = defaultIo, options: Ru
     }
 
     assertKnownOptions(cli.matchedCommand ?? cli.globalCommand);
-    const ctx = await buildContext(parsed.options, io);
+    const ctx = await buildContext(parsed.options, io, argv);
     json = ctx.json;
     const commandName = cli.matchedCommand?.name ?? 'init';
     const logger = createLogger(io, ctx.json, chrome);
     logger.open(commandName);
     framed = logger.presented;
+    const doctorFormat =
+      commandName === 'doctor' ? readDoctorFormatFlag(parsed.options.format) : undefined;
+    if (commandName === 'doctor' && ctx.json && doctorFormat === 'github') {
+      throw new AgentInitError('Cannot combine --format github with --json.');
+    }
     return await dispatch(commandName, ctx, logger, {
       stdout: io.stdout,
       category: commandName === 'list' ? readCategoryFlag(parsed.options.category) : undefined,
+      doctorFormat,
+      doctorStrict: commandName === 'doctor' && parsed.options.strict === true,
       removeAll: commandName === 'remove' && parsed.options.all === true,
       removeIds: commandName === 'remove' ? positionalArgs(cli.args) : [],
+      addIds: commandName === 'add' ? positionalArgs(cli.args) : [],
       prompter: options.prompter,
       now: options.now,
       backupSuffix: options.backupSuffix,
       shouldStop: options.shouldStop,
       onAtomicWrite: options.onAtomicWrite,
+      registryDir: options.registryDir,
     });
   } catch (error) {
     return reportError(error, io, json, framed);
@@ -97,21 +111,35 @@ function createCli(): CAC {
   cli.option('--agents <list>', `Comma-separated agents: ${AGENT_TARGETS.join(', ')}`);
   cli.option('--cwd <path>', 'Run against another directory');
   cli.option('--force', 'Replace unmanaged and edited files after backing them up');
-  cli.option('--json', 'Machine-readable output for init, list, doctor, remove, and dry-run');
+  cli.option('--json', 'Machine-readable output for init, list, doctor, remove, update, add, and dry-run');
   cli.option('--no-workflows', 'Skip slash-command workflow files on init');
+  cli.option(
+    '--copilot-inline',
+    'Copy always-on rules into .github/copilot-instructions.md',
+  );
+  cli.option(
+    '--no-copilot-inline',
+    'Keep a pointer to AGENTS.md in .github/copilot-instructions.md',
+  );
   cli.command('init', 'Bootstrap agent rules for this project');
   cli
     .command('list', 'Browse available fragments')
     .option('--category <name>', 'Only show fragments in one category');
-  cli.command('doctor', 'Check that generated rules match the project');
   cli
-    .command('remove [ids...]', 'Remove agentinit-owned files')
+    .command('doctor', 'Check that generated rules match the project')
+    .option('--format <name>', 'Output format: text or github (default: text)')
+    .option('--strict', 'Treat warnings as errors (exit 2)');
+  cli
+    // cac's `[...ids]` / `<...ids>` form is required for true variadics; `[ids...]`
+    // only binds the first arg and leaves the rest as "Unused args".
+    .command('remove [...ids]', 'Remove fragments or every owned file')
     .option('--all', 'Remove every owned file, managed block, and the manifest');
+  cli.command('update', 'Re-sync rules and list fragment version changes');
+  cli.command('add <...ids>', 'Add fragments to the saved selection and regenerate');
   // cac sets default:true for negated flags and prints "(default: true)", which
-  // reads as if workflows are skipped by default. Strip that from help only;
-  // absence of the flag still leaves workflows on (`options.workflows === false`
-  // only when the flag is passed).
-  cli.help(omitNoWorkflowsDefault);
+  // reads as if workflows are skipped, or Copilot inline mode is on, by default.
+  // Strip that from help only; parsing is unchanged.
+  cli.help(omitNegatedFlagDefaults);
   cli.version(pkg.version);
   // Help and version are printed by run() so tests can capture the streams.
   cli.showHelpOnExit = false;
@@ -146,7 +174,11 @@ function assertKnownOptions(command: Command): void {
   }
 }
 
-async function buildContext(options: CAC['options'], io: CommandIo): Promise<RunContext> {
+async function buildContext(
+  options: CAC['options'],
+  io: CommandIo,
+  argv: readonly string[],
+): Promise<RunContext> {
   return createRunContext({
     cwd: await resolveCwd(options.cwd),
     yes: options.yes === true,
@@ -156,9 +188,21 @@ async function buildContext(options: CAC['options'], io: CommandIo): Promise<Run
     json: options.json === true,
     // cac maps `--no-workflows` to `workflows: false`.
     noWorkflows: options.workflows === false,
+    // Tri-state: inspect argv so an absent flag keeps the saved manifest value.
+    copilotInline: readCopilotInlineFlag(argv),
     stdinIsTTY: isTerminal(io.stdin),
     stdoutIsTTY: isTerminal(io.stdout),
   });
+}
+
+/** Last occurrence of `--copilot-inline` / `--no-copilot-inline` wins; else unset. */
+function readCopilotInlineFlag(argv: readonly string[]): boolean | undefined {
+  let value: boolean | undefined;
+  for (const arg of argv) {
+    if (arg === '--copilot-inline') value = true;
+    else if (arg === '--no-copilot-inline') value = false;
+  }
+  return value;
 }
 
 async function resolveCwd(value: unknown): Promise<string> {
@@ -230,40 +274,57 @@ async function dispatch(
   io: {
     stdout: CommandIo['stdout'];
     category: string | undefined;
+    doctorFormat: DoctorFormat | undefined;
+    doctorStrict: boolean;
     removeAll: boolean;
     removeIds: readonly string[];
+    addIds: readonly string[];
     prompter: Prompter | undefined;
     now: Date | undefined;
     backupSuffix: string | undefined;
     shouldStop: (() => boolean) | undefined;
     onAtomicWrite: ((active: boolean) => void) | undefined;
+    registryDir: string | undefined;
   },
 ): Promise<number> {
+  const writeOpts = {
+    stdout: io.stdout,
+    ...(io.prompter === undefined ? {} : { prompter: io.prompter }),
+    ...(io.now === undefined ? {} : { now: io.now }),
+    ...(io.backupSuffix === undefined ? {} : { backupSuffix: io.backupSuffix }),
+    ...(io.shouldStop === undefined ? {} : { shouldStop: io.shouldStop }),
+    ...(io.onAtomicWrite === undefined ? {} : { onAtomicWrite: io.onAtomicWrite }),
+  };
+  const registryOpts =
+    io.registryDir === undefined ? {} : { registryDir: io.registryDir };
   switch (name) {
     case 'init':
-      return await init(ctx, logger, {
-        stdout: io.stdout,
-        ...(io.prompter === undefined ? {} : { prompter: io.prompter }),
-        ...(io.now === undefined ? {} : { now: io.now }),
-        ...(io.backupSuffix === undefined ? {} : { backupSuffix: io.backupSuffix }),
-        ...(io.shouldStop === undefined ? {} : { shouldStop: io.shouldStop }),
-        ...(io.onAtomicWrite === undefined ? {} : { onAtomicWrite: io.onAtomicWrite }),
-      });
+      return await init(ctx, logger, { ...writeOpts, ...registryOpts });
     case 'list':
-      return await list(ctx, logger, listOptions(io));
+      return await list(ctx, logger, {
+        ...listOptions(io),
+        ...registryOpts,
+        ...(io.now === undefined ? {} : { now: io.now }),
+      });
     case 'doctor':
-      return await doctor(ctx, logger, { stdout: io.stdout });
+      return await doctor(ctx, logger, {
+        stdout: io.stdout,
+        ...registryOpts,
+        ...(io.now === undefined ? {} : { now: io.now }),
+        ...(io.doctorFormat === undefined ? {} : { format: io.doctorFormat }),
+        ...(io.doctorStrict ? { strict: true } : {}),
+      });
     case 'remove':
       return await remove(ctx, logger, {
-        stdout: io.stdout,
+        ...writeOpts,
+        ...registryOpts,
         all: io.removeAll,
         ids: io.removeIds,
-        ...(io.prompter === undefined ? {} : { prompter: io.prompter }),
-        ...(io.now === undefined ? {} : { now: io.now }),
-        ...(io.backupSuffix === undefined ? {} : { backupSuffix: io.backupSuffix }),
-        ...(io.shouldStop === undefined ? {} : { shouldStop: io.shouldStop }),
-        ...(io.onAtomicWrite === undefined ? {} : { onAtomicWrite: io.onAtomicWrite }),
       });
+    case 'update':
+      return await update(ctx, logger, { ...writeOpts, ...registryOpts });
+    case 'add':
+      return await add(ctx, logger, { ...writeOpts, ...registryOpts, ids: io.addIds });
     default:
       throw new AgentInitError(`Unknown command "${name}".`);
   }
@@ -287,6 +348,14 @@ function readCategoryFlag(value: unknown): string | undefined {
   return value;
 }
 
+function readDoctorFormatFlag(value: unknown): DoctorFormat | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') {
+    throw new AgentInitError('Flag --format requires a format name.');
+  }
+  return parseDoctorFormat(value);
+}
+
 function printHelp(cli: CAC, stdout: Writable): void {
   const original = console.info;
   console.info = (...args: unknown[]) => {
@@ -299,8 +368,11 @@ function printHelp(cli: CAC, stdout: Writable): void {
   }
 }
 
-/** Drop cac's misleading `(default: true)` from the `--no-workflows` help line. */
-function omitNoWorkflowsDefault(
+/**
+ * cac prints `(default: true)` on every `--no-*` option, which reads as if the
+ * negation were on by default (`--no-workflows`, `--no-copilot-inline`). Drop it.
+ */
+function omitNegatedFlagDefaults(
   sections: readonly { readonly title?: string; readonly body: string }[],
 ): { title?: string; body: string }[] {
   return sections.map((section) => {
@@ -310,7 +382,7 @@ function omitNoWorkflowsDefault(
       body: section.body
         .split('\n')
         .map((line) =>
-          line.includes('--no-workflows') ? line.replace(/\s*\(default: true\)\s*$/u, '') : line,
+          /^\s*--no-/u.test(line) ? line.replace(/\s*\(default: true\)\s*$/u, '') : line,
         )
         .join('\n'),
     };

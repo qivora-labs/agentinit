@@ -3,18 +3,27 @@ import type { RunContext } from '../context.js';
 import { compareText } from '../compare-text.js';
 import { AgentInitError } from '../errors.js';
 import { SUCCESS } from '../exit-codes.js';
-import { FRAGMENT_CATEGORIES, loadRegistry, type Registry } from '../registry/load.js';
+import { FRAGMENT_CATEGORIES, type Registry } from '../registry/load.js';
 import type { Fragment } from '../registry/parse.js';
 import { closestMatch } from '../suggest.js';
 import type { FragmentCategory } from '../types.js';
 import type { Logger } from '../ui/logger.js';
 import { paintGroupedList } from '../ui/paint.js';
+import {
+  loadProjectRegistry,
+  logTeamFragmentWarnings,
+  requireValidTeamRegistry,
+} from './load-project-registry.js';
 
 export interface ListOptions {
   stdout: Writable;
   registryDir?: string;
   category?: string;
+  now?: Date;
 }
+
+/** Additive `list --json` field; TTY column uses the same labels. */
+export type ListSource = 'bundled' | 'team' | 'replaces bundled';
 
 interface ListEntry {
   id: string;
@@ -24,13 +33,18 @@ interface ListEntry {
   description: string;
   /** Package name → semver range; empty when the fragment applies to every version. */
   appliesTo: Record<string, string>;
+  source: ListSource;
 }
 
 export async function list(ctx: RunContext, logger: Logger, options: ListOptions): Promise<number> {
   const category = readCategory(options.category);
-  const registry = options.registryDir === undefined
-    ? await loadRegistry()
-    : await loadRegistry(options.registryDir);
+  const loaded = await loadProjectRegistry({
+    projectRoot: ctx.cwd,
+    ...(options.registryDir === undefined ? {} : { registryDir: options.registryDir }),
+    ...(options.now === undefined ? {} : { now: options.now }),
+  });
+  const registry = requireValidTeamRegistry(loaded);
+  logTeamFragmentWarnings(logger, loaded.warnings);
   const entries = listEntries(registry, category);
 
   if (ctx.json) {
@@ -54,7 +68,13 @@ function listEntries(registry: Registry, category: FragmentCategory | undefined)
     version: fragment.meta.version,
     description: fragment.meta.description,
     appliesTo: sortedAppliesTo(fragment),
+    source: listSource(fragment),
   }));
+}
+
+function listSource(fragment: Fragment): ListSource {
+  if (fragment.replaces !== undefined) return 'replaces bundled';
+  return fragment.source;
 }
 
 function sortedAppliesTo(fragment: Fragment): Record<string, string> {
@@ -84,12 +104,13 @@ function fragmentsInCategoryOrder(registry: Registry): Fragment[] {
 function formatGrouped(entries: readonly ListEntry[]): string {
   const idWidth = Math.max(...entries.map((entry) => entry.id.length));
   const nameWidth = Math.max(...entries.map((entry) => entry.name.length));
+  const sourceWidth = Math.max(...entries.map((entry) => entry.source.length));
   const blocks: string[] = [];
   for (const category of FRAGMENT_CATEGORIES) {
     const rows = entries.filter((entry) => entry.category === category);
     if (rows.length === 0) continue;
     const lines = rows.map((row) => {
-      const line = `  ${row.id.padEnd(idWidth)}  ${row.name.padEnd(nameWidth)}  ${row.description}`;
+      const line = `  ${row.id.padEnd(idWidth)}  ${row.name.padEnd(nameWidth)}  ${row.source.padEnd(sourceWidth)}  ${row.description}`;
       const ranges = formatAppliesTo(row.appliesTo);
       return ranges.length === 0 ? line : `${line}  ${ranges}`;
     });

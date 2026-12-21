@@ -32,10 +32,20 @@ export interface BuildPlanOptions {
   /** When false, adapters emit no workflow FileOps. Defaults to true. */
   readonly includeWorkflows?: boolean;
   /**
+   * When true, Copilot inlines the always-on core into
+   * `.github/copilot-instructions.md`. Defaults to false.
+   */
+  readonly copilotInline?: boolean;
+  /**
    * Shared paths (`AGENTS.md`, `ARCHITECTURE.md`) whose existing content outside
    * the managed block already has an ATX H1. Adapters omit the block H1 there.
    */
   readonly omitBlockH1?: ReadonlySet<string>;
+  /**
+   * Inner text of user-owned `AGENTS.md` blocks (e.g. `project-domain`). Counts
+   * toward the always-on token estimate; the planner never emits ops for them.
+   */
+  readonly userOwnedBlocks?: ReadonlyMap<string, string>;
 }
 
 export function buildPlan(
@@ -48,6 +58,7 @@ export function buildPlan(
   const ctx = {
     ...renderTargetContext(profile, selection),
     omitBlockH1: options.omitBlockH1 ?? NO_OMIT_H1,
+    copilotInline: options.copilotInline === true,
   };
   const ops: FileOp[] = [];
   for (const adapter of SHARED_ADAPTERS) {
@@ -69,12 +80,16 @@ export function buildPlan(
   if (alwaysOn === undefined) {
     throw new AgentInitError('Plan is missing the AGENTS.md core block.');
   }
-  const alwaysOnTokens = estimateTokens(alwaysOn.content);
-  const warning = alwaysOnTokenWarning(alwaysOnTokens);
+  const domainInner = options.userOwnedBlocks?.get('project-domain') ?? '';
+  const domainTokens = domainInner.length === 0 ? 0 : estimateTokens(domainInner);
+  const alwaysOnTokens = estimateTokens(alwaysOn.content) + domainTokens;
+  const warning = alwaysOnTokenWarning(
+    alwaysOnTokens,
+    domainTokens > 0 ? domainTokens : undefined,
+  );
   const warnings: PlanWarning[] = warning === undefined ? [] : [warning];
   return { ops, alwaysOnTokens, warnings };
 }
-
 function compareOps(left: FileOp, right: FileOp): number {
   const byPath = compareText(left.path, right.path);
   if (byPath !== 0) return byPath;

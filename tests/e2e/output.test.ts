@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { ALWAYS_ON_TOKEN_LIMIT } from '../../src/plan/tokens.js';
 import { runCli } from '../helpers/run.js';
 import { createTempProject, listFiles, treeText } from './project.js';
 
@@ -18,10 +19,31 @@ describe('output', () => {
       const result = await runCli(['init', '--yes', '--cwd', dir]);
       expect(result.code, name).toBe(0);
       expect(result.stderr, name).not.toContain('This is a bug');
+      expect(alwaysOnTokens(result.stdout), name).toBeLessThanOrEqual(ALWAYS_ON_TOKEN_LIMIT);
       await assertAgentFormats(dir);
       const tree = await treeText(dir);
       await expect(tree).toMatchFileSnapshot(`../__snapshots__/e2e/${name}.txt`);
     }
+  });
+
+  it('AGENTS.md includes Project conventions only when detection found facts', async () => {
+    const plain = await readFile(path.join(await initFixture('next15-src'), 'AGENTS.md'), 'utf8');
+    expect(plain).not.toContain('## Project conventions');
+
+    const withAlias = await readFile(
+      path.join(await initFixture('next15-src-js'), 'AGENTS.md'),
+      'utf8',
+    );
+    expect(withAlias).toContain('## Project conventions');
+    expect(withAlias).toContain(
+      '- **PREFER** the `@/*` alias for cross-folder imports when it fits.',
+    );
+    const commands = withAlias.indexOf('## Project commands');
+    const conventions = withAlias.indexOf('## Project conventions');
+    const architecture = withAlias.indexOf('## Architecture');
+    expect(commands).toBeGreaterThan(-1);
+    expect(conventions).toBeGreaterThan(commands);
+    expect(architecture).toBeGreaterThan(conventions);
   });
 
   it('Globs resolve correctly for src/ and root layouts and always use forward slashes', async () => {
@@ -59,6 +81,53 @@ describe('output', () => {
     expect(express).not.toContain('npm run start');
     expect(express).not.toContain('npm run test');
     expect(express).not.toContain('pnpm ');
+  });
+
+  it('Windsurf-only init writes .devin/skills workflows with §5.4 frontmatter', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    const result = await runCli(['init', '--yes', '--agents', 'windsurf', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const files = await generatedFiles(dir);
+    const skills = files.filter(
+      (file) => file.startsWith('.devin/skills/') && file.endsWith('/SKILL.md'),
+    );
+    expect(skills.length).toBeGreaterThan(0);
+    expect(files.some((file) => file.startsWith('.windsurf/workflows/'))).toBe(false);
+    expect(files.some((file) => file.startsWith('.claude/skills/'))).toBe(false);
+    for (const file of skills) {
+      assertSkill(file, await readFile(path.join(dir, file), 'utf8'));
+    }
+  });
+
+  it('skips Windsurf skills when Claude Code is also selected', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    const result = await runCli(['init', '--yes', '--agents', 'windsurf,claude', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const files = await generatedFiles(dir);
+    expect(files.some((file) => file.startsWith('.devin/skills/'))).toBe(false);
+    const skills = files.filter(
+      (file) => file.startsWith('.claude/skills/') && file.endsWith('/SKILL.md'),
+    );
+    expect(skills.length).toBeGreaterThan(0);
+    expect(files.some((file) => file.startsWith('.windsurf/workflows/'))).toBe(false);
+    for (const file of skills) {
+      assertSkill(file, await readFile(path.join(dir, file), 'utf8'));
+    }
+  });
+
+  it('Copilot-only init writes .github/skills workflows with §5.4 frontmatter', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    const result = await runCli(['init', '--yes', '--agents', 'copilot', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const files = await generatedFiles(dir);
+    const skills = files.filter(
+      (file) => file.startsWith('.github/skills/') && file.endsWith('/SKILL.md'),
+    );
+    expect(skills.length).toBeGreaterThan(0);
+    expect(files.some((file) => file.startsWith('.github/prompts/'))).toBe(false);
+    for (const file of skills) {
+      assertSkill(file, await readFile(path.join(dir, file), 'utf8'));
+    }
   });
 
   it('Cursor-only init writes .cursor/skills workflows with §5.4 frontmatter', async () => {
@@ -133,6 +202,14 @@ async function initFixture(name: string): Promise<string> {
   return dir;
 }
 
+function alwaysOnTokens(stdout: string): number {
+  const match = /Always-on tokens: (\d+)/u.exec(stdout);
+  expect(match, 'Always-on tokens line').not.toBeNull();
+  const raw = match?.[1];
+  expect(raw).toBeDefined();
+  return Number(raw);
+}
+
 async function assertNoBackslashes(root: string): Promise<void> {
   for (const file of await generatedFiles(root)) {
     const text = await readFile(path.join(root, file), 'utf8');
@@ -161,11 +238,11 @@ async function assertAgentFormats(root: string): Promise<void> {
       assertSkill(file, text);
     }
     else if (file.startsWith('.windsurf/rules/')) assertWindsurfRule(file, text);
-    else if (file.startsWith('.windsurf/workflows/')) assertDescriptionFrontmatter(file, text);
+    else if (file.startsWith('.devin/skills/') && file.endsWith('/SKILL.md')) assertSkill(file, text);
     else if (file.startsWith('.github/instructions/') && file.endsWith('.instructions.md')) {
       assertCopilotInstruction(file, text);
-    } else if (file.startsWith('.github/prompts/') && file.endsWith('.prompt.md')) {
-      assertDescriptionFrontmatter(file, text);
+    } else if (file.startsWith('.github/skills/') && file.endsWith('/SKILL.md')) {
+      assertSkill(file, text);
     }
   }
 }
@@ -200,6 +277,9 @@ function assertSkill(file: string, text: string): void {
   expect(typeof frontmatter.name, file).toBe('string');
   expect(typeof frontmatter.description, file).toBe('string');
   expect(frontmatter['disable-model-invocation'], file).toBe(true);
+  if (file.startsWith('.devin/skills/') || file.startsWith('.claude/skills/')) {
+    expect(frontmatter.triggers, file).toEqual(['user']);
+  }
 }
 
 function assertWindsurfRule(file: string, text: string): void {
@@ -223,11 +303,6 @@ function assertCopilotInstruction(file: string, text: string): void {
   }
 }
 
-function assertDescriptionFrontmatter(file: string, text: string): void {
-  const frontmatter = requireFrontmatter(file, text);
-  expect(typeof frontmatter.description, file).toBe('string');
-}
-
 function requireFrontmatter(file: string, text: string): Record<string, unknown> {
   expect(text.startsWith('---\n'), file).toBe(true);
   const end = text.indexOf('\n---\n', 4);
@@ -246,6 +321,7 @@ async function generatedFiles(root: string): Promise<string[]> {
       file.startsWith('.cursor/') ||
       file.startsWith('.claude/') ||
       file.startsWith('.windsurf/') ||
+      file.startsWith('.devin/') ||
       file.startsWith('.github/')
     );
   });

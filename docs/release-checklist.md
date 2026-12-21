@@ -8,6 +8,40 @@ Manual steps for publishing. Automated release setup lives in `.github/workflows
 
 ---
 
+## 0.3.0
+
+Publish path for `@agentinit/cli@0.3.0` from the long-lived `release/0.3` branch. Owner-operated merge and Version Packages steps stay unchecked until publish day.
+
+1. **0.3 readiness**
+   - [x] Every M14–M19 task (T77–T92, T94, T95) in `docs/tasks/README.md` is `done` (T93 is this gate).
+   - [x] Rule-effectiveness check (T92) is **go**; recorded in [`docs/evals/results-v0.3.md`](evals/results-v0.3.md) (conventions 3/4 tasks; customize both agents).
+   - [x] Every minimum in `docs/compatibility.md` re-verified against vendor docs; **Last verified** updated (2026-12-18), including Windsurf / Copilot workflows as skills and Copilot inline surfaces.
+   - [ ] CI (including smoke) is green on the `release/0.3` → `main` PR.
+
+2. **Changesets on `release/0.3`**
+   - [x] `pnpm changeset status` proposes `@agentinit/cli@0.3.0` (minor from `0.2.0`).
+   - [x] Pending notes cover lifecycle commands (`add` / `remove` / `update`), team fragments, customize / `project-domain`, Project conventions, doctor CI (`--format github`, `--strict`, version-aware `missing`, `fragment-update`), Copilot inline, Windsurf and Copilot workflow skills, and the new `--json` kinds (`team-fragment-invalid`, `fragment-update`).
+
+3. **Dogfood**
+   - [x] `node dist/cli.js doctor` is clean on the release branch tip used for this gate (re-run `init` only if doctor reports drift).
+
+4. **Merge sequence** (owner)
+   - [ ] Merge latest `main` into `release/0.3` (pick up any 0.2.x patches).
+   - [ ] Open PR `release/0.3` → `main`; wait for CI green.
+   - [ ] Merge the PR to `main`.
+   - [ ] Confirm the Release workflow opens or updates a "Version Packages" PR proposing `@agentinit/cli@0.3.0`.
+   - [ ] Merge Version Packages.
+   - [ ] Confirm the Release workflow run succeeds and `@agentinit/cli@0.3.0` appears on npm with a **provenance** attestation/badge.
+
+5. **Smoke from a clean machine**
+   - [ ] `npx @agentinit/cli@0.3.0 --version` prints `0.3.0`.
+
+6. **npm Trusted Publishing** (same connection as earlier releases; confirm still valid)
+   - [ ] On npmjs.com → `@agentinit/cli` → Settings → Trusted publishing: GitHub Actions with org `qivora-labs`, repo `agentinit`, workflow filename `release.yml`, no environment. Allow **`npm publish`**.
+   - [ ] `release.yml` uses `id-token: write`, upgrades npm to ≥ 11.5.1, and does **not** set `NPM_TOKEN` / `NODE_AUTH_TOKEN`.
+
+---
+
 ## 0.2.0
 
 Publish path for `@agentinit/cli@0.2.0` from the long-lived `release/0.2` branch. Owner-operated merge and Version Packages steps stay unchecked until publish day.

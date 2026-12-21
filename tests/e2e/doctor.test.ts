@@ -26,10 +26,12 @@ const doctorIssueSchema = z
     kind: z.enum([
       'not-initialized',
       'manifest-invalid',
+      'team-fragment-invalid',
       'missing',
       'edited',
       'outdated',
       'rules-update',
+      'fragment-update',
       'unmanaged',
       'stale',
       'unselected',
@@ -183,7 +185,23 @@ describe('doctor', () => {
     expect(await treeDigest(dir)).toBe(digest);
   });
 
-  it('prints a one-line header and six passing checks on a terminal', async () => {
+  it('reports no issues after init --copilot-inline', async () => {
+    const dir = await copyFixture('next15-src');
+    const init = await runCli(['init', '--yes', '--copilot-inline', '--cwd', dir]);
+    expect(init.code).toBe(0);
+    const instructions = await readFile(path.join(dir, '.github/copilot-instructions.md'), 'utf8');
+    expect(instructions).toContain('Copied from `AGENTS.md`');
+    expect(instructions).not.toContain('Follow `AGENTS.md` at the repository root.');
+    const manifest = JSON.parse(
+      await readFile(path.join(dir, '.agentinit/manifest.json'), 'utf8'),
+    ) as { selections: { copilotInline: boolean } };
+    expect(manifest.selections.copilotInline).toBe(true);
+    const doctor = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(doctor.code).toBe(0);
+    expect(parseReport(doctor.stdout)).toEqual({ ok: true, issues: [], notices: [] });
+  });
+
+  it('prints a one-line header and seven passing checks on a terminal', async () => {
     const dir = await initYes('next15-src');
     const result = await runCli(['doctor', '--cwd', dir], { stdoutTTY: true });
     const stdout = stripAnsi(result.stdout);
@@ -193,6 +211,7 @@ describe('doctor', () => {
     expect(stdout).not.toContain('rules for the agents in this repo');
     expect(stdout).toContain('manifest');
     expect(stdout).toContain('managed files');
+    expect(stdout).toContain('fragment versions');
     expect(stdout).toContain('detected packages');
     expect(stdout).toContain('package versions');
     expect(stdout).toContain('token budget');
@@ -323,6 +342,180 @@ describe('doctor', () => {
     const result = await runCli(['doctor', '--json', '--cwd', dir]);
     expect(result.code).toBe(2);
     const report = parseReport(result.stdout);
+    expect(report.issues).toContainEqual({
+      kind: 'missing',
+      severity: 'error',
+      path: file,
+      message: `${file} is missing.`,
+      fix: FIX,
+    });
+  });
+
+  it('warns with missing when an unrecorded planned file appears under an older cliVersion', async () => {
+    const dir = await initYes('next15-src');
+    const file = '.cursor/rules/agentinit-nextjs-app-router.mdc';
+    await unlink(path.join(dir, file));
+    const manifest = await readAgentInitManifest(dir);
+    manifest.files = Object.fromEntries(
+      Object.entries(manifest.files).filter(([key]) => key !== file),
+    );
+    manifest.cliVersion = '0.0.9';
+    await writeAgentInitManifest(dir, manifest);
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(true);
+    expect(report.issues).toContainEqual({
+      kind: 'missing',
+      severity: 'warning',
+      path: file,
+      message: `${file} is new in agentinit ${pkg.version} and hasn't been generated yet.`,
+      fix: `npx @agentinit/cli@${pkg.version} init`,
+    });
+  });
+
+  it('warns for unrecorded agentinit-customize workflow files under an older (0.2-era) manifest', async () => {
+    const dir = await initYes('next15-src');
+    const customizePaths = [
+      '.claude/skills/agentinit-customize/SKILL.md',
+      '.github/skills/agentinit-customize/SKILL.md',
+    ];
+    for (const file of customizePaths) {
+      await unlink(path.join(dir, file));
+    }
+    const manifest = await readAgentInitManifest(dir);
+    manifest.files = Object.fromEntries(
+      Object.entries(manifest.files).filter(([key]) => !customizePaths.includes(key)),
+    );
+    // Pre-customize release. Prefer 0.2.0 once the running CLI is 0.3+; while
+    // package.json is still 0.2.0 during 0.3 development, use 0.1.0 so versions differ (T84).
+    manifest.cliVersion = pkg.version === '0.2.0' ? '0.1.0' : '0.2.0';
+    await writeAgentInitManifest(dir, manifest);
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(true);
+    for (const file of customizePaths) {
+      expect(report.issues).toContainEqual({
+        kind: 'missing',
+        severity: 'warning',
+        path: file,
+        message: `${file} is new in agentinit ${pkg.version} and hasn't been generated yet.`,
+        fix: `npx @agentinit/cli@${pkg.version} init`,
+      });
+    }
+  });
+
+  it('warns for leftover .windsurf/workflows files under an older manifest', async () => {
+    const dir = await initYes('next15-src');
+    const leftover = '.windsurf/workflows/new-feature.md';
+    const body = '## Purpose\n\nLeftover Cascade workflow.\n';
+    await mkdir(path.join(dir, '.windsurf/workflows'), { recursive: true });
+    await writeFile(path.join(dir, leftover), body);
+    const manifest = await readAgentInitManifest(dir);
+    manifest.files[leftover] = { sha256: contentHash(body) };
+    manifest.cliVersion = pkg.version === '0.2.0' ? '0.1.0' : '0.2.0';
+    await writeAgentInitManifest(dir, manifest);
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(true);
+    expect(report.issues).toContainEqual({
+      kind: 'stale',
+      severity: 'warning',
+      path: leftover,
+      message: `${leftover} is a leftover workflow from agentinit ${manifest.cliVersion} and is no longer generated.`,
+      fix: `npx @agentinit/cli@${pkg.version} init`,
+    });
+  });
+
+  it('warns for leftover .github/prompts files under an older manifest', async () => {
+    const dir = await initYes('next15-src');
+    const leftover = '.github/prompts/new-feature.prompt.md';
+    const body = '## Purpose\n\nLeftover Copilot prompt.\n';
+    await mkdir(path.join(dir, '.github/prompts'), { recursive: true });
+    await writeFile(path.join(dir, leftover), body);
+    const manifest = await readAgentInitManifest(dir);
+    manifest.files[leftover] = { sha256: contentHash(body) };
+    manifest.cliVersion = pkg.version === '0.2.0' ? '0.1.0' : '0.2.0';
+    await writeAgentInitManifest(dir, manifest);
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(true);
+    expect(report.issues).toContainEqual({
+      kind: 'stale',
+      severity: 'warning',
+      path: leftover,
+      message: `${leftover} is a leftover workflow from agentinit ${manifest.cliVersion} and is no longer generated.`,
+      fix: `npx @agentinit/cli@${pkg.version} init`,
+    });
+  });
+
+  it('warns for unrecorded .github/skills files under an older Copilot-only manifest', async () => {
+    const dir = await copyFixture('next15-src');
+    expect((await runCli(['init', '--yes', '--agents', 'copilot', '--cwd', dir])).code).toBe(0);
+    const file = '.github/skills/agentinit-customize/SKILL.md';
+    await unlink(path.join(dir, file));
+    const manifest = await readAgentInitManifest(dir);
+    manifest.files = Object.fromEntries(
+      Object.entries(manifest.files).filter(([key]) => key !== file),
+    );
+    manifest.cliVersion = pkg.version === '0.2.0' ? '0.1.0' : '0.2.0';
+    await writeAgentInitManifest(dir, manifest);
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(true);
+    expect(report.issues).toContainEqual({
+      kind: 'missing',
+      severity: 'warning',
+      path: file,
+      message: `${file} is new in agentinit ${pkg.version} and hasn't been generated yet.`,
+      fix: `npx @agentinit/cli@${pkg.version} init`,
+    });
+  });
+
+  it('warns for unrecorded .devin/skills files under an older Windsurf-only manifest', async () => {
+    const dir = await copyFixture('next15-src');
+    expect((await runCli(['init', '--yes', '--agents', 'windsurf', '--cwd', dir])).code).toBe(0);
+    const file = '.devin/skills/agentinit-customize/SKILL.md';
+    await unlink(path.join(dir, file));
+    const manifest = await readAgentInitManifest(dir);
+    manifest.files = Object.fromEntries(
+      Object.entries(manifest.files).filter(([key]) => key !== file),
+    );
+    manifest.cliVersion = pkg.version === '0.2.0' ? '0.1.0' : '0.2.0';
+    await writeAgentInitManifest(dir, manifest);
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(true);
+    expect(report.issues).toContainEqual({
+      kind: 'missing',
+      severity: 'warning',
+      path: file,
+      message: `${file} is new in agentinit ${pkg.version} and hasn't been generated yet.`,
+      fix: `npx @agentinit/cli@${pkg.version} init`,
+    });
+  });
+
+  it('errors with missing when a recorded file is deleted under an older cliVersion', async () => {
+    const dir = await initYes('next15-src');
+    const file = '.cursor/rules/agentinit-nextjs-app-router.mdc';
+    await unlink(path.join(dir, file));
+    await setManifestCliVersion(dir, '0.0.9');
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(2);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(false);
     expect(report.issues).toContainEqual({
       kind: 'missing',
       severity: 'error',
@@ -500,6 +693,50 @@ describe('doctor', () => {
     });
   });
 
+  it('warns with missing when an unrecorded planned block appears under an older cliVersion', async () => {
+    const dir = await initYes('next15-src');
+    const absolute = path.join(dir, 'AGENTS.md');
+    const current = await readFile(absolute, 'utf8');
+    await writeFile(absolute, removeBlock(current, 'core', 'AGENTS.md'));
+    const key = 'AGENTS.md#core';
+    const manifest = await readAgentInitManifest(dir);
+    manifest.files = Object.fromEntries(Object.entries(manifest.files).filter(([entry]) => entry !== key));
+    manifest.cliVersion = '0.0.9';
+    await writeAgentInitManifest(dir, manifest);
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(true);
+    expect(report.issues).toContainEqual({
+      kind: 'missing',
+      severity: 'warning',
+      path: key,
+      message: `AGENTS.md managed block "core" is new in agentinit ${pkg.version} and hasn't been generated yet.`,
+      fix: `npx @agentinit/cli@${pkg.version} init`,
+    });
+  });
+
+  it('errors with missing when a recorded block is deleted under an older cliVersion', async () => {
+    const dir = await initYes('next15-src');
+    const absolute = path.join(dir, 'AGENTS.md');
+    const current = await readFile(absolute, 'utf8');
+    await writeFile(absolute, removeBlock(current, 'core', 'AGENTS.md'));
+    await setManifestCliVersion(dir, '0.0.9');
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(2);
+    const report = parseReport(result.stdout);
+    expect(report.ok).toBe(false);
+    expect(report.issues).toContainEqual({
+      kind: 'missing',
+      severity: 'error',
+      path: 'AGENTS.md#core',
+      message: 'AGENTS.md is missing managed block "core".',
+      fix: FIX,
+    });
+  });
+
   it('reports a required fragment whose package was removed', async () => {
     const dir = await copyFixture('next15-src');
     const before = await readPackage(dir);
@@ -600,6 +837,111 @@ describe('doctor', () => {
     expect(result.code).toBe(0);
     expect(stdout).toContain('.cursorrules still loads alongside the new rules.');
     expect(stdout).toContain('1 warning found.');
+  });
+
+  it('fails on warnings with --strict and sets ok false in --json', async () => {
+    const dir = await initYes('next15-src');
+    await writeFile(path.join(dir, '.cursorrules'), 'legacy\n');
+    const result = await runCli(['doctor', '--strict', '--json', '--cwd', dir]);
+    expect(result.code).toBe(2);
+    const report = JSON.parse(result.stdout) as {
+      ok: boolean;
+      issues: { severity: string }[];
+    };
+    expect(report.ok).toBe(false);
+    expect(report.issues.every((issue) => issue.severity === 'warning')).toBe(true);
+  });
+
+  it('stays quiet when fragment versions match the manifest', async () => {
+    const dir = await initYes('next15-src');
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = doctorReportSchema.parse(JSON.parse(result.stdout));
+    expect(report.issues.filter((issue) => issue.kind === 'fragment-update')).toEqual([]);
+  });
+
+  it('warns with fragment-update when a manifest fragment version is older', async () => {
+    const dir = await initYes('next15-src');
+    const manifestPath = path.join(dir, '.agentinit/manifest.json');
+    const raw = JSON.parse(await readFile(manifestPath, 'utf8')) as {
+      fragments: Record<string, string>;
+    };
+    const [id, current] = Object.entries(raw.fragments)[0] ?? [];
+    expect(id).toBeDefined();
+    expect(current).toBeDefined();
+    if (id === undefined || current === undefined) return;
+
+    const older = '0.0.1';
+    raw.fragments[id] = older;
+    await writeFile(manifestPath, `${JSON.stringify(raw, null, 2)}\n`);
+
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const report = doctorReportSchema.parse(JSON.parse(result.stdout));
+    expect(report.ok).toBe(true);
+    expect(report.issues).toContainEqual({
+      kind: 'fragment-update',
+      severity: 'warning',
+      message: `${id} ${older} → ${current}`,
+      fix: 'npx @agentinit/cli update',
+    });
+  });
+
+  it('fails fragment-update under --strict', async () => {
+    const dir = await initYes('next15-src');
+    const manifestPath = path.join(dir, '.agentinit/manifest.json');
+    const raw = JSON.parse(await readFile(manifestPath, 'utf8')) as {
+      fragments: Record<string, string>;
+    };
+    const [id, current] = Object.entries(raw.fragments)[0] ?? [];
+    expect(id).toBeDefined();
+    expect(current).toBeDefined();
+    if (id === undefined || current === undefined) return;
+
+    raw.fragments[id] = '0.0.1';
+    await writeFile(manifestPath, `${JSON.stringify(raw, null, 2)}\n`);
+
+    const result = await runCli(['doctor', '--strict', '--json', '--cwd', dir]);
+    expect(result.code).toBe(2);
+    const report = JSON.parse(result.stdout) as {
+      ok: boolean;
+      issues: { kind: string; severity: string }[];
+    };
+    expect(report.ok).toBe(false);
+    expect(report.issues.some((issue) => issue.kind === 'fragment-update')).toBe(true);
+    expect(
+      report.issues
+        .filter((issue) => issue.kind === 'fragment-update')
+        .every((issue) => issue.severity === 'warning'),
+    ).toBe(true);
+  });
+
+  it('prints GitHub workflow commands then the plain-text summary', async () => {
+    const dir = await initYes('next15-src');
+    await writeFile(path.join(dir, '.cursorrules'), 'legacy\n');
+    const result = await runCli(['doctor', '--format', 'github', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain(
+      '::warning file=.cursorrules,title=agentinit legacy-file::.cursorrules still loads alongside the new rules.%0AFix: Remove .cursorrules if you no longer need it.',
+    );
+    expect(result.stdout).toContain('Legacy files');
+    expect(result.stdout).toContain('.cursorrules still loads alongside the new rules.');
+  });
+
+  it('rejects --format github combined with --json', async () => {
+    const dir = await initYes('next15-src');
+    const result = await runCli(['doctor', '--format', 'github', '--json', '--cwd', dir]);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('Cannot combine --format github with --json.');
+    expect(result.stderr).not.toContain('This is a bug');
+  });
+
+  it('suggests the closest --format value', async () => {
+    const result = await runCli(['doctor', '--format', 'githb']);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(
+      'Unknown format "githb". Did you mean "github"? Valid formats: text, github.',
+    );
   });
 
   it('skips unselected for excluded fragments and keeps them out of init --yes', async () => {

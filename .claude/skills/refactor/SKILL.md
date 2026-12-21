@@ -3,6 +3,8 @@ name: refactor
 description: Pin current behavior with tests, then change structure in small steps.
 argument-hint: <target> <goal>
 disable-model-invocation: true
+triggers:
+  - user
 ---
 
 ## Purpose

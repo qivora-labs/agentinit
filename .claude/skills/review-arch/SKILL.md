@@ -3,6 +3,8 @@ name: review-arch
 description: Read-only review of boundaries, dependency direction, naming, and active rules.
 argument-hint: "[path]"
 disable-model-invocation: true
+triggers:
+  - user
 ---
 
 ## Purpose

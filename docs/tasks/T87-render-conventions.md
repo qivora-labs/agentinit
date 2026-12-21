@@ -13,7 +13,7 @@ PRD §5.1 lists what goes in the always-on core (commands, architecture summary,
 ## Decisions (owner, before starting)
 Record the answers under **Notes** and in the PRD §5.1.
 1. **Placement.** Recommended: right after "Project commands", with the heading `## Project conventions`, and in the table of contents.
-2. **Wording.** Recommended: directive bullets in registry style, for example *"**PREFER** the `@/` alias (→ `src/`) over relative imports across folders."*, *"**ALWAYS** put tests next to the file they test (`*.test.ts`)."*, *"**ALWAYS** run `pnpm lint` (ESLint) and format with Prettier before finishing."* One bullet per detected fact; no section when no fact is detected.
+2. **Wording.** Recommended: directive bullets in registry style, for example *"**PREFER** the `@/*` alias over relative imports across folders."*, *"**ALWAYS** put tests next to the file they test (`*.test.ts`)."*, *"**ALWAYS** run `pnpm lint` (ESLint) and format with Prettier before finishing."* One bullet per detected fact; no section when no fact is detected. Alias bullets use `compilerOptions.paths` keys only (no `→ target`); target arrows are a later tune if T86 gains them.
 3. **Budget.** Recommended: at most about 120 tokens; when a project has many aliases, list the first three and say how many more.
 
 ## Scope
@@ -32,10 +32,10 @@ Record the answers under **Notes** and in the PRD §5.1.
 - Ordering and wording are fixed strings, not templates in registry content, so they don't need a fragment; keep them in one place so T92 can tune them.
 
 ## Acceptance criteria
-- [ ] Decisions recorded under **Notes** and in the PRD.
-- [ ] Fixtures with conventions get the section; fixtures without them are byte-identical to before.
-- [ ] Always-on estimate stays under budget on every fixture.
-- [ ] A `minor` changeset exists.
+- [x] Decisions recorded under **Notes** and in the PRD.
+- [x] Fixtures with conventions get the section; fixtures without them are byte-identical to before.
+- [x] Always-on estimate stays under budget on every fixture.
+- [x] A `minor` changeset exists.
 
 ## Verify
 ```bash
@@ -47,3 +47,8 @@ node dist/cli.js doctor
 `feat(agents-md): add project conventions section`
 
 ## Notes
+Owner accepted all recommended decisions (2026-12-10); recorded in PRD §5.1 **Project conventions**.
+
+Only `next15-src-js` among the e2e snapshot fixtures gained the section (jsconfig `@/*`). Other snapshot fixtures stayed byte-identical. Soft section budget (~120 tokens) covered by unit test; e2e output asserts always-on ≤ 1,500 on every snapshot fixture.
+
+Biome-only lint bullets use the package-manager `lint` command when that script exists (same form as Project commands); otherwise the prose fallback.

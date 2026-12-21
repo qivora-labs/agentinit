@@ -1,5 +1,7 @@
 ---
+name: agentinit-review
 description: Manual only when mentioned.
+disable-model-invocation: true
 ---
 
 ## Boundary

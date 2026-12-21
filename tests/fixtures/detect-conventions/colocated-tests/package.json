@@ -1,0 +1,4 @@
+{
+  "name": "colocated-tests",
+  "devDependencies": { "typescript": "5.9.0" }
+}

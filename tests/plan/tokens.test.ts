@@ -24,4 +24,18 @@ describe('alwaysOnTokenWarning', () => {
       limit: 1500,
     });
   });
+
+  it('records domainTokens when a project-domain block contributed', () => {
+    expect(alwaysOnTokenWarning(1600, 200)).toEqual({
+      kind: 'always-on-tokens',
+      tokens: 1600,
+      limit: 1500,
+      domainTokens: 200,
+    });
+    expect(alwaysOnTokenWarning(1600, 0)).toEqual({
+      kind: 'always-on-tokens',
+      tokens: 1600,
+      limit: 1500,
+    });
+  });
 });

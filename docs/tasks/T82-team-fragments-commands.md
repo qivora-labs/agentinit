@@ -34,11 +34,11 @@ Record the answers under **Notes** and in the PRD.
 - `scripts/check-registry.ts` keeps checking the bundled registry only.
 
 ## Acceptance criteria
-- [ ] Decisions recorded under **Notes** and in the PRD.
-- [ ] Team fragments compile to every target and replace bundled ones by id.
-- [ ] `list` and `list --json` show the source.
-- [ ] `doctor` reports invalid team fragments and edited team fragments.
-- [ ] A `minor` changeset exists.
+- [x] Decisions recorded under **Notes** and in the PRD.
+- [x] Team fragments compile to every target and replace bundled ones by id.
+- [x] `list` and `list --json` show the source.
+- [x] `doctor` reports invalid team fragments and edited team fragments.
+- [x] A `minor` changeset exists.
 
 ## Verify
 ```bash
@@ -49,3 +49,9 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 `feat: compile team fragments from .agentinit/fragments`
 
 ## Notes
+Owner confirmed recommended decisions (2026-12-07):
+1. **Selection:** team framework/library fragments without `detect` are auto-selected; with `detect`, same as bundled. `remove <id>` / Customize can exclude.
+2. **Manifest:** no new field; versions in `fragments` as for bundled; source re-derived each run.
+3. **`doctor` kind:** `team-fragment-invalid` (error, one per file) under the manifest check group; other checks still run on valid team fragments.
+
+`remove --all` does not fail on invalid team fragments so teardown still works when `.agentinit/fragments/` holds broken or non-fragment files.

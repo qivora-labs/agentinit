@@ -101,83 +101,112 @@ const appliesToSchema = z
 
 const idListSchema = z.array(idSchema).min(1, { error: 'must list at least one id' });
 
-const commonFields = {
-  id: idSchema,
-  name: singleLineSchema,
-  version: semverVersionSchema,
-  order: z.int({ error: 'must be an integer' }),
-  description: singleLineSchema,
-  /** Short picker hint; display-only and never copied into generated files. */
-  hint: singleLineSchema.optional(),
-  sources: z
-    .array(z.url({ error: 'must be a URL' }))
-    .min(1, { error: 'at least one source is required' }),
-  verifiedAt: z.iso.date({ error: 'must be YYYY-MM-DD' }),
-};
+const sourcesSchema = z
+  .array(z.url({ error: 'must be a URL' }))
+  .min(1, { error: 'at least one source is required' });
 
-const ruleFragmentSchema = z
-  .object({
-    ...commonFields,
-    category: z.enum(RULE_CATEGORIES),
-    scope: z.enum(SCOPES),
-    globs: z.array(globSchema).optional(),
-    detect: detectSchema.optional(),
-    appliesTo: appliesToSchema.optional(),
-    requires: idListSchema.optional(),
-    conflictsWith: idListSchema.optional(),
-    compatibleWith: idListSchema.optional(),
-  })
-  .strict()
-  .superRefine((value, ctx) => {
-    if (value.scope === 'always') {
-      if (value.globs !== undefined) {
+const verifiedAtSchema = z.iso.date({ error: 'must be YYYY-MM-DD' });
+
+type ProvenanceMode = 'required' | 'optional';
+
+function commonFields(provenance: ProvenanceMode) {
+  return {
+    id: idSchema,
+    name: singleLineSchema,
+    version: semverVersionSchema,
+    order: z.int({ error: 'must be an integer' }),
+    description: singleLineSchema,
+    /** Short picker hint; display-only and never copied into generated files. */
+    hint: singleLineSchema.optional(),
+    sources: provenance === 'required' ? sourcesSchema : sourcesSchema.optional(),
+    verifiedAt: provenance === 'required' ? verifiedAtSchema : verifiedAtSchema.optional(),
+  };
+}
+
+function ruleFragmentSchema(provenance: ProvenanceMode) {
+  return z
+    .object({
+      ...commonFields(provenance),
+      category: z.enum(RULE_CATEGORIES),
+      scope: z.enum(SCOPES),
+      globs: z.array(globSchema).optional(),
+      detect: detectSchema.optional(),
+      appliesTo: appliesToSchema.optional(),
+      requires: idListSchema.optional(),
+      conflictsWith: idListSchema.optional(),
+      compatibleWith: idListSchema.optional(),
+    })
+    .strict()
+    .superRefine((value, ctx) => {
+      if (value.scope === 'always') {
+        if (value.globs !== undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['globs'],
+            message: 'forbidden when scope is always',
+          });
+        }
+        return;
+      }
+      if (
+        (value.scope === 'glob' || value.scope === 'auto') &&
+        (value.globs === undefined || value.globs.length === 0)
+      ) {
         ctx.addIssue({
           code: 'custom',
           path: ['globs'],
-          message: 'forbidden when scope is always',
+          message: 'required when scope is glob or auto',
+        });
+        return;
+      }
+      if (value.globs?.length === 0) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['globs'],
+          message: 'must not be empty',
         });
       }
-      return;
-    }
-    if (
-      (value.scope === 'glob' || value.scope === 'auto') &&
-      (value.globs === undefined || value.globs.length === 0)
-    ) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['globs'],
-        message: 'required when scope is glob or auto',
-      });
-      return;
-    }
-    if (value.globs?.length === 0) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['globs'],
-        message: 'must not be empty',
-      });
-    }
-  });
+    });
+}
 
-const workflowFragmentSchema = z
-  .object({
-    ...commonFields,
-    category: z.literal('workflow'),
-    argumentHint: singleLineSchema.optional(),
-  })
-  .strict();
+function workflowFragmentSchema(provenance: ProvenanceMode) {
+  return z
+    .object({
+      ...commonFields(provenance),
+      category: z.literal('workflow'),
+      argumentHint: singleLineSchema.optional(),
+    })
+    .strict();
+}
 
+/** Bundled registry frontmatter: `sources` and `verifiedAt` are required. */
 export const fragmentMetaSchema = z.discriminatedUnion('category', [
-  ruleFragmentSchema,
-  workflowFragmentSchema,
+  ruleFragmentSchema('required'),
+  workflowFragmentSchema('required'),
 ]);
 
-export type RuleFragmentMeta = z.infer<typeof ruleFragmentSchema>;
-export type WorkflowFragmentMeta = z.infer<typeof workflowFragmentSchema>;
-export type FragmentMeta = z.infer<typeof fragmentMetaSchema>;
+/**
+ * Team fragments in `.agentinit/fragments/`: same shape as bundled, but
+ * `sources` and `verifiedAt` may be omitted (PRD §4.4 team fragments).
+ */
+export const teamFragmentMetaSchema = z.discriminatedUnion('category', [
+  ruleFragmentSchema('optional'),
+  workflowFragmentSchema('optional'),
+]);
+
+/** Wider meta type (team); bundled parses still require provenance fields. */
+export type FragmentMeta = z.infer<typeof teamFragmentMetaSchema>;
+export type RuleFragmentMeta = Exclude<FragmentMeta, { category: 'workflow' }>;
+export type WorkflowFragmentMeta = Extract<FragmentMeta, { category: 'workflow' }>;
+
+export type FragmentSource = 'bundled' | 'team';
 
 export interface Fragment {
   meta: FragmentMeta;
   body: string;
   sourcePath: string;
+  /** Set by loaders and merge; defaults to `bundled` from `parseFragment`. */
+  source: FragmentSource;
+  /** Present when a team fragment replaces a bundled id. */
+  replaces?: string;
 }

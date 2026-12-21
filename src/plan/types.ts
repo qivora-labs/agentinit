@@ -44,6 +44,11 @@ export interface TargetContext {
    * Adapters omit their block H1 for those paths so adopt keeps a single heading.
    */
   readonly omitBlockH1: ReadonlySet<string>;
+  /**
+   * When true, the Copilot adapter inlines the always-on core into
+   * `.github/copilot-instructions.md` instead of a pointer (PRD §5.1 / §13).
+   */
+  readonly copilotInline: boolean;
 }
 
 /** Default when no shared file should drop its block H1. */
@@ -56,6 +61,8 @@ export interface PlanWarning {
   readonly kind: 'always-on-tokens';
   readonly tokens: number;
   readonly limit: number;
+  /** Tokens from a user-owned `project-domain` block when that block contributed. */
+  readonly domainTokens?: number;
 }
 
 export interface Plan {

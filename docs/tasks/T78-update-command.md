@@ -34,11 +34,11 @@ Record the answers under **Notes** and in the PRD §6.6.
 - Exit codes follow `init`: `0` on success (including skipped edited files), `1` on errors.
 
 ## Acceptance criteria
-- [ ] Decisions recorded under **Notes** and in the PRD.
-- [ ] `update` on an up-to-date project prints "Already up to date" and writes nothing.
-- [ ] A fragment version bump is listed in TTY and `--json` output.
-- [ ] `update` never prompts.
-- [ ] A `minor` changeset exists.
+- [x] Decisions recorded under **Notes** and in the PRD.
+- [x] `update` on an up-to-date project prints "Already up to date" and writes nothing.
+- [x] A fragment version bump is listed in TTY and `--json` output.
+- [x] `update` never prompts.
+- [x] A `minor` changeset exists.
 
 ## Verify
 ```bash
@@ -49,3 +49,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 `feat(update): add non-interactive update command`
 
 ## Notes
+- Owner (2026-12-01): all three recommended decisions — no manifest → exit `1` "Not initialized." + init hint; never prompt (edited skipped; `--force` backs up); fragment list as `id from → to` / `added` / `removed`, `--json` `fragmentChanges: { id, from, to }` with nulls. Recorded in PRD §6.6.
+- `fragmentChanges` lives in `src/registry/fragment-changes.ts` for T89 reuse.
+- When files are unchanged but fragment versions differ, `update` still rewrites the manifest `fragments` map (and `cliVersion`) so the next run does not re-list the same bumps; `--dry-run` skips that write.
+- Sync report helpers accept optional `fragmentChanges` so `init` `--json` stays unchanged.

@@ -28,9 +28,9 @@ Record the answers under **Notes** and in the PRD §6.5.
 - `doctor/checks.ts` stays pure; versions come from the resolved selection the command already builds.
 
 ## Acceptance criteria
-- [ ] Decisions recorded under **Notes** and in the PRD.
-- [ ] A bumped fragment version is reported as a warning with an `update` fix.
-- [ ] A `minor` changeset exists.
+- [x] Decisions recorded under **Notes** and in the PRD.
+- [x] A bumped fragment version is reported as a warning with an `update` fix.
+- [x] A `minor` changeset exists.
 
 ## Verify
 ```bash
@@ -41,3 +41,4 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 `feat(doctor): report newer fragment versions`
 
 ## Notes
+- Owner (2026-12-12): both recommended decisions — kind `fragment-update` always warning, one issue per changed id, fix `npx @agentinit/cli update`, `--strict` fails it; keep `rules-update` (files) and `fragment-update` (versions) both. Recorded in PRD §6.5.

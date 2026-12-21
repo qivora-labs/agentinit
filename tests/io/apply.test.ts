@@ -30,6 +30,7 @@ const META: Omit<Manifest, 'files'> = {
     agents: [],
     excluded: [],
     workflows: true,
+    copilotInline: false,
   },
   fragments: {},
 };
@@ -275,6 +276,40 @@ describe('applyChanges stale files', () => {
     expect(await readFile(path.join(root, `.agentinit/backups/${STAMP}/${command}`), 'utf8')).toBe(edited);
     await expect(readFile(path.join(root, command))).rejects.toThrow();
     expect(result.manifestFiles[command]).toBeUndefined();
+  });
+
+  it('backs up and removes a stale edited .windsurf/workflows leftover with --yes', async () => {
+    const root = await tempDir();
+    const workflow = '.windsurf/workflows/refactor.md';
+    const edited = '## Purpose\n\nHand-edited leftover workflow.\n';
+    const previous = contentHash('owned workflow\n');
+    await writeProject(root, workflow, edited);
+    const changes = await planChanges(root, [], manifest({ [workflow]: previous }));
+
+    const result = await applyChanges(root, changes, applyOptions());
+
+    expect(changes[0]?.kind).toBe('conflict-edited');
+    expect(reportAction(result, workflow)).toBe('deleted');
+    expect(await readFile(path.join(root, `.agentinit/backups/${STAMP}/${workflow}`), 'utf8')).toBe(edited);
+    await expect(readFile(path.join(root, workflow))).rejects.toThrow();
+    expect(result.manifestFiles[workflow]).toBeUndefined();
+  });
+
+  it('backs up and removes a stale edited .github/prompts leftover with --yes', async () => {
+    const root = await tempDir();
+    const prompt = '.github/prompts/refactor.prompt.md';
+    const edited = '## Purpose\n\nHand-edited leftover prompt.\n';
+    const previous = contentHash('owned prompt\n');
+    await writeProject(root, prompt, edited);
+    const changes = await planChanges(root, [], manifest({ [prompt]: previous }));
+
+    const result = await applyChanges(root, changes, applyOptions());
+
+    expect(changes[0]?.kind).toBe('conflict-edited');
+    expect(reportAction(result, prompt)).toBe('deleted');
+    expect(await readFile(path.join(root, `.agentinit/backups/${STAMP}/${prompt}`), 'utf8')).toBe(edited);
+    await expect(readFile(path.join(root, prompt))).rejects.toThrow();
+    expect(result.manifestFiles[prompt]).toBeUndefined();
   });
 
   it('backs up a stale edited file before --force deletes it', async () => {
@@ -593,6 +628,84 @@ describe('applyChanges safety', () => {
     expect(await readFile(path.join(root, `.agentinit/backups/${STAMP}/AGENTS.md`), 'utf8')).toBe(original);
     expect(result.manifestFiles['AGENTS.md#core']?.sha256).toBe(contentHash(canonicalBlockInner('new core\n')));
     expect(result.manifestFiles['AGENTS.md#commands']?.sha256).toBe(previousCommands);
+  });
+
+  it('keeps a project-domain block when adopting core into an unmanaged file', async () => {
+    const root = await tempDir();
+    const domain = '## Domain\nKeep these rules.\n';
+    const user = `# Mine\n\nKeep this.\n\n${createWithBlock('project-domain', domain)}`;
+    await writeFile(path.join(root, 'AGENTS.md'), user);
+
+    const result = await applyChanges(
+      root,
+      await planChanges(root, [block('AGENTS.md', 'core', 'adopted core\n')], null),
+      applyOptions(),
+    );
+
+    expect(reportAction(result, 'AGENTS.md')).toBe('adopted');
+    const next = await readFile(path.join(root, 'AGENTS.md'), 'utf8');
+    expect(next.startsWith('# Mine\n\nKeep this.\n')).toBe(true);
+    expect(next).toContain('adopted core\n');
+    expect(next).toContain(domain);
+    expect(result.manifestFiles['AGENTS.md#project-domain']).toBeUndefined();
+  });
+
+  it('keeps a project-domain block when upserting or backup-replacing core', async () => {
+    const root = await tempDir();
+    const domain = '## Domain\nKeep these rules.\n';
+    const original = `${createWithBlock('core', 'old core\n')}${createWithBlock('project-domain', domain)}`;
+    await writeFile(path.join(root, 'AGENTS.md'), original);
+
+    const update = await applyChanges(
+      root,
+      await planChanges(
+        root,
+        [block('AGENTS.md', 'core', 'new core\n')],
+        manifest({ 'AGENTS.md#core': contentHash('old core\n') }),
+      ),
+      applyOptions(),
+    );
+    const afterUpdate = await readFile(path.join(root, 'AGENTS.md'), 'utf8');
+    expect(afterUpdate).toContain('new core\n');
+    expect(afterUpdate).toContain(domain);
+    expect(update.manifestFiles['AGENTS.md#project-domain']).toBeUndefined();
+
+    await writeFile(path.join(root, 'AGENTS.md'), original);
+    const replaced = await applyChanges(
+      root,
+      await planChanges(
+        root,
+        [block('AGENTS.md', 'core', 'forced core\n')],
+        manifest({ 'AGENTS.md#core': contentHash('recorded\n') }),
+      ),
+      applyOptions({ force: true }),
+    );
+    const afterReplace = await readFile(path.join(root, 'AGENTS.md'), 'utf8');
+    expect(afterReplace).toContain('forced core\n');
+    expect(afterReplace).toContain(domain);
+    expect(await readFile(path.join(root, `.agentinit/backups/${STAMP}/AGENTS.md`), 'utf8')).toBe(original);
+    expect(replaced.manifestFiles['AGENTS.md#project-domain']).toBeUndefined();
+  });
+
+  it('refuses to apply a forged project-domain change', async () => {
+    const root = await tempDir();
+    await writeFile(path.join(root, 'AGENTS.md'), createWithBlock('project-domain', 'domain\n'));
+    await expect(
+      applyChanges(
+        root,
+        [
+          {
+            kind: 'update',
+            path: 'AGENTS.md',
+            opKind: 'managed-block',
+            blockId: 'project-domain',
+            content: 'rewritten\n',
+            target: 'shared',
+          },
+        ],
+        applyOptions(),
+      ),
+    ).rejects.toThrow(/Refusing to modify/);
   });
 
   it('does not create a directory through a symlink that leaves the project', async () => {

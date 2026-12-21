@@ -34,10 +34,10 @@ Record the answers under **Notes** and in the PRD §6.5.
 - `doctor/checks.ts` stays pure; formatting lives in `ui/` or `doctor/`, not in `commands/`.
 
 ## Acceptance criteria
-- [ ] Decisions recorded under **Notes** and in the PRD.
-- [ ] `doctor --format github` prints valid workflow commands for every issue.
-- [ ] `doctor --strict` fails on warnings.
-- [ ] A `minor` changeset exists.
+- [x] Decisions recorded under **Notes** and in the PRD.
+- [x] `doctor --format github` prints valid workflow commands for every issue.
+- [x] `doctor --strict` fails on warnings.
+- [x] A `minor` changeset exists.
 
 ## Verify
 ```bash
@@ -48,3 +48,12 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 `feat(doctor): add github annotations and strict mode`
 
 ## Notes
+Owner confirmed the four recommended decisions (2026-12-11):
+
+1. `--format <text|github>` on `doctor` only (default `text`); `--json` cannot combine with `--format github` (exit `1`).
+2. One `::error` / `::warning` per issue (`file=` without `#blockId`, `title=agentinit <kind>`, message + fix), then the plain-text summary.
+3. No auto-detect from `GITHUB_ACTIONS`.
+4. `--strict`: warnings fail exit/`ok`; `severity` fields unchanged.
+
+Workflow-command shape and escaping follow GitHub's docs and `@actions/core` (`escapeData` / `escapeProperty`: `%`→`%25`, `\r`→`%0D`, `\n`→`%0A`, and for properties also `:`→`%3A`, `,`→`%2C`):
+https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/workflow-commands-for-github-actions

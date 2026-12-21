@@ -47,6 +47,7 @@ export async function runCli(
     readonly now?: Date;
     readonly backupSuffix?: string;
     readonly shouldStop?: () => boolean;
+    readonly registryDir?: string;
   },
 ): Promise<RunResult> {
   const stdout = captureStream(options?.stdoutTTY ?? false);
@@ -61,6 +62,7 @@ export async function runCli(
     ...(options?.now === undefined ? {} : { now: options.now }),
     ...(options?.backupSuffix === undefined ? {} : { backupSuffix: options.backupSuffix }),
     ...(options?.shouldStop === undefined ? {} : { shouldStop: options.shouldStop }),
+    ...(options?.registryDir === undefined ? {} : { registryDir: options.registryDir }),
   });
   return { code, stdout: stdout.text(), stderr: stderr.text() };
 }

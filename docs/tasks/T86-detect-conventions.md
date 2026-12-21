@@ -34,10 +34,10 @@ Record the answers under **Notes** and in the PRD (new subsection under §3.3).
 - Sort and normalize every list with `compareText` so output is stable across operating systems.
 
 ## Acceptance criteria
-- [ ] Decisions recorded under **Notes** and in the PRD.
-- [ ] Each convention is detected on its fixture and omitted when unclear.
-- [ ] Scan limits are enforced and covered by a test.
-- [ ] No changeset (no output change yet); T87 adds it.
+- [x] Decisions recorded under **Notes** and in the PRD.
+- [x] Each convention is detected on its fixture and omitted when unclear.
+- [x] Scan limits are enforced and covered by a test.
+- [x] No changeset (no output change yet); T87 adds it.
 
 ## Verify
 ```bash
@@ -48,3 +48,8 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 `feat(detect): detect project conventions`
 
 ## Notes
+Owner accepted all recommended decisions (2026-12-09); recorded in PRD §3.3 **Project conventions**.
+
+Timings (Apple Silicon, cold-ish process via `tsx`):
+- Largest committed fixture (`aliases-dominant`, 4 sources): ~0.34 ms avg.
+- Synthetic project at the 200-file cap: ~2.3 ms once.

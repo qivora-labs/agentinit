@@ -11,10 +11,22 @@ export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 4);
 }
 
-/** Warning only when the estimate is over the budget. The limit itself is quiet. */
-export function alwaysOnTokenWarning(tokens: number): PlanWarning | undefined {
+/**
+ * Warning only when the estimate is over the budget. The limit itself is quiet.
+ * `domainTokens` is recorded when a user-owned domain block contributed so the
+ * doctor message can name it.
+ */
+export function alwaysOnTokenWarning(
+  tokens: number,
+  domainTokens?: number,
+): PlanWarning | undefined {
   if (tokens > ALWAYS_ON_TOKEN_LIMIT) {
-    return { kind: 'always-on-tokens', tokens, limit: ALWAYS_ON_TOKEN_LIMIT };
+    return {
+      kind: 'always-on-tokens',
+      tokens,
+      limit: ALWAYS_ON_TOKEN_LIMIT,
+      ...(domainTokens === undefined || domainTokens === 0 ? {} : { domainTokens }),
+    };
   }
   return undefined;
 }

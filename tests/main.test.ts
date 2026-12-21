@@ -48,6 +48,8 @@ describe('run', () => {
     expect(result.stdout).toContain('list');
     expect(result.stdout).toContain('doctor');
     expect(result.stdout).toContain('remove');
+    expect(result.stdout).toContain('update');
+    expect(result.stdout).toContain('add');
     for (const flag of [
       '--yes',
       '-y',
@@ -77,6 +79,27 @@ describe('run', () => {
     expect(workflowsLine).toBeDefined();
     expect(workflowsLine).not.toContain('(default: true)');
     expect(workflowsLine).not.toContain('(default:');
+  });
+
+  it('lists --copilot-inline and --no-copilot-inline', async () => {
+    const result = await runCli(['--help']);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toMatch(
+      /--copilot-inline\s+Copy always-on rules into \.github\/copilot-instructions\.md/,
+    );
+    expect(result.stdout).toMatch(
+      /--no-copilot-inline\s+Keep a pointer to AGENTS\.md in \.github\/copilot-instructions\.md/,
+    );
+  });
+
+  it('lists --no-copilot-inline without a misleading default', async () => {
+    const result = await runCli(['--help']);
+    expect(result.code).toBe(0);
+    const inlineLine = result.stdout
+      .split('\n')
+      .find((line) => line.includes('--no-copilot-inline'));
+    expect(inlineLine).toBeDefined();
+    expect(inlineLine).not.toContain('(default:');
   });
 
   it('prints the wordmark above help on a terminal and does not close the frame', async () => {

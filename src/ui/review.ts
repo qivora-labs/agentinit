@@ -41,6 +41,10 @@ export interface ReviewPlanInput {
   readonly tokenLimit: number;
   /** Terminal columns; narrow terminals drop the folder column. */
   readonly columns?: number;
+  /** Count of team fragments in the merged registry (when any). */
+  readonly teamFragments?: number;
+  /** When true, note that Copilot inline mode copies the always-on core. */
+  readonly copilotInline?: boolean;
 }
 
 /**
@@ -60,10 +64,19 @@ export async function reviewPlan(prompter: Prompter, input: ReviewPlanInput): Pr
     theme: input.theme,
     limit: input.tokenLimit,
   });
+  const teamCount = input.teamFragments ?? 0;
 
   const body = [
     parts.rows,
     tokens,
+    ...(teamCount > 0
+      ? [`Including ${formatCount(teamCount)} ${plural(teamCount, 'team fragment', 'team fragments')}`]
+      : []),
+    ...(input.copilotInline === true
+      ? [
+          'Copilot inline mode: always-on rules copied into `.github/copilot-instructions.md`',
+        ]
+      : []),
     ...(conflicts > 0
       ? [
           `${formatCount(conflicts)} existing ${plural(conflicts, 'file', 'files')} ${plural(conflicts, 'needs', 'need')} your decision`,

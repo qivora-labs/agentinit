@@ -3,8 +3,10 @@ import {
   checkAlwaysOn,
   checkChanges,
   checkFragmentPackages,
+  checkFragmentUpdates,
   checkLanguageChange,
   checkLegacy,
+  checkTeamFragments,
   checkUnselected,
   cliVersionsDiffer,
   collectDoctorIssues,
@@ -16,6 +18,7 @@ import {
   issuesFoundMessage,
   manifestInvalidIssue,
   notInitializedIssue,
+  UPDATE_FIX,
   type DoctorCliVersions,
   type DriftChange,
 } from '../../src/doctor/checks.js';
@@ -27,6 +30,7 @@ const EDITED_RULE_FIX = editedFix({ path: '.cursor/rules/agentinit-zustand.mdc' 
 const EDITED_BLOCK_FIX = editedFix({ path: 'AGENTS.md', blockId: 'core' });
 
 const SAME_VERSIONS: DoctorCliVersions = { running: '0.1.0', manifest: '0.1.0' };
+const EMPTY_MANIFEST_FILES = new Set<string>();
 
 const zustand = {
   id: 'zustand',
@@ -47,10 +51,52 @@ describe('collectDoctorIssues', () => {
         warnings: [{ kind: 'always-on-tokens', tokens: 2000, limit: 1500 }],
         legacyFiles: ['.cursorrules'],
         cliVersions: SAME_VERSIONS,
+        manifestFiles: EMPTY_MANIFEST_FILES,
       }),
     ).toEqual([
       { kind: 'not-initialized', severity: 'error', message: 'Not initialized', fix: FIX },
     ]);
+  });
+
+  it('reports team-fragment-invalid with Not initialized and keeps other checks when initialized', () => {
+    const teamError = {
+      path: '.agentinit/fragments/broken.md',
+      message: 'version: must be valid semver',
+    };
+    expect(
+      collectDoctorIssues({
+        initialized: false,
+        changes: [],
+        unselected: [],
+        fragments: [],
+        packages: {},
+        warnings: [],
+        legacyFiles: [],
+        cliVersions: SAME_VERSIONS,
+        manifestFiles: EMPTY_MANIFEST_FILES,
+        teamFragmentErrors: [teamError],
+      }),
+    ).toEqual([
+      ...checkTeamFragments([teamError]),
+      { kind: 'not-initialized', severity: 'error', message: 'Not initialized', fix: FIX },
+    ]);
+
+    const initialized = collectDoctorIssues({
+      initialized: true,
+      changes: [{ kind: 'update', path: 'AGENTS.md' }],
+      unselected: [],
+      fragments: [],
+      packages: {},
+      warnings: [],
+      legacyFiles: [],
+      cliVersions: SAME_VERSIONS,
+      manifestFiles: EMPTY_MANIFEST_FILES,
+      teamFragmentErrors: [teamError],
+    });
+    expect(initialized.some((issue) => issue.kind === 'team-fragment-invalid')).toBe(true);
+    expect(initialized.some((issue) => issue.kind === 'outdated' || issue.kind === 'rules-update')).toBe(
+      true,
+    );
   });
 
   it('does not report a project with no supported framework', () => {
@@ -64,6 +110,7 @@ describe('collectDoctorIssues', () => {
         warnings: [],
         legacyFiles: [],
         cliVersions: SAME_VERSIONS,
+        manifestFiles: EMPTY_MANIFEST_FILES,
       }),
     ).toEqual([]);
   });
@@ -79,6 +126,7 @@ describe('collectDoctorIssues', () => {
         warnings: [],
         legacyFiles: [],
         cliVersions: SAME_VERSIONS,
+        manifestFiles: EMPTY_MANIFEST_FILES,
         language: { saved: 'javascript', detected: 'typescript-strict' },
       }),
     ).toEqual([
@@ -194,12 +242,23 @@ describe('checkChanges', () => {
     ],
     [
       'unmanaged file',
-      { kind: 'conflict-unmanaged', path: 'CLAUDE.md', blockId: 'claude' },
+      { kind: 'conflict-unmanaged', path: 'CLAUDE.md' },
       {
         kind: 'unmanaged',
         severity: 'error',
-        path: 'CLAUDE.md#claude',
-        message: 'CLAUDE.md managed block "claude" is not managed.',
+        path: 'CLAUDE.md',
+        message: 'CLAUDE.md is not managed.',
+        fix: FIX,
+      },
+    ],
+    [
+      'unrecorded managed block on an existing file',
+      { kind: 'conflict-unmanaged', path: 'AGENTS.md', blockId: 'core' },
+      {
+        kind: 'missing',
+        severity: 'error',
+        path: 'AGENTS.md#core',
+        message: 'AGENTS.md is missing managed block "core".',
         fix: FIX,
       },
     ],
@@ -215,21 +274,80 @@ describe('checkChanges', () => {
       },
     ],
   ])('%s', (_name, change, expected) => {
-    expect(checkChanges([change], SAME_VERSIONS)).toEqual([expected]);
+    expect(checkChanges([change], SAME_VERSIONS, EMPTY_MANIFEST_FILES)).toEqual([expected]);
+  });
+
+  it('warns on leftover Windsurf workflows when CLI versions differ', () => {
+    const path = '.windsurf/workflows/new-feature.md';
+    const versions: DoctorCliVersions = { running: '0.3.0', manifest: '0.2.0' };
+    expect(checkChanges([{ kind: 'delete-stale', path }], versions, new Set([path]))).toEqual([
+      {
+        kind: 'stale',
+        severity: 'warning',
+        path,
+        message: `${path} is a leftover workflow from agentinit 0.2.0 and is no longer generated.`,
+        fix: 'npx @agentinit/cli@0.3.0 init',
+      },
+    ]);
+  });
+
+  it('warns on leftover Copilot prompt files when CLI versions differ', () => {
+    const path = '.github/prompts/new-feature.prompt.md';
+    const versions: DoctorCliVersions = { running: '0.3.0', manifest: '0.2.0' };
+    expect(checkChanges([{ kind: 'delete-stale', path }], versions, new Set([path]))).toEqual([
+      {
+        kind: 'stale',
+        severity: 'warning',
+        path,
+        message: `${path} is a leftover workflow from agentinit 0.2.0 and is no longer generated.`,
+        fix: 'npx @agentinit/cli@0.3.0 init',
+      },
+    ]);
+  });
+
+  it('errors on leftover Copilot prompt files when CLI versions match', () => {
+    const path = '.github/prompts/new-feature.prompt.md';
+    expect(checkChanges([{ kind: 'delete-stale', path }], SAME_VERSIONS, new Set([path]))).toEqual([
+      {
+        kind: 'stale',
+        severity: 'error',
+        path,
+        message: `${path} is no longer generated.`,
+        fix: FIX,
+      },
+    ]);
+  });
+
+  it('errors on leftover Windsurf workflows when CLI versions match', () => {
+    const path = '.windsurf/workflows/new-feature.md';
+    expect(checkChanges([{ kind: 'delete-stale', path }], SAME_VERSIONS, new Set([path]))).toEqual([
+      {
+        kind: 'stale',
+        severity: 'error',
+        path,
+        message: `${path} is no longer generated.`,
+        fix: FIX,
+      },
+    ]);
   });
 
   it('skips unchanged files', () => {
-    expect(checkChanges([{ kind: 'unchanged', path: 'AGENTS.md', blockId: 'core' }], SAME_VERSIONS)).toEqual(
-      [],
-    );
+    expect(
+      checkChanges(
+        [{ kind: 'unchanged', path: 'AGENTS.md', blockId: 'core' }],
+        SAME_VERSIONS,
+        EMPTY_MANIFEST_FILES,
+      ),
+    ).toEqual([]);
   });
 
   it('reports rules-update when the running CLI is newer than the manifest', () => {
     expect(
-      checkChanges([{ kind: 'update', path: 'AGENTS.md', blockId: 'core' }], {
-        running: '0.1.1',
-        manifest: '0.1.0',
-      }),
+      checkChanges(
+        [{ kind: 'update', path: 'AGENTS.md', blockId: 'core' }],
+        { running: '0.1.1', manifest: '0.1.0' },
+        EMPTY_MANIFEST_FILES,
+      ),
     ).toEqual([
       {
         kind: 'rules-update',
@@ -244,10 +362,11 @@ describe('checkChanges', () => {
 
   it('reports rules-update when the running CLI is older than the manifest', () => {
     expect(
-      checkChanges([{ kind: 'update', path: '.cursor/rules/agentinit-zustand.mdc' }], {
-        running: '0.1.1',
-        manifest: '0.2.0',
-      }),
+      checkChanges(
+        [{ kind: 'update', path: '.cursor/rules/agentinit-zustand.mdc' }],
+        { running: '0.1.1', manifest: '0.2.0' },
+        EMPTY_MANIFEST_FILES,
+      ),
     ).toEqual([
       {
         kind: 'rules-update',
@@ -261,10 +380,11 @@ describe('checkChanges', () => {
 
   it('treats an invalid manifest cliVersion as a rules-update', () => {
     expect(
-      checkChanges([{ kind: 'update', path: 'ARCHITECTURE.md' }], {
-        running: '0.1.0',
-        manifest: 'not-a-version',
-      }),
+      checkChanges(
+        [{ kind: 'update', path: 'ARCHITECTURE.md' }],
+        { running: '0.1.0', manifest: 'not-a-version' },
+        EMPTY_MANIFEST_FILES,
+      ),
     ).toEqual([
       {
         kind: 'rules-update',
@@ -279,10 +399,11 @@ describe('checkChanges', () => {
 
   it('keeps edited as an error when cli versions differ', () => {
     expect(
-      checkChanges([{ kind: 'conflict-edited', path: '.cursor/rules/agentinit-zustand.mdc' }], {
-        running: '0.1.1',
-        manifest: '0.1.0',
-      }),
+      checkChanges(
+        [{ kind: 'conflict-edited', path: '.cursor/rules/agentinit-zustand.mdc' }],
+        { running: '0.1.1', manifest: '0.1.0' },
+        EMPTY_MANIFEST_FILES,
+      ),
     ).toEqual([
       {
         kind: 'edited',
@@ -290,6 +411,83 @@ describe('checkChanges', () => {
         path: '.cursor/rules/agentinit-zustand.mdc',
         message: '.cursor/rules/agentinit-zustand.mdc was edited by hand.',
         fix: EDITED_RULE_FIX,
+      },
+    ]);
+  });
+
+  it('warns with missing when an unrecorded path is planned under a different CLI version', () => {
+    const versions: DoctorCliVersions = { running: '0.2.0', manifest: '0.1.0' };
+    const path = '.claude/skills/agentinit-customize/SKILL.md';
+    expect(checkChanges([{ kind: 'create', path }], versions, EMPTY_MANIFEST_FILES)).toEqual([
+      {
+        kind: 'missing',
+        severity: 'warning',
+        path,
+        message: `${path} is new in agentinit 0.2.0 and hasn't been generated yet.`,
+        fix: 'npx @agentinit/cli@0.2.0 init',
+      },
+    ]);
+  });
+
+  it('errors with missing when the same unrecorded path is planned under matching CLI versions', () => {
+    const path = '.claude/skills/agentinit-customize/SKILL.md';
+    expect(checkChanges([{ kind: 'create', path }], SAME_VERSIONS, EMPTY_MANIFEST_FILES)).toEqual([
+      {
+        kind: 'missing',
+        severity: 'error',
+        path,
+        message: `${path} is missing.`,
+        fix: FIX,
+      },
+    ]);
+  });
+
+  it('errors with missing when a recorded file is deleted even if CLI versions differ', () => {
+    const path = '.cursor/rules/agentinit-zustand.mdc';
+    const versions: DoctorCliVersions = { running: '0.2.0', manifest: '0.1.0' };
+    expect(checkChanges([{ kind: 'create', path }], versions, new Set([path]))).toEqual([
+      {
+        kind: 'missing',
+        severity: 'error',
+        path,
+        message: `${path} is missing.`,
+        fix: FIX,
+      },
+    ]);
+  });
+
+  it('warns with missing for an unrecorded managed block under a different CLI version', () => {
+    // Production shape: classifyBlock emits conflict-unmanaged when the block
+    // is absent and the key was never in manifest.files.
+    const versions: DoctorCliVersions = { running: '0.2.0', manifest: '0.1.0' };
+    expect(
+      checkChanges(
+        [{ kind: 'conflict-unmanaged', path: 'AGENTS.md', blockId: 'core' }],
+        versions,
+        EMPTY_MANIFEST_FILES,
+      ),
+    ).toEqual([
+      {
+        kind: 'missing',
+        severity: 'warning',
+        path: 'AGENTS.md#core',
+        message:
+          'AGENTS.md managed block "core" is new in agentinit 0.2.0 and hasn\'t been generated yet.',
+        fix: 'npx @agentinit/cli@0.2.0 init',
+      },
+    ]);
+  });
+
+  it('tells the user to upgrade doctor when a missing path is expected under a newer CLI', () => {
+    const versions: DoctorCliVersions = { running: '0.1.0', manifest: '0.2.0' };
+    const path = '.claude/skills/agentinit-customize/SKILL.md';
+    expect(checkChanges([{ kind: 'create', path }], versions, EMPTY_MANIFEST_FILES)).toEqual([
+      {
+        kind: 'missing',
+        severity: 'warning',
+        path,
+        message: `${path} is expected under a newer agentinit (0.2.0).`,
+        fix: 'Run doctor with `@agentinit/cli@0.2.0` or newer.',
       },
     ]);
   });
@@ -459,6 +657,20 @@ describe('checkAlwaysOn', () => {
     ]);
   });
 
+  it('names the project-domain block when domainTokens are present', () => {
+    expect(
+      checkAlwaysOn([{ kind: 'always-on-tokens', tokens: 1600, limit: 1500, domainTokens: 200 }]),
+    ).toEqual([
+      {
+        kind: 'always-on-tokens',
+        severity: 'warning',
+        message:
+          'Always-on content is 1,600 tokens (including 200 in the project-domain block), over the 1,500 token budget.',
+        fix: 'Reduce always-on rules below 1,500 tokens.',
+      },
+    ]);
+  });
+
   it('stays quiet when the plan has no budget warning', () => {
     expect(checkAlwaysOn([])).toEqual([]);
   });
@@ -478,6 +690,55 @@ describe('checkLegacy', () => {
   });
 });
 
+describe('checkFragmentUpdates', () => {
+  it('stays quiet when versions match', () => {
+    expect(
+      checkFragmentUpdates({ zustand: '1.0.0', nextjs: '1.2.0' }, { zustand: '1.0.0', nextjs: '1.2.0' }),
+    ).toEqual([]);
+  });
+
+  it('reports a warning per bumped version with an update fix', () => {
+    expect(
+      checkFragmentUpdates({ zustand: '1.0.0', nextjs: '1.2.0' }, { zustand: '1.1.0', nextjs: '1.2.0' }),
+    ).toEqual([
+      {
+        kind: 'fragment-update',
+        severity: 'warning',
+        message: 'zustand 1.0.0 → 1.1.0',
+        fix: UPDATE_FIX,
+      },
+    ]);
+  });
+
+  it('ignores added and removed ids', () => {
+    expect(
+      checkFragmentUpdates({ zustand: '1.0.0' }, { nextjs: '1.2.0' }),
+    ).toEqual([]);
+  });
+
+  it('sorts multiple bumps by id', () => {
+    expect(
+      checkFragmentUpdates(
+        { zustand: '1.0.0', nextjs: '1.0.0' },
+        { zustand: '1.1.0', nextjs: '1.2.0' },
+      ),
+    ).toEqual([
+      {
+        kind: 'fragment-update',
+        severity: 'warning',
+        message: 'nextjs 1.0.0 → 1.2.0',
+        fix: UPDATE_FIX,
+      },
+      {
+        kind: 'fragment-update',
+        severity: 'warning',
+        message: 'zustand 1.0.0 → 1.1.0',
+        fix: UPDATE_FIX,
+      },
+    ]);
+  });
+});
+
 describe('doctorReport', () => {
   it('is ok when there are only warnings', () => {
     const issues = checkLegacy(['.cursorrules']);
@@ -488,13 +749,24 @@ describe('doctorReport', () => {
     const issues = [...checkLegacy(['.cursorrules']), notInitializedIssue()];
     expect(doctorReport(issues).ok).toBe(false);
   });
+
+  it('is not ok under strict when there are only warnings', () => {
+    const issues = checkLegacy(['.cursorrules']);
+    expect(doctorReport(issues, [], { strict: true })).toEqual({
+      ok: false,
+      issues,
+      notices: [],
+    });
+    expect(issues.every((next) => next.severity === 'warning')).toBe(true);
+  });
 });
 
 describe('doctorChecklist', () => {
-  it('lists six passing checks when there are no issues', () => {
+  it('lists seven passing checks when there are no issues', () => {
     expect(doctorChecklist([])).toEqual([
       { id: 'manifest', label: 'manifest', ok: true, issues: [] },
       { id: 'managed-files', label: 'managed files', ok: true, issues: [] },
+      { id: 'fragment-versions', label: 'fragment versions', ok: true, issues: [] },
       { id: 'detected-packages', label: 'detected packages', ok: true, issues: [] },
       { id: 'package-versions', label: 'package versions', ok: true, issues: [] },
       { id: 'token-budget', label: 'token budget', ok: true, issues: [] },
@@ -538,7 +810,17 @@ describe('doctorChecklist', () => {
       ok: false,
       issues: [missing],
     });
-    expect(checks.filter((check) => check.ok)).toHaveLength(5);
+    expect(checks.filter((check) => check.ok)).toHaveLength(6);
+  });
+
+  it('attaches fragment-update under fragment versions', () => {
+    const bumped = checkFragmentUpdates({ zustand: '1.0.0' }, { zustand: '1.1.0' });
+    const checks = doctorChecklist(bumped);
+    expect(checks.find((check) => check.id === 'fragment-versions')).toMatchObject({
+      ok: false,
+      issues: bumped,
+    });
+    expect(checks.find((check) => check.id === 'managed-files')).toMatchObject({ ok: true });
   });
 });
 
@@ -592,6 +874,7 @@ describe('formatDoctorReport', () => {
       warnings: [],
       legacyFiles: [],
       cliVersions: SAME_VERSIONS,
+      manifestFiles: EMPTY_MANIFEST_FILES,
     });
     expect(formatDoctorReport(issues)).toBe(`Missing
   AGENTS.md is missing.

@@ -33,11 +33,11 @@ Record the answers under **Notes** and in the PRD §6.6.
 - Reuse `computeChanges` / `applyChanges` through the core; don't add a second deletion path next to `applyRemoveAll`.
 
 ## Acceptance criteria
-- [ ] Decisions recorded under **Notes** and in the PRD.
-- [ ] `remove <id>` deletes that fragment's outputs in every target and records the opt-out.
-- [ ] `doctor` reports no `unselected` issue for a removed, still-detected fragment.
-- [ ] `remove --all` tests pass unchanged.
-- [ ] A `minor` changeset exists.
+- [x] Decisions recorded under **Notes** and in the PRD.
+- [x] `remove <id>` deletes that fragment's outputs in every target and records the opt-out.
+- [x] `doctor` reports no `unselected` issue for a removed, still-detected fragment.
+- [x] `remove --all` tests pass unchanged.
+- [x] A `minor` changeset exists.
 
 ## Verify
 ```bash
@@ -48,3 +48,5 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 `feat(remove): remove individual fragments by id`
 
 ## Notes
+- Owner (2026-12-03): all four recommended decisions — opt-out via drop from frameworks/libraries **and** add to `excluded`; edited outputs follow keep / `--force` backup-delete (sync core never prompts; interactive Keep/Delete remains on `remove --all`); dependents exit `1` unless removed together; reject language/architecture/workflow ids with hints. Recorded in PRD §6.6.
+- cac command form is `remove [...ids]` (and `add <...ids>`) so multiple ids bind as a true variadic; `[ids...]` only kept the first and failed `checkUnusedArgs`.

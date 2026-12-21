@@ -12,6 +12,34 @@ export type FragmentCategory = 'architecture' | 'language' | 'framework' | 'libr
 /** How a rule is activated; see the mapping in PRD §5.3. */
 export type FragmentScope = 'always' | 'glob' | 'auto' | 'manual';
 
+/** Dominant import style among cross-folder imports (T86). */
+export type ImportStyle = 'alias' | 'relative';
+
+/** Where most test files live (T86). Mixed or unknown is omitted. */
+export type TestLocation = 'colocated' | 'separate';
+
+/** Lint or format tool found by config file and/or package.json (T86). */
+export type LintFormatToolId = 'eslint' | 'biome' | 'prettier' | 'oxlint';
+
+export interface LintFormatTool {
+  readonly id: LintFormatToolId;
+  /** POSIX path relative to the project root (config file or `package.json`). */
+  readonly configPath: string;
+}
+
+/**
+ * Project conventions from static analysis (T86). Every field is optional so
+ * an unknown fact renders nothing. Re-detected every run; not stored in the
+ * manifest (doctor regenerates and reports drift as `outdated`).
+ */
+export interface ProjectConventions {
+  /** Alias patterns from `compilerOptions.paths`, sorted by pattern. */
+  readonly pathAliases?: readonly string[];
+  readonly testLocation?: TestLocation;
+  readonly lintFormatTools?: readonly LintFormatTool[];
+  readonly importStyle?: ImportStyle;
+}
+
 export interface ProjectProfile {
   root: string;
   mode: 'existing' | 'greenfield';
@@ -46,6 +74,11 @@ export interface ProjectProfile {
   architecture: { id: string; confidence: number };
   /** Existing folders under srcDir (depth ≤ 2), used for the descriptive ARCHITECTURE.md. */
   folders: string[];
+  /**
+   * Path aliases, test location, lint/format tools, and import style.
+   * Re-detected every run; not stored in the manifest.
+   */
+  conventions: ProjectConventions;
   agents: AgentTarget[];
   existingAgentFiles: string[];
   isMonorepo: boolean;

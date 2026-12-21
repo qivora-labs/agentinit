@@ -48,6 +48,8 @@ export interface SummaryExtras {
   readonly detectedIds?: readonly string[];
   /** Previous `selections.workflows`. *Customize* asks; *Use* keeps it. */
   readonly workflows?: boolean;
+  /** Previous `selections.copilotInline`. *Customize* asks when Copilot is selected. */
+  readonly copilotInline?: boolean;
 }
 
 interface ChosenFragments {
@@ -113,6 +115,7 @@ export async function confirmDetected(
 
   const askAgents = extras.agents === undefined;
   const workflowsInitial = extras.workflows ?? true;
+  const copilotInlineInitial = extras.copilotInline ?? false;
   const chosen = choice === 'customize'
     ? await customize(prompter, draft, registry, detectedInitial(draft), askAgents, workflowsInitial)
     : await acceptDetected(prompter, draft, registry);
@@ -134,7 +137,11 @@ export async function confirmDetected(
         })
       : [...previousExcluded];
   const workflows = choice === 'customize' ? (chosen.workflows ?? workflowsInitial) : workflowsInitial;
-  return { selection, agents, excluded, workflows };
+  const copilotInline =
+    choice === 'customize'
+      ? await resolveCustomizeCopilotInline(prompter, agents, copilotInlineInitial)
+      : copilotInlineInitial;
+  return { selection, agents, excluded, workflows, copilotInline };
 }
 
 /**
@@ -150,10 +157,12 @@ export async function changeExistingSetup(
     readonly agents?: readonly AgentTarget[];
     readonly excluded?: readonly string[];
     readonly workflows?: boolean;
+    readonly copilotInline?: boolean;
   },
 ): Promise<PromptedSetup> {
   const askAgents = extras?.agents === undefined;
   const workflowsInitial = extras?.workflows ?? current.workflows ?? true;
+  const copilotInlineInitial = extras?.copilotInline ?? current.copilotInline ?? false;
   const chosen = await customize(
     prompter,
     draft,
@@ -183,6 +192,7 @@ export async function changeExistingSetup(
       selected: [...selection.frameworks, ...selection.libraries],
     }),
     workflows: chosen.workflows ?? workflowsInitial,
+    copilotInline: await resolveCustomizeCopilotInline(prompter, agents, copilotInlineInitial),
   };
 }
 
@@ -325,6 +335,39 @@ async function askWorkflows(
   ];
   return prompter.select({
     message: withStep(step, total, 'Include workflows (slash commands)?'),
+    options,
+    initialValue: initial,
+  });
+}
+
+/**
+ * After agents are chosen: ask only when Copilot is selected; otherwise clear
+ * the flag so a deselected Copilot does not keep a stale inline preference.
+ */
+async function resolveCustomizeCopilotInline(
+  prompter: Prompter,
+  agents: readonly AgentTarget[],
+  initial: boolean,
+): Promise<boolean> {
+  if (!agents.includes('copilot')) return false;
+  return askCopilotInline(prompter, initial);
+}
+
+async function askCopilotInline(prompter: Prompter, initial: boolean): Promise<boolean> {
+  const options: readonly PromptOption<boolean>[] = [
+    {
+      value: false,
+      label: 'No',
+      hint: 'Keep a pointer to AGENTS.md',
+    },
+    {
+      value: true,
+      label: 'Yes',
+      hint: 'Inline core for surfaces that ignore AGENTS.md',
+    },
+  ];
+  return prompter.select({
+    message: 'Copy always-on rules into .github/copilot-instructions.md?',
     options,
     initialValue: initial,
   });

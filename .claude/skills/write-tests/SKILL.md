@@ -3,6 +3,8 @@ name: write-tests
 description: Cover a target's observable behavior with the active test library.
 argument-hint: <target>
 disable-model-invocation: true
+triggers:
+  - user
 ---
 
 ## Purpose

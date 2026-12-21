@@ -2,7 +2,13 @@ import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { detectProject } from '../src/detect/index.js';
-import { isOwnedBlockKey, isOwnedPath, isOwnedWorkflowPath, ownedRuleId } from '../src/owned-paths.js';
+import {
+  isOwnedBlockKey,
+  isOwnedPath,
+  isOwnedWorkflowPath,
+  isUserOwnedBlockId,
+  ownedRuleId,
+} from '../src/owned-paths.js';
 import { buildPlan } from '../src/plan/build-plan.js';
 import { loadRegistry } from '../src/registry/load.js';
 import { resolveSelection, type ResolvedSelection } from '../src/registry/resolve.js';
@@ -29,9 +35,12 @@ describe('isOwnedPath / isOwnedBlockKey', () => {
     '.cursor/skills/new-feature/SKILL.md',
     '.claude/skills/new-feature/SKILL.md',
     '.claude/skills/agentinit-forms/SKILL.md',
+    '.devin/skills/new-feature/SKILL.md',
     '.windsurf/workflows/refactor.md',
     '.github/prompts/write-tests.prompt.md',
     '.github/prompts/agentinit-forms.prompt.md',
+    '.github/skills/write-tests/SKILL.md',
+    '.github/skills/agentinit-forms/SKILL.md',
   ])('accepts owned whole-file path %s', (filePath) => {
     expect(isOwnedPath(filePath)).toBe(true);
   });
@@ -59,6 +68,12 @@ describe('isOwnedPath / isOwnedBlockKey', () => {
     expect(isOwnedBlockKey(filePath, blockId)).toBe(true);
   });
 
+  it('treats project-domain as user-owned, not agentinit-owned', () => {
+    expect(isUserOwnedBlockId('project-domain')).toBe(true);
+    expect(isUserOwnedBlockId('core')).toBe(false);
+    expect(isOwnedBlockKey('AGENTS.md', 'project-domain')).toBe(false);
+  });
+
   it('rejects a block key on a non-shared path', () => {
     expect(isOwnedBlockKey('.cursor/rules/agentinit-zustand.mdc', 'core')).toBe(false);
   });
@@ -76,8 +91,10 @@ describe('isOwnedPath / isOwnedBlockKey', () => {
     '.cursor/commands/new-feature.md',
     '.windsurf/workflows/refactor.md',
     '.github/prompts/write-tests.prompt.md',
+    '.github/skills/write-tests/SKILL.md',
     '.claude/skills/new-feature/SKILL.md',
     '.cursor/skills/new-feature/SKILL.md',
+    '.devin/skills/new-feature/SKILL.md',
   ])('classifies workflow path %s', (filePath) => {
     expect(isOwnedWorkflowPath(filePath)).toBe(true);
     expect(ownedRuleId(filePath)).toBeUndefined();
@@ -155,6 +172,7 @@ describe('every plan path is owned', () => {
         libraries: draft.libraries,
         architecture: draft.architecture,
         folders: draft.folders,
+        conventions: draft.conventions,
         existingAgentFiles: draft.existingAgentFiles,
         isMonorepo: draft.isMonorepo,
         agents: [...AGENTS],
