@@ -1,5 +1,23 @@
 # @agentinit/cli
 
+## 0.3.0
+
+### Minor Changes
+
+- 747fd24: Add `add <id...>`: update the saved selection and regenerate affected files (fuzzy suggestions for unknown ids; `--force` for out-of-range or missing packages).
+- eb76e53: Add the `/agentinit-customize` workflow so agents can interview about the business domain and write a user-owned `project-domain` block in `AGENTS.md`.
+- da68730: Add opt-in Copilot inline mode (`--copilot-inline`) that copies the always-on core into `.github/copilot-instructions.md` for surfaces that ignore `AGENTS.md`.
+- 58a446b: Copilot workflows move from `.github/prompts/<id>.prompt.md` to `.github/skills/<id>/SKILL.md`, and manual fragments to `.github/skills/agentinit-<id>/SKILL.md`, with `disable-model-invocation: true` so they run only when invoked. Copilot harness sessions do not load prompt files. The documented minimum for GitHub Copilot in VS Code rises from 1.104 to 1.109 (agent skills). Re-running `init` or `update` removes leftover `.github/prompts` files (hand-edited ones are backed up first). A 0.2.x CLI cannot read a manifest that records `.github/skills/` paths and asks to upgrade, so bump a pinned `doctor` in CI together with the project. BREAKING CHANGE: `--json` `severity` for `stale` can be `warning` for a leftover `.github/prompts/` file when CLI versions differ.
+- 7079001: Add a `fragment-update` doctor warning when selected fragment versions differ from the manifest, with fix `npx @agentinit/cli update`. BREAKING CHANGE: `doctor --json` issue kinds gained `fragment-update` (severity `warning`).
+- aae8f2e: Add `doctor --format github` for GitHub Actions annotations and `doctor --strict` so warnings fail CI.
+- 0b78c66: Warn (instead of error) when `doctor` finds a planned path that is new in a newer CLI and was never recorded in `manifest.files`, so unpinned CI stays green on upgrade. BREAKING CHANGE: `--json` `severity` for `missing` can be `warning` when CLI versions differ.
+- 738a13b: Treat the `project-domain` managed block in `AGENTS.md` as user-owned: never hashed, regenerated, or reported as edited by `doctor`.
+- b3d52cb: Add `remove <id...>`: drop fragments from the selection, record the opt-out in `excluded`, and regenerate (dependents block unless removed together).
+- 05cbfdd: Add a short Project conventions section to the always-on `AGENTS.md` core when path aliases, test location, lint/format tools, or import style are detected.
+- 35c64b8: Compile team fragments from `.agentinit/fragments` in `init`, `update`, `add`, `remove`, `list`, and `doctor` (`list --json` adds `source`; `doctor` adds `team-fragment-invalid`). BREAKING CHANGE: `doctor --json` issue kinds gained `team-fragment-invalid` (severity `error`).
+- 263a138: Add `update`: non-interactive re-sync from the manifest that lists fragment version changes (`fragmentChanges` in `--json`).
+- 1a6753b: Windsurf workflows move from `.windsurf/workflows/<id>.md` to `.devin/skills/<id>/SKILL.md`, with `disable-model-invocation: true` and `triggers: [user]` so they run only when invoked. When Claude Code is also selected, Windsurf skips its own skill files and uses `.claude/skills/` instead, so each workflow appears once in Devin Local. Claude skills also set `triggers: [user]` so Devin Local does not auto-invoke them. The documented Windsurf (Devin Desktop) minimum rises from 1.12.25 to 3.9.19 (Devin Local skills; Cascade workflows no longer load). Re-running `init` or `update` removes leftover `.windsurf/workflows` files (hand-edited ones are backed up first). A 0.2.x CLI cannot read a manifest that records `.devin/skills/` paths and asks to upgrade, so bump a pinned `doctor` in CI together with the project. BREAKING CHANGE: `--json` `severity` for `stale` can be `warning` for a leftover `.windsurf/workflows/` file when CLI versions differ.
+
 ## 0.2.0
 
 ### Minor Changes
