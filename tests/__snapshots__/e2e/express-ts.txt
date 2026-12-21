@@ -3,7 +3,7 @@ backups/
 
 ===== .agentinit/manifest.json
 {
-  "cliVersion": "0.2.0",
+  "cliVersion": "0.3.0",
   "mode": "existing",
   "selections": {
     "language": "typescript-strict",
