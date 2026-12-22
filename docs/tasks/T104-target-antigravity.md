@@ -60,7 +60,7 @@ Record the answers under **Notes** and in the PRD.
 - [x] Decisions recorded under **Notes** and in the PRD.
 - [x] `init --agents antigravity --yes` writes `.agents/rules/agentinit-<id>.md` files with valid frontmatter; `doctor` is clean.
 - [x] Existing projects without Antigravity files produce byte-identical output.
-- [x] The hand-check results are recorded.
+- [x] The hand-check results are recorded. Waived by the owner on 2026-12-23 (see **Notes**).
 - [x] A `minor` changeset exists.
 
 ## Verify
@@ -79,11 +79,11 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 1. Id `antigravity`, label "Antigravity".
 2. Preselected only when `.agents/rules/`, `.agents/workflows/`, or a legacy `.agent/` folder exists. `.agents/skills/` alone is not a signal. With no agent files the default stays Cursor, Claude Code, Windsurf, and Copilot (`DEFAULT_AGENTS` in `src/context.ts`), so `--yes` never adds Antigravity on its own.
-3. Globs are written as fragments declare them (repository-root relative, like Windsurf), pending the hand-check.
+3. Globs are written as fragments declare them (repository-root relative, like Windsurf). The hand-check was waived (2026-12-23).
 4. Manual fragments are left to T105 as `agentinit-<id>` skills; this task writes only `glob` and `auto` fragments.
 5. A generated rule file of 24,000 UTF-8 bytes or more is a plan error.
 
-**Hand-check (open).** The owner will run it in the Antigravity App or IDE and record the version: (1) with the repository root open, a `src/**/*.ts` glob rule loads when editing `src/x.ts`; (2) a `model_decision` rule is offered for a matching task. If (1) shows another anchor, stop and ask before changing the glob form (Decision 3). Record the result here and in `docs/compatibility.md` (Antigravity section, "Hand-check (pending)"). The task stays `todo` in the index until then.
+**Hand-check (waived).** The owner waived the manual check in the App or IDE (2026-12-23) and closed the task. Glob anchoring and `model_decision` activation are unverified in Antigravity; globs stay repository-root relative as the docs suggest. `docs/compatibility.md` (Antigravity, "Not hand-checked") says so.
 
 **Implementation notes**
 

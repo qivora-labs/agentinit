@@ -72,9 +72,9 @@ Surfaces: the desktop App, IDE extensions, the `agy` CLI, Mobile, and Web. All o
 - **Shared skill folder.** Cursor, Devin Local, and GitHub Copilot CLI and cloud agent also read `.agents/skills/`. When Antigravity is selected, the Cursor and Windsurf adapters write no workflow skills of their own. Claude Code reads only `.claude/skills/` and VS Code Copilot only `.github/skills/`, so those stay, and some duplicate listings remain:
   - Claude Code + Antigravity: Cursor and Devin Local may list each workflow twice (`.claude/skills/` and `.agents/skills/`).
   - Copilot + Antigravity: Copilot CLI and cloud agent may list each workflow twice (`.github/skills/` and `.agents/skills/`), or three times when Claude Code is also selected.
+  - Cursor or Windsurf + Antigravity: each manual fragment appears twice, as the agent's own `@`-mention rule and as the `/agentinit-<id>` skill in `.agents/skills/`.
 - **Size limit.** A generated rule file of 24,000 UTF-8 bytes or more is a plan error, because Antigravity truncates without warning.
-- **Hand-check (pending).** Not yet run in the App or IDE: (1) with the repository root open, a `src/**/*.ts` glob rule loads when editing `src/x.ts`; (2) a `model_decision` rule is offered for a matching task. Record the App/IDE version and results here when done.
-- **Skills hand-check (pending).** Not yet run: `/new-feature` runs in the App and in the `agy` CLI; a manual `/agentinit-<id>` skill runs; over three ordinary tasks, note whether the model started a workflow skill without being asked. Record the App and CLI versions and results here when done.
+- **Not hand-checked.** The owner waived the manual checks in the App, IDE, and `agy` CLI (2026-12-23). Glob anchoring, `model_decision` activation, `/new-feature` and `/agentinit-<id>` in the App and CLI, and how often the model starts a skill unprompted are unverified; the behavior above follows the docs only.
 
 ## Other agents that read root `AGENTS.md`
 

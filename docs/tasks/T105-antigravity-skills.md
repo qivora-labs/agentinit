@@ -29,7 +29,7 @@ Record the answers under **Notes** and in the PRD (§5.2–5.4).
 ## Scope
 
 1. `src/targets/antigravity.ts`: workflow skills at `.agents/skills/<id>/SKILL.md` and manual skills at `.agents/skills/agentinit-<id>/SKILL.md`.
-2. `src/targets/windsurf.ts`: the duplicate rule from Decision 1.
+2. `src/targets/windsurf.ts` and `src/targets/cursor.ts`: the duplicate rule from Decision 1 (Cursor added when the owner extended it; see **Notes**).
 3. `src/owned-paths.ts`: both skill paths.
 4. `src/ui/next-steps.ts`: add `antigravity` to `WORKFLOW_AGENTS`, so an Antigravity-only project gets the "Try a workflow" next step.
 5. `--no-workflows` removes the workflow skills through the stale-file path. A Windsurf project that gains Antigravity loses its `.devin/skills/` files the same way.
@@ -48,7 +48,7 @@ Record the answers under **Notes** and in the PRD (§5.2–5.4).
 - [x] Decisions recorded under **Notes** and in the PRD.
 - [x] Antigravity output includes workflow and manual skills; `doctor` is clean.
 - [x] No agent selection produces two agentinit copies of the same workflow that one agent documents reading, except the documented Copilot case. The owner widened the exceptions on 2026-12-22 to include Claude Code + Antigravity (see **Notes**).
-- [x] The hand-check results are recorded.
+- [x] The hand-check results are recorded. Waived by the owner on 2026-12-23 (see **Notes**).
 - [x] A `minor` changeset exists.
 
 ## Verify
@@ -63,7 +63,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 ## Notes
 
-**Dependency.** T104's code is merged into `release/0.4` (PR #123). Its index row stays `todo` only for its open hand-check; the owner chose to proceed (2026-12-22).
+**Dependency.** T104's code is merged into `release/0.4` (PR #123). The owner chose to proceed before its hand-check (2026-12-22), then waived that check (2026-12-23).
 
 **Decisions (owner, 2026-12-22)**. All recommendations were accepted, and Decision 1 was extended after a docs check. Recorded in PRD §5.2–5.4 and §13.
 
@@ -71,7 +71,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 2. **Frontmatter.** `name`, `description`, optional `argument-hint`, `disable-model-invocation: true`, and `triggers: [user]`. Workflow descriptions start with "Run only when the user asks." Manual skill descriptions are unchanged.
 3. **Manual fragments.** Skills `agentinit-<id>` with `name: agentinit-<id>` (the folder name; Cursor requires `name` to match it). A workflow id `agentinit-<id>` together with a manual fragment `<id>` is a plan error, as for Copilot.
 
-**Hand-check (open).** I can't run the Antigravity App or CLI from here, so the owner will run it and record the versions: `/new-feature` runs in the App and the `agy` CLI; a manual `/agentinit-<id>` skill runs; and over three ordinary tasks, note whether the model starts a workflow skill without being asked. Record the results here and in `docs/compatibility.md` (Antigravity, "Skills hand-check (pending)"). The task stays `todo` in the index until then.
+**Hand-check (waived).** The owner waived the manual check in the App and `agy` CLI (2026-12-23) and closed the task. `/new-feature`, manual `/agentinit-<id>` skills, and unprompted skill starts are unverified in Antigravity; `docs/compatibility.md` (Antigravity, "Not hand-checked") says so.
 
 **Implementation notes**
 
