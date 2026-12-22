@@ -79,3 +79,4 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 - Doctor needed no code change: `missing`, `edited`, and `stale` come from the owned rule form `.agents/rules/agentinit-*.md` in `src/owned-paths.ts`.
 - Next steps hide "Try a workflow" when no selected agent writes workflow files (Antigravity alone, until T105).
 - The agent picker now lists Antigravity, unchecked by default; the four picker screen snapshots gained that one line. No generated-file snapshot changed.
+- Clack draws hints only on checked or focused rows, so the unchecked Antigravity row shows `(.agents/)` only once the cursor reaches it. Moving folders into labels was tried and rejected: the submitted answer line repeats labels, so every folder would be listed there and the line wraps. PRD §3.2 step 5 states the behavior.
