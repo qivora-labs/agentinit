@@ -2,7 +2,7 @@
 
 Manual check from PRD §8.3 / §11. Before each minor release, run the five fixed tasks in [tasks.md](./tasks.md) in **two agents**, **with** and **without** generated rules, on an extended fixture. From **0.2** on, the gate includes a **JavaScript** cell in addition to TypeScript. Ship only if rules reduce violations in **at least 4 of 5** tasks **per language cell**.
 
-An agent can prepare these materials and run the matrix. **A human reviews the results and signs go/no-go.** Automation is out of scope until v0.5+.
+An agent can prepare these materials and run the matrix. **A human reviews the results and signs go/no-go.** Automation is not planned (owner, 2026-12-21).
 
 ## Agents
 
