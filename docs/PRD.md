@@ -787,10 +787,26 @@ Item-level tasks are T77–T95 in [`docs/tasks/README.md`](tasks/README.md); wor
 - [x] Windsurf and Copilot workflows ship as skills (`.devin/skills/`, `.github/skills/`); leftover Cascade workflows and Local-only prompt files are cleaned up on re-run (T94, T95).
 
 ### v0.4 — Breadth
-- Full monorepo support (per-package globs or nested `AGENTS.md`), with a `{{pkg}}` placeholder.
-- More frameworks (Angular, Vue/Nuxt, NestJS, Expo / React Native, and a `node-library` fragment for CLIs and libraries) and libraries (Redux Toolkit, Prisma, Drizzle, Tailwind v3).
-- Gemini CLI target (`GEMINI.md` or `.gemini/settings.json` → `AGENTS.md`).
-- Optional, opt-in folder scaffolding.
+Item-level tasks are T96–T123 in [`docs/tasks/README.md`](tasks/README.md); work lands on a `release/0.4` branch that merges to `main` once for `0.4.0`. Scope and decisions by the owner on 2026-12-22:
+- [ ] **Monorepo support** — nested core + root rules. At a monorepo root, agentinit discovers the workspace packages and detects each one. The root `AGENTS.md` holds repository-wide content and a Packages table, and each package gets its own `AGENTS.md`. Each package also gets a `CLAUDE.md` that imports it (Claude Code skips nested `AGENTS.md` when a root `CLAUDE.md` exists). Scoped rules and workflows are written once at the root, with globs prefixed by the package path (`{{pkg}}`). One manifest at the root records each package's selections. Running inside a single package keeps working.
+- [ ] **Coverage** — libraries: Jest, Tailwind CSS v3, Zod, Vite, Prisma, Drizzle, Redux Toolkit, tRPC. Frameworks: NestJS, Hono, Vue.js (with Vite), Angular, Svelte and SvelteKit, Astro. Component-file frameworks (`.vue`, `.svelte`, `.astro`, Angular templates) get registry and detection support first. Version ranges follow §9.
+- [ ] **Antigravity target** (the only new agent in 0.4; covers the Antigravity App, IDE extensions, and CLI):
+  - No entry file: Antigravity reads the root `AGENTS.md` natively.
+  - Scoped rules are native rule files in `.agents/rules/agentinit-<id>.md` with `trigger: glob` / `globs` or `trigger: model_decision` / `description` (the same format as Windsurf).
+  - Workflows and manual fragments are skills in `.agents/skills/`. Antigravity has no user-only option for skills, so it may start one on its own.
+  - Antigravity is preselected only when Antigravity files (`.agents/rules/`, `.agents/workflows/`, or a legacy `.agent/` folder) exist.
+- [ ] Unpinned CI keeps passing on upgrade: new coverage and new outputs are **warnings** while CLI versions differ (§6.5).
+
+Not in 0.4: other targets (Zed, Cline / Roo, Kiro, Junie), Nuxt, Expo / React Native, React Router v7, and opt-in folder scaffolding (backlog).
+
+**Agent behavior behind the monorepo design** (vendor docs, checked 2026-12-21; re-verified per task):
+- Nested `AGENTS.md`:
+  - Cursor, Devin Local / Windsurf, Copilot cloud agent, and Copilot CLI load it when working in that folder.
+  - VS Code's Local harness reads it only with the experimental `chat.useNestedAgentsMdFiles` setting.
+  - Claude Code reads `AGENTS.md` only when there is no `CLAUDE.md`. A nested `CLAUDE.md` loads on demand, and its imports resolve relative to that file.
+- Globs in root-level rule files are relative to the repository root in Claude Code (`paths`) and VS Code Copilot (`applyTo`). The Cursor and GitHub Copilot examples imply the same base; Devin / Windsurf does not document one.
+- Nested rule and skill folders are documented for only some agents, so they are not used.
+- Antigravity (checked 2026-12-22) replaced Gemini CLI for free and Google AI Pro / Ultra users on 2026-06-18. It reads `AGENTS.md` and `.agents/` in the workspace folder and each parent up to the repository root, but not in subfolders, so a package's `AGENTS.md` loads only when that package is the open workspace. Rule files without valid `trigger` frontmatter are silently dropped, and files over 24,000 bytes are truncated.
 
 ### v0.5+ — Frameworks beyond JavaScript and TypeScript
 - Frameworks in Python (`pyproject.toml`), PHP (`composer.json`), Java (`pom.xml`, `build.gradle`), Go (`go.mod`), and Dart (`pubspec.yaml`, Flutter). Support is per framework, not per language: each is a framework fragment, added one at a time and ordered by demand. A language fragment is optional for these projects, and a project with no supported framework exits `1` with a link to request one.
