@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AGENT_TARGETS } from '../../src/context.js';
+import { AGENT_TARGETS, DEFAULT_AGENTS } from '../../src/context.js';
 import { CANCELLED } from '../../src/exit-codes.js';
 import { AgentInitError } from '../../src/errors.js';
 import { loadRegistry, type Registry } from '../../src/registry/load.js';
@@ -91,7 +91,7 @@ describe('runGreenfieldWizard', () => {
     expect(choicePrompt(multis[0]).message).toBe(
       '5/5 Which agents should we generate rules for?\nAGENTS.md is always written.',
     );
-    expect(choicePrompt(multis[0]).initialValues).toEqual([...AGENT_TARGETS]);
+    expect(choicePrompt(multis[0]).initialValues).toEqual([...DEFAULT_AGENTS]);
   });
 
   it('maps Other project to no frameworks and only agnostic libraries', async () => {

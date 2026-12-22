@@ -2,6 +2,7 @@ import { compareText } from '../compare-text.js';
 import { AgentInitError } from '../errors.js';
 import type { ResolvedSelection } from '../registry/resolve.js';
 import { agentsMdAdapter } from '../targets/agents-md.js';
+import { antigravityAdapter } from '../targets/antigravity.js';
 import { architectureMdAdapter } from '../targets/architecture-md.js';
 import { claudeAdapter } from '../targets/claude.js';
 import { copilotAdapter } from '../targets/copilot.js';
@@ -14,7 +15,13 @@ import { NO_OMIT_H1, type Plan, type PlanWarning, type TargetAdapter } from './t
 
 const SHARED_ADAPTERS: readonly TargetAdapter[] = [agentsMdAdapter, architectureMdAdapter];
 
-const AGENT_ORDER = ['cursor', 'claude', 'windsurf', 'copilot'] as const satisfies readonly AgentTarget[];
+const AGENT_ORDER = [
+  'cursor',
+  'claude',
+  'windsurf',
+  'copilot',
+  'antigravity',
+] as const satisfies readonly AgentTarget[];
 
 /**
  * A missing or `undefined` entry adds no files, so shared outputs stay free
@@ -26,6 +33,7 @@ export const agentAdapters: Partial<Record<AgentTarget, TargetAdapter | undefine
   claude: claudeAdapter,
   windsurf: windsurfAdapter,
   copilot: copilotAdapter,
+  antigravity: antigravityAdapter,
 };
 
 export interface BuildPlanOptions {

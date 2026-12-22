@@ -147,6 +147,14 @@ describe('readManifest', () => {
     expect(serializeManifest(read)).toBe(serialized);
   });
 
+  it('round-trips a manifest that selects Antigravity', async () => {
+    const root = await tempDir();
+    const base = sampleManifest();
+    const manifest: Manifest = { ...base, selections: { ...base.selections, agents: ['cursor', 'antigravity'] } };
+    await writeManifest(root, serializeManifest(manifest));
+    expect(await readManifest(root, RUNNING)).toEqual(manifest);
+  });
+
   it('returns null when the manifest is missing', async () => {
     const root = await tempDir();
     expect(await readManifest(root, RUNNING)).toBeNull();

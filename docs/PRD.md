@@ -50,7 +50,7 @@ A fast CLI that acts as **ESLint + Prettier for AI coding agent rules**: it gene
 
 ### 1.7 Terminology
 - **Fragment:** one Markdown rule or workflow file in `registry/`, with YAML frontmatter.
-- **Target:** an agent output adapter (Cursor, Claude Code, Windsurf, Copilot). `AGENTS.md` is always written and is not a selectable target.
+- **Target:** an agent output adapter (Cursor, Claude Code, Windsurf, Copilot, Antigravity). `AGENTS.md` is always written and is not a selectable target.
 - **Profile:** the detected (or wizard-provided) description of a project.
 - **Managed block:** a marked section inside a shared file that AgentInit owns.
 - **Manifest:** `.agentinit/manifest.json`, the record of selections and generated content.
@@ -61,7 +61,7 @@ A fast CLI that acts as **ESLint + Prettier for AI coding agent rules**: it gene
 
 | Pillar | Name | Description | Output Artifact(s) |
 | :--- | :--- | :--- | :--- |
-| **1** | **Scoped Micro-Rules Engine** | Compiles modular rules so agents only load relevant context. Always-on content is written once. | `AGENTS.md`, `.cursor/rules/*.mdc`, `.claude/rules/*.md`, `.windsurf/rules/*.md`, `.github/instructions/*.instructions.md` |
+| **1** | **Scoped Micro-Rules Engine** | Compiles modular rules so agents only load relevant context. Always-on content is written once. | `AGENTS.md`, `.cursor/rules/*.mdc`, `.claude/rules/*.md`, `.windsurf/rules/*.md`, `.github/instructions/*.instructions.md`, `.agents/rules/*.md` |
 | **2** | **Pre-Built Workflows** | Generates structured slash commands (§5.5) so developers can trigger senior-level workflows without writing prompts. | `.cursor/skills/*/SKILL.md`, `.claude/skills/*/SKILL.md`, `.devin/skills/*/SKILL.md`, `.github/skills/*/SKILL.md` |
 | **3** | **Architecture Map** | Describes the project's **current** layout, what belongs where, and allowed dependency directions. Target conventions apply to new code only. No folders are created or moved. | `ARCHITECTURE.md` |
 | **4** | **Composable Fragment Registry** | Atomic, version-aware Markdown fragments with validated frontmatter and cited sources, bundled in the npm package and contributed via PRs. | Internal `registry/**/*.md` |
@@ -114,7 +114,7 @@ npx @agentinit/cli update
 | :--- | :--- |
 | `--yes`, `-y` | Never prompt; use the defaults in §3.5. Required when stdin is not a TTY (except `update`, which never prompts). |
 | `--dry-run` | Print the planned file tree and diffs for files that already exist; write nothing. New files are listed, not diffed. |
-| `--agents <list>` | Comma-separated subset of `cursor,claude,windsurf,copilot`. `AGENTS.md` is always written. |
+| `--agents <list>` | Comma-separated subset of `cursor,claude,windsurf,copilot,antigravity`. `AGENTS.md` is always written. |
 | `--cwd <path>` | Run against another directory. |
 | `--force` | Replace unmanaged and edited files after backing them up (§6.4). |
 | `--json` | Machine-readable output (for `init`, `list`, `doctor`, `remove`, `update`, `add`, and `--dry-run`). |
@@ -152,7 +152,7 @@ Triggered when the directory contains no `package.json` and nothing other than i
    - *Forms & Validation:* React Hook Form + Zod
    - *Testing:* Vitest, Playwright
 4. **Architecture:** `Feature-Based` (`src/features/<domain>`) — *recommended* · `Layered / Clean` · `Atomic Design` · `Flat / Minimal` · `Modular / By Concern`
-5. **Target Agents** (multi-select, all pre-selected): Cursor · Claude Code · Windsurf · GitHub Copilot. Each option's hint names the folder it writes.
+5. **Target Agents** (multi-select): Cursor · Claude Code · Windsurf · GitHub Copilot · Antigravity. The first four are pre-selected; Antigravity is not, because a greenfield folder has no Antigravity files (§3.5). Each option's hint names the folder it writes.
 6. **Review & Write:** before anything is written, a review card shows the file count per agent, the shared files, the always-on token estimate against its budget, and how many existing files will need a decision (§6.3). Options: *Write files* (default) · *Preview changes* (prints the dry-run output, then returns to the card) · *Change setup* (runs steps 1–5 again with the current answers preselected). Then it writes rules + `ARCHITECTURE.md`. The project-commands section of `AGENTS.md` is omitted because no `package.json` exists yet.
 7. **Next step hint:** prints the matching generator command (e.g., `pnpm create next-app@latest`) and recommends re-running `npx @agentinit/cli` after scaffolding (§3.4). For "Other project", it only recommends re-running after creating `package.json`. The generator command is highlighted as a command, not printed as a plain status line.
 
@@ -177,7 +177,7 @@ Triggered when `package.json` exists in the target directory.
    - **Compiler config:** prefers `tsconfig.json` when present (JSONC, `extends`, `strict`, `allowJs`, `checkJs`, `paths`); otherwise reads `jsconfig.json` for `paths` and `checkJs`. Records `allowJs`, `checkJs`, and module system from `package.json` `"type"` (`"module"` → esm, `"commonjs"` → cjs, otherwise unset) on the profile every run; these facts are not stored in the manifest. The plan layer states the module system in JavaScript language rules (`{{moduleSystem}}`): bundler frameworks (`nextjs-app-router`, `nextjs-app-router-15`, `nextjs-pages-router`, `react-vite`, `react-vite-18`) count as ES modules; otherwise `"type": "module"` → ES modules and everything else on an existing project → CommonJS (Node's default when `"type"` is absent). Greenfield without a bundler drops the line.
    - **Layout:** `src/` vs. root (`.ts` / `.tsx` / `.js` / `.jsx` / `.mjs` / `.cjs`; declaration files do not count); Next.js `app/` and/or `pages/` (both fragments are selected when both exist); architecture inference with a confidence score.
    - **Project conventions:** path aliases, test location, lint and format tools, and import style from static analysis (see **Project conventions** below). Re-detected every run; not stored in the manifest.
-   - **Existing agent files:** `AGENTS.md`, `CLAUDE.md`, `.cursor/`, `.cursorrules`, `.claude/`, `.windsurfrules`, `.windsurf/`, `.devin/`, `.github/copilot-instructions.md`, `.github/instructions/`. `.devin/` is Windsurf's directory in Devin Desktop and preselects `windsurf`, the same as `.windsurf/` and `.windsurfrules`. Scoped rules stay in `.windsurf/rules/`; workflows are skills under `.devin/skills/` (§5.2).
+   - **Existing agent files:** `AGENTS.md`, `CLAUDE.md`, `.cursor/`, `.cursorrules`, `.claude/`, `.windsurfrules`, `.windsurf/`, `.devin/`, `.github/copilot-instructions.md`, `.github/instructions/`, `.agents/rules/`, `.agents/workflows/`, `.agent/`. `.devin/` is Windsurf's directory in Devin Desktop and preselects `windsurf`, the same as `.windsurf/` and `.windsurfrules`. Scoped rules stay in `.windsurf/rules/`; workflows are skills under `.devin/skills/` (§5.2). `.agents/rules/`, `.agents/workflows/`, and the legacy `.agent/` preselect `antigravity`; `.agents/skills/` alone does not, because other agents read it too.
    - **Subdirectory:** if run below the git root, notes it and offers to use the git root instead.
 
 **Project conventions** (v0.3; detected without an LLM):
@@ -192,7 +192,7 @@ Triggered when `package.json` exists in the target directory.
 4. **Summary Confirmation:** a formatted box showing the detected stack, package manager, layout, and architecture. Labels are aligned in one column and values in another. Each framework or library shows the version of the package it was detected from; other package versions are not listed. Architecture confidence is shown in words (*likely* at ≥ 0.7); the number is shown only below 0.7, next to the question it triggers.
    - *"Use this configuration, or customize?"*
    - Low-confidence architecture (< 0.7) prompts instead of guessing.
-5. **Agent Selection:** multi-select, pre-selecting agents whose config already exists (all four if none).
+5. **Agent Selection:** multi-select, pre-selecting agents whose config already exists (Cursor, Claude Code, Windsurf, and Copilot if none; Antigravity only when its files exist).
 6. **Review:** the same review card as §3.2 step 6. *Change setup* goes to the customize prompts, then agent selection.
 7. **Conflict Resolution:** per existing unmanaged file (§6.3).
 8. **Write & Report:** writes files, then prints the report (grouped by agent on a TTY, §3.1), the always-on token estimate against its budget, and next steps: review the changes with `git diff`, try a workflow such as `/new-feature`, and run `npx @agentinit/cli doctor` to check for drift. Next steps for an existing project are TTY-only chrome.
@@ -224,7 +224,7 @@ Every prompt has a defined non-interactive answer:
 | Below the git root | Stay in the current directory |
 | Use detected configuration | Yes |
 | Low-confidence architecture | `flat` (makes the fewest structural claims), with a notice |
-| Agent selection | Agents whose config already exists; all four if none |
+| Agent selection | Agents whose config already exists; Cursor, Claude Code, Windsurf, and Copilot if none (Antigravity only when its files exist or `--agents` names it) |
 | Include workflows (slash commands)? | Saved `selections.workflows`, or `true` when unset; `--no-workflows` forces `false` |
 | Review before writing | Skipped; files are written directly |
 | Already up to date: Done or Change setup | Done |
@@ -294,6 +294,8 @@ JavaScript and TypeScript libraries, CLIs, scripts, and projects using a framewo
 │   │   ├── claude.ts
 │   │   ├── windsurf.ts
 │   │   ├── copilot.ts
+│   │   ├── antigravity.ts
+│   │   ├── frontmatter.ts       # YAML frontmatter helpers shared by adapters
 │   │   └── architecture-md.ts
 │   ├── io/
 │   │   ├── manifest.ts              # .agentinit/manifest.json + hashes
@@ -337,7 +339,7 @@ The bundled registry is resolved at runtime by locating the package root (the ne
 
 ### 4.3 Core Types (`src/types.ts`)
 ```typescript
-export type AgentTarget = 'cursor' | 'claude' | 'windsurf' | 'copilot';
+export type AgentTarget = 'cursor' | 'claude' | 'windsurf' | 'copilot' | 'antigravity';
 
 export type Language = 'typescript-strict' | 'typescript' | 'javascript' | 'javascript-jsdoc';
 
@@ -523,6 +525,7 @@ export default function Page() { /* useEffect(() => fetch('/api/posts')) */ }
 - The always-on core in `AGENTS.md` should stay ≤ **~1,500 tokens**; the CLI reports the estimate and warns above it.
 - Token estimate = `ceil(characters / 4)`; it's a guide, not an exact count.
 - Windsurf rule files must stay below **12,000 characters** (enforced by the compiler).
+- Antigravity rule files must stay below **24,000 bytes** (UTF-8; enforced by the compiler). Antigravity truncates larger files without warning.
 
 ---
 
@@ -550,6 +553,7 @@ Most agents read `AGENTS.md` **and** their own files. To avoid loading the same 
 | **Claude Code** | `CLAUDE.md` → `@AGENTS.md` | `.claude/rules/agentinit-<id>.md` | `.claude/skills/<id>/SKILL.md` |
 | **Windsurf** | reads `AGENTS.md` | `.windsurf/rules/agentinit-<id>.md` | `.devin/skills/<id>/SKILL.md` (omitted when Claude Code is also selected) |
 | **GitHub Copilot** | `.github/copilot-instructions.md` → `AGENTS.md` (or inlined core when `copilotInline`) | `.github/instructions/agentinit-<id>.instructions.md` | `.github/skills/<id>/SKILL.md` |
+| **Antigravity** | reads `AGENTS.md` | `.agents/rules/agentinit-<id>.md` | — (skills in `.agents/skills/` from T105) |
 | **Architecture** | `ARCHITECTURE.md` (linked from `AGENTS.md`) | — | — |
 
 - **Rule files** use the `agentinit-` prefix and are fully managed.
@@ -557,18 +561,18 @@ Most agents read `AGENTS.md` **and** their own files. To avoid loading the same 
 
 ### 5.3 Scope Mapping per Agent
 
-| Scope | Cursor | Claude Code | Windsurf | Copilot |
-| :--- | :--- | :--- | :--- | :--- |
-| `always` | `AGENTS.md` | `AGENTS.md` (via `@AGENTS.md`) | `AGENTS.md` | `AGENTS.md` (via pointer, or inlined when `copilotInline`) |
-| `glob` | `.mdc` with `globs` | rule with `paths` | `trigger: glob` | `applyTo` and `description` |
-| `auto` | `.mdc` with `description`, no `globs` (agent decides) | rule with `paths` (glob fallback) | `trigger: model_decision` | `applyTo` and `description` |
-| `manual` | `.mdc` with no `globs` or `description` (`@`-mention) | skill with `disable-model-invocation: true` and `triggers: [user]` (`/id`) | `trigger: manual` (`@`-mention) | skill `agentinit-<id>` with `disable-model-invocation: true` (`/agentinit-<id>`) |
+| Scope | Cursor | Claude Code | Windsurf | Copilot | Antigravity |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `always` | `AGENTS.md` | `AGENTS.md` (via `@AGENTS.md`) | `AGENTS.md` | `AGENTS.md` (via pointer, or inlined when `copilotInline`) | `AGENTS.md` |
+| `glob` | `.mdc` with `globs` | rule with `paths` | `trigger: glob` | `applyTo` and `description` | `trigger: glob` |
+| `auto` | `.mdc` with `description`, no `globs` (agent decides) | rule with `paths` (glob fallback) | `trigger: model_decision` | `applyTo` and `description` | `trigger: model_decision` |
+| `manual` | `.mdc` with no `globs` or `description` (`@`-mention) | skill with `disable-model-invocation: true` and `triggers: [user]` (`/id`) | `trigger: manual` (`@`-mention) | skill `agentinit-<id>` with `disable-model-invocation: true` (`/agentinit-<id>`) | none yet (skill `agentinit-<id>` from T105) |
 
 `auto` exists because glob-scoped rules load only when the agent reads a matching file, so they can miss the moment a new file of that kind is created. Description-based activation covers that case where an agent supports it.
 
 ### 5.4 Per-Target Formats
 
-Examples below show TypeScript without `allowJs`. A JavaScript profile rewrites those extensions to `.js` / `.jsx`; TypeScript with `allowJs` inserts the JavaScript siblings after each TypeScript pattern (§4.4). Cursor, Windsurf, and Copilot join patterns with commas, so expansion must not introduce braces or commas inside one pattern. Windsurf rule files must stay below 12,000 characters after expansion.
+Examples below show TypeScript without `allowJs`. A JavaScript profile rewrites those extensions to `.js` / `.jsx`; TypeScript with `allowJs` inserts the JavaScript siblings after each TypeScript pattern (§4.4). Cursor, Windsurf, and Copilot join patterns with commas, so expansion must not introduce braces or commas inside one pattern. Windsurf rule files must stay below 12,000 characters after expansion, and Antigravity rule files below 24,000 bytes.
 
 **Cursor** — `globs` is serialized as a comma-separated string:
 ```markdown
@@ -598,6 +602,15 @@ globs: src/app/**/*.ts,src/app/**/*.tsx
 ---
 ```
 Workflows are skills (`.devin/skills/new-feature/SKILL.md`, invoked as `/new-feature`) with `name`, `description`, `argument-hint`, `disable-model-invocation: true`, and `triggers: [user]`, so they run only when the user invokes them. Devin Local also loads `.claude/skills/`; when Claude Code is selected, the Windsurf adapter emits no workflow files so each workflow appears once, and those Claude skills carry the same slash-only keys. Owner decisions (2026-12-16): write `.devin/skills/`; slash-only via both `disable-model-invocation: true` and `triggers: [user]` (Local/CLI docs name `triggers`; Cloud docs honor `disable-model-invocation`); skip when Claude Code is selected; stop writing `.windsurf/workflows/` and remove leftovers on the next `init` or `update`. Verified sources: [Devin Local Customizations](https://docs.devin.ai/desktop/devin-local/customizations), [Skills Overview](https://docs.devin.ai/cli/extensibility/skills/overview), [Configuration Import](https://docs.devin.ai/cli/reference/configuration/read-config-from), [Cascade (legacy)](https://docs.devin.ai/desktop/cascade). Copilot writes `.github/skills/` (T95). Devin CLI also loads that folder, so selecting Windsurf with Copilot and without Claude Code may list each workflow twice until Windsurf skips skills when Copilot is selected.
+
+**Antigravity** — root `AGENTS.md` is always-on in Antigravity (App, IDE extensions, and the `agy` CLI all read the same project files), so `always` fragments produce no Antigravity file. Scoped rules use the Windsurf trigger format in `.agents/rules/agentinit-<id>.md`:
+```markdown
+---
+trigger: glob
+globs: src/app/**/*.ts,src/app/**/*.tsx
+---
+```
+`auto` fragments use `trigger: model_decision` with `description`. Every file carries a known `trigger`, because Antigravity silently discards a rule without one. `globs` is one comma-separated string, written relative to the repository root as fragments declare it, and double-quoted when it starts with `*`. `manual` fragments and workflows produce no rule files: the Antigravity CLI cannot mention rules, so they become skills in `.agents/skills/` (T105). Owner decisions (2026-12-22): id `antigravity`, label "Antigravity"; preselected only when `.agents/rules/`, `.agents/workflows/`, or a legacy `.agent/` folder exists (`.agents/skills/` alone is not a signal), so `--yes` on a project without those folders keeps the previous four agents and byte-identical output; globs as fragments declare them, pending a hand-check in the App or IDE; manual fragments as skills, not `trigger: manual` rules; a rule file of 24,000 UTF-8 bytes or more is a plan error. Verified sources: [Rules](https://antigravity.google/docs/rules.md), [Customization discovery](https://antigravity.google/docs/customization-discovery.md), [Claude Code migration](https://antigravity.google/docs/migration/claude-code.md).
 
 **GitHub Copilot** — By default `.github/copilot-instructions.md` contains a managed block pointing to `AGENTS.md`. With opt-in inline mode (`--copilot-inline` or *Customize*), that block instead holds the same always-on core as `AGENTS.md` (for surfaces that ignore `AGENTS.md`; see §13 and `docs/compatibility.md`). Scoped rules carry `description` and one quoted `applyTo` string. VS Code loads a file when `description` matches the task, and when `applyTo` matches a file being created or edited. GitHub.com path-specific instructions read `applyTo`. An `auto` rule whose globs do not render still writes `description` and omits `applyTo`. A `glob` rule with no rendered patterns is omitted. Workflows and manual fragments are skills (`.github/skills/new-feature/SKILL.md`, invoked as `/new-feature`; manuals as `/agentinit-<id>`) with `name`, `description`, optional `argument-hint`, and `disable-model-invocation: true`, so they run only when the user invokes them. `name` matches the folder and stays within 64 characters. Copilot always writes `.github/skills/` even when Claude Code is selected: VS Code Copilot's documented native folder is `.github/skills/`, and a missing slash command is worse than a possible duplicate listing on surfaces that also load `.claude/skills/`. A workflow id `agentinit-<id>` together with a manual fragment `<id>` is a plan error: both would write `.github/skills/agentinit-<id>/SKILL.md`. Owner decisions (2026-12-17): write `.github/skills/`; slash-only via `disable-model-invocation: true`; move manuals to skills; always write the Copilot skill folder; stop writing `.github/prompts/` and remove leftovers on the next `init` or `update`. Verified sources: [Prompt files](https://code.visualstudio.com/docs/agent-customization/prompt-files), [Migrate customizations](https://code.visualstudio.com/docs/agent-customization/migrate-customizations), [Agent Skills reference](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference), [Use Agent Skills in VS Code](https://code.visualstudio.com/docs/agent-customization/agent-skills), [GitHub agent skills](https://docs.github.com/en/copilot/concepts/customizations/agent-skills), [Copilot CLI skills](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills), [cloud agent skills](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills).
 ```markdown
@@ -667,6 +680,7 @@ Adopting or updating a block leaves every byte outside the markers unchanged. Ba
 - `selections.excluded` is a sorted list of unique kebab-case fragment ids the team intentionally left out of detection. Older manifests without the field still parse; the next write always includes `"excluded": []` (or the saved ids).
 - `selections.workflows` is a boolean (default `true`) controlling whether slash-command workflow files are planned. Older manifests without the field still parse; the next write always includes `"workflows": true` (or the saved value).
 - `selections.copilotInline` is a boolean (default `false`) controlling whether `.github/copilot-instructions.md` inlines the always-on core instead of a pointer. Older manifests without the field still parse; the next write always includes `"copilotInline": false` (or the saved value).
+- `selections.agents` is a closed list of `cursor`, `claude`, `windsurf`, `copilot`, and (from 0.4) `antigravity`. Adding a value is a minor release: an older CLI that reads `antigravity` from a newer manifest gets the upgrade message (§3.4).
 - Hashes are computed on content with line endings normalized to LF, so Git's `autocrlf` doesn't make files look edited.
 - Manifest `files` keys are limited to agentinit-owned paths (the outputs in §5.2); a key for any other path is rejected. User-owned block keys (`AGENTS.md#project-domain`, §6.1) are never written; a hand-edited key is ignored on read.
 - **Forward compatibility (from 0.1.1):** unknown keys at the top level, in `selections`, and in each file entry are ignored for validation and preserved on rewrite (appended after known keys, values kept). Manifest changes in 0.x are additive and optional only. 0.1.0 readers remain strict and reject unknown keys; keep the strict window short by shipping tolerant readers promptly.

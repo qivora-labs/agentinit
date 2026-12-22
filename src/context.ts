@@ -2,7 +2,19 @@ import { AgentInitError, NotInteractiveError } from './errors.js';
 import type { AgentTarget } from './types.js';
 import { closestMatch } from './suggest.js';
 
-export const AGENT_TARGETS: readonly AgentTarget[] = ['cursor', 'claude', 'windsurf', 'copilot'];
+export const AGENT_TARGETS: readonly AgentTarget[] = [
+  'cursor',
+  'claude',
+  'windsurf',
+  'copilot',
+  'antigravity',
+];
+
+/**
+ * Selected when no agent config exists (PRD §3.5). Antigravity is opt-in, so
+ * existing projects' output does not change when it is added.
+ */
+export const DEFAULT_AGENTS: readonly AgentTarget[] = ['cursor', 'claude', 'windsurf', 'copilot'];
 
 export interface RunContext {
   cwd: string;

@@ -56,6 +56,21 @@ The **Minimum** column in the README is the highest floor in each agent's rows b
   - **Both formats** are supported on overlapping surfaces (VS Code Chat, cloud agent). agentinit defaults to a pointer in `copilot-instructions.md` so those surfaces defer to `AGENTS.md`; use `--copilot-inline` when a surface that ignores `AGENTS.md` must still see the always-on core.
 - Before 1.104, `.github/copilot-instructions.md` still loads ([repository instructions](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions)). VS Code Copilot Chat still reads `AGENTS.md` and `.github/copilot-instructions.md` ([custom instructions](https://code.visualstudio.com/docs/agent-customization/custom-instructions)).
 
+### Antigravity — checked against App 2.42.0
+
+Surfaces: the desktop App, IDE extensions, the `agy` CLI, Mobile, and Web. All of them read the same project files. Docs checked 2026-12-22 against App v2.42.0 (released 2026-12-17); IDE and CLI version numbers are not published.
+
+| Output | What we write | Since | Source |
+| :--- | :--- | :--- | :--- |
+| Rules | `.agents/rules/agentinit-*.md` (`trigger: glob` + `globs`, or `trigger: model_decision` + `description`) | `.agents/` folder name: about 1.18–1.19 (February–March 2026); not pinned | [Rules](https://antigravity.google/docs/rules.md): rules live in `.agents/rules/*.md`; `trigger` is required; a file with no frontmatter or an unknown trigger is silently discarded; a file over 24,000 bytes is truncated. Legacy `.agent/`, `_agents/`, and `_agent/` are still recognized. |
+| Workflows | None yet (skills in `.agents/skills/` from T105) | — | — |
+| `AGENTS.md` | Root `AGENTS.md` (always on) | Not pinned | [Customization discovery](https://antigravity.google/docs/customization-discovery.md): `AGENTS.md` and `.agents/` are read in the workspace folder and each parent up to the repository root. `CLAUDE.md` is ignored ([Claude Code migration](https://antigravity.google/docs/migration/claude-code.md)). |
+
+- **Rule format matches Windsurf.** `globs` is one comma-separated string, double-quoted when it starts with `*`. agentinit writes globs relative to the repository root, as fragments declare them; the docs don't say where globs are anchored.
+- **Manual fragments are not rules.** The Antigravity CLI cannot mention rules, so `trigger: manual` would work only in the App and IDE. Manual fragments become skills in T105.
+- **Size limit.** A generated rule file of 24,000 UTF-8 bytes or more is a plan error, because Antigravity truncates without warning.
+- **Hand-check (pending).** Not yet run in the App or IDE: (1) with the repository root open, a `src/**/*.ts` glob rule loads when editing `src/x.ts`; (2) a `model_decision` rule is offered for a matching task. Record the App/IDE version and results here when done.
+
 ## Other agents that read root `AGENTS.md`
 
 agentinit doesn't write files for these agents, but they load the always-on rules in `AGENTS.md`:

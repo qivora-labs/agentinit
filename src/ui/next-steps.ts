@@ -47,16 +47,19 @@ export function greenfieldNextSteps(frameworks: readonly string[]): string[] {
   return lines;
 }
 
+/** Agents that get slash-command workflow files. Antigravity has none yet. */
+const WORKFLOW_AGENTS: ReadonlySet<AgentTarget> = new Set(['cursor', 'claude', 'windsurf', 'copilot']);
+
 /**
- * PRD §3.3 step 8. Existing-project next steps are TTY chrome only.
- * `agents` is reserved for callers that already have the selection in hand.
+ * PRD §3.3 step 8. Existing-project next steps are TTY chrome only. The
+ * workflow hint appears only when a selected agent has workflow files.
  */
 export function existingNextSteps(
-  _agents: readonly AgentTarget[],
+  agents: readonly AgentTarget[],
   workflows: readonly { readonly id: string; readonly order: number }[],
 ): NextStep[] {
   const steps: NextStep[] = [{ label: 'Review the changes', command: 'git diff' }];
-  const workflow = firstWorkflow(workflows);
+  const workflow = agents.some((agent) => WORKFLOW_AGENTS.has(agent)) ? firstWorkflow(workflows) : undefined;
   if (workflow !== undefined) {
     steps.push({ label: 'Try a workflow', command: `/${workflow.id}` });
   }

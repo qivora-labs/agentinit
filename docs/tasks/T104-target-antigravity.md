@@ -49,11 +49,11 @@ Record the answers under **Notes** and in the PRD.
 - Legacy Markdown workflows in `.agents/workflows/` (deprecated by Antigravity).
 
 ## Acceptance criteria
-- [ ] Decisions recorded under **Notes** and in the PRD.
-- [ ] `init --agents antigravity --yes` writes `.agents/rules/agentinit-<id>.md` files with valid frontmatter; `doctor` is clean.
-- [ ] Existing projects without Antigravity files produce byte-identical output.
+- [x] Decisions recorded under **Notes** and in the PRD.
+- [x] `init --agents antigravity --yes` writes `.agents/rules/agentinit-<id>.md` files with valid frontmatter; `doctor` is clean.
+- [x] Existing projects without Antigravity files produce byte-identical output.
 - [ ] The hand-check results are recorded.
-- [ ] A `minor` changeset exists.
+- [x] A `minor` changeset exists.
 
 ## Verify
 ```bash
@@ -64,3 +64,18 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 `feat(targets): add the antigravity target`
 
 ## Notes
+
+**Decisions (owner, 2026-12-22)** — all five recommendations accepted; recorded in PRD §5.4 (Antigravity) and §3.5:
+1. Id `antigravity`, label "Antigravity".
+2. Preselected only when `.agents/rules/`, `.agents/workflows/`, or a legacy `.agent/` folder exists. `.agents/skills/` alone is not a signal. With no agent files the default stays Cursor, Claude Code, Windsurf, and Copilot (`DEFAULT_AGENTS` in `src/context.ts`), so `--yes` never adds Antigravity on its own.
+3. Globs are written as fragments declare them (repository-root relative, like Windsurf), pending the hand-check.
+4. Manual fragments are left to T105 as `agentinit-<id>` skills; this task writes only `glob` and `auto` fragments.
+5. A generated rule file of 24,000 UTF-8 bytes or more is a plan error.
+
+**Hand-check (open).** The owner will run it in the Antigravity App or IDE and record the version: (1) with the repository root open, a `src/**/*.ts` glob rule loads when editing `src/x.ts`; (2) a `model_decision` rule is offered for a matching task. If (1) shows another anchor, stop and ask before changing the glob form (Decision 3). Record the result here and in `docs/compatibility.md` (Antigravity section, "Hand-check (pending)"). The task stays `todo` in the index until then.
+
+**Implementation notes**
+- The frontmatter, document, and YAML scalar helpers moved to `src/targets/frontmatter.ts`, shared by `windsurf.ts` and `antigravity.ts`. `ARCHITECTURE.md` notes that this non-adapter module is the one shared helper inside `targets/`. Cursor, Claude, and Copilot still carry identical private copies; folding them in is a follow-up refactor outside this task's scope.
+- Doctor needed no code change: `missing`, `edited`, and `stale` come from the owned rule form `.agents/rules/agentinit-*.md` in `src/owned-paths.ts`.
+- Next steps hide "Try a workflow" when no selected agent writes workflow files (Antigravity alone, until T105).
+- The agent picker now lists Antigravity, unchecked by default; the four picker screen snapshots gained that one line. No generated-file snapshot changed.

@@ -26,7 +26,13 @@ const LANGUAGES = [
   'javascript',
   'javascript-jsdoc',
 ] as const satisfies readonly Language[];
-const AGENT_TARGETS = ['cursor', 'claude', 'windsurf', 'copilot'] as const satisfies readonly AgentTarget[];
+const AGENT_TARGETS = [
+  'cursor',
+  'claude',
+  'windsurf',
+  'copilot',
+  'antigravity',
+] as const satisfies readonly AgentTarget[];
 const MODES = ['existing', 'greenfield'] as const;
 
 /** Same kebab-case rule as registry fragment ids (PRD §4.4 / §6.2). */

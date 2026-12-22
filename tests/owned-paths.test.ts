@@ -17,7 +17,13 @@ import { createTempProject } from './e2e/project.js';
 import { profile, resolved } from './plan/helpers.js';
 
 const fixturesDir = fileURLToPath(new URL('./fixtures', import.meta.url));
-const AGENTS = ['cursor', 'claude', 'windsurf', 'copilot'] as const satisfies readonly AgentTarget[];
+const AGENTS = [
+  'cursor',
+  'claude',
+  'windsurf',
+  'copilot',
+  'antigravity',
+] as const satisfies readonly AgentTarget[];
 /** Fixtures that cannot produce a plan (monorepo roots). */
 const SKIP_DETECT_FIXTURES = new Set(['pnpm-monorepo']);
 
@@ -31,6 +37,7 @@ describe('isOwnedPath / isOwnedBlockKey', () => {
     '.claude/rules/agentinit-vitest.md',
     '.windsurf/rules/agentinit-nextjs-app-router.md',
     '.github/instructions/agentinit-tailwind.instructions.md',
+    '.agents/rules/agentinit-zustand.md',
     '.cursor/commands/new-feature.md',
     '.cursor/skills/new-feature/SKILL.md',
     '.claude/skills/new-feature/SKILL.md',
@@ -51,6 +58,9 @@ describe('isOwnedPath / isOwnedBlockKey', () => {
     '.git/config',
     '.cursor/rules/custom.mdc',
     '.cursor/rules/../../x.mdc',
+    '.agents/rules/custom.md',
+    '.agents/rules/nested/agentinit-zustand.md',
+    '.agents/skills/review/SKILL.md',
     'AGENTS.md',
     'CLAUDE.md',
     'ARCHITECTURE.md',
@@ -82,6 +92,7 @@ describe('isOwnedPath / isOwnedBlockKey', () => {
     ['.cursor/rules/agentinit-zustand.mdc', 'zustand'],
     ['.claude/rules/agentinit-vitest.md', 'vitest'],
     ['.github/instructions/agentinit-tailwind.instructions.md', 'tailwind'],
+    ['.agents/rules/agentinit-zustand.md', 'zustand'],
   ] as const)('reads rule fragment id from %s', (filePath, id) => {
     expect(ownedRuleId(filePath)).toBe(id);
     expect(isOwnedWorkflowPath(filePath)).toBe(false);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AGENT_TARGETS } from '../../src/context.js';
+import { DEFAULT_AGENTS } from '../../src/context.js';
 import { ERROR } from '../../src/exit-codes.js';
 import { AgentInitError } from '../../src/errors.js';
 import {
@@ -90,7 +90,7 @@ describe('nonInteractiveSelection', () => {
   });
 
   it('selects all four agents when none are preselected', () => {
-    expect(existing().agents).toEqual([...AGENT_TARGETS]);
+    expect(existing().agents).toEqual([...DEFAULT_AGENTS]);
   });
 
   it('lets --agents replace preselection', () => {

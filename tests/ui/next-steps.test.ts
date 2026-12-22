@@ -56,6 +56,19 @@ describe('existingNextSteps', () => {
       { label: 'Check for drift', command: 'npx @agentinit/cli doctor' },
     ]);
   });
+
+  it('omits the workflow step when only Antigravity is selected', () => {
+    expect(existingNextSteps(['antigravity'], [{ id: 'new-feature', order: 50 }])).toEqual([
+      { label: 'Review the changes', command: 'git diff' },
+      { label: 'Check for drift', command: 'npx @agentinit/cli doctor' },
+    ]);
+  });
+
+  it('keeps the workflow step when Antigravity is selected with another agent', () => {
+    expect(
+      existingNextSteps(['claude', 'antigravity'], [{ id: 'new-feature', order: 50 }]).map((step) => step.label),
+    ).toEqual(['Review the changes', 'Try a workflow', 'Check for drift']);
+  });
 });
 
 describe('formatNextSteps', () => {

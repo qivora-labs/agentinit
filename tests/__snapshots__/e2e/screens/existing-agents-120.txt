@@ -32,5 +32,6 @@
 │  ◼ Claude Code (.claude/ + CLAUDE.md)
 │  ◼ Windsurf (.windsurf/ + .devin/)
 │  ◼ GitHub Copilot (.github/)
+│  ◻ Antigravity
 │  ↑/↓ to navigate • Space: select • Enter: confirm
 └

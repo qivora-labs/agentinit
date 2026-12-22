@@ -22,6 +22,9 @@ const ALL_AGENT_PATHS = [
   '.devin',
   '.github/copilot-instructions.md',
   '.github/instructions',
+  '.agents/rules',
+  '.agents/workflows',
+  '.agent',
 ] as const;
 
 afterEach(async () => {
@@ -57,6 +60,9 @@ describe('findExistingAgentFiles', () => {
     await place(root, '.devin', 'directory');
     await place(root, '.github/copilot-instructions.md', 'file');
     await place(root, '.github/instructions', 'directory');
+    await place(root, '.agents/rules', 'directory');
+    await place(root, '.agents/workflows', 'directory');
+    await place(root, '.agent', 'directory');
 
     expect(findExistingAgentFiles(root)).toEqual([...ALL_AGENT_PATHS]);
   });
@@ -68,6 +74,13 @@ describe('findExistingAgentFiles', () => {
     await place(root, '.claude', 'directory');
 
     expect(findExistingAgentFiles(root)).toEqual(['CLAUDE.md', '.claude']);
+  });
+
+  it('does not list a .agents folder that holds only skills', async () => {
+    const root = await tempDir();
+    await place(root, '.agents/skills/review', 'directory');
+
+    expect(findExistingAgentFiles(root)).toEqual([]);
   });
 
   it('returns an empty list when no agent files exist', async () => {
@@ -101,6 +114,18 @@ describe('preselectAgents', () => {
       files: ['.github/instructions'],
       agents: ['copilot'],
     },
+    {
+      behavior: 'preselects antigravity from .agents/rules',
+      files: ['.agents/rules'],
+      agents: ['antigravity'],
+    },
+    {
+      behavior: 'preselects antigravity from .agents/workflows',
+      files: ['.agents/workflows'],
+      agents: ['antigravity'],
+    },
+    { behavior: 'preselects antigravity from a legacy .agent folder', files: ['.agent'], agents: ['antigravity'] },
+    { behavior: 'does not preselect antigravity from .agents/skills alone', files: ['.agents/skills'], agents: [] },
     { behavior: 'returns an empty list when no agent file exists', files: [], agents: [] },
     { behavior: 'preselects cursor from a ./ prefix', files: ['./.cursor'], agents: ['cursor'] },
     { behavior: 'preselects claude from a ./ prefix and a trailing slash', files: ['./.claude/'], agents: ['claude'] },
@@ -115,9 +140,10 @@ describe('preselectAgents', () => {
     expect(preselectAgents(files)).toEqual([...agents]);
   });
 
-  it('preselects each matching agent once, in cursor, claude, windsurf, copilot order', () => {
+  it('preselects each matching agent once, in cursor, claude, windsurf, copilot, antigravity order', () => {
     expect(
       preselectAgents([
+        '.agents/rules/',
         'AGENTS.md',
         '.github/instructions',
         '.cursorrules',
@@ -125,8 +151,9 @@ describe('preselectAgents', () => {
         'CLAUDE.md',
         '.devin',
         '.windsurfrules',
+        '.agent',
       ]),
-    ).toEqual(['cursor', 'claude', 'windsurf', 'copilot']);
+    ).toEqual(['cursor', 'claude', 'windsurf', 'copilot', 'antigravity']);
   });
 
   it('accepts a trailing slash on directory markers', () => {
