@@ -1245,3 +1245,61 @@ describe('doctor', () => {
     expect(report.issues.filter((issue) => issue.kind === 'language-changed')).toEqual([]);
   });
 });
+
+describe('doctor with Antigravity', () => {
+  const rule = '.agents/rules/agentinit-nextjs-app-router.md';
+
+  async function initAntigravity(): Promise<string> {
+    const dir = await copyFixture('next15-src');
+    expect((await runCli(['init', '--yes', '--agents', 'antigravity', '--cwd', dir])).code).toBe(0);
+    return dir;
+  }
+
+  it('is clean after init --agents antigravity', async () => {
+    const dir = await initAntigravity();
+    const doctor = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(doctor.code).toBe(0);
+    expect(parseReport(doctor.stdout)).toEqual({ ok: true, issues: [], notices: [] });
+  });
+
+  it('reports a missing Antigravity rule', async () => {
+    const dir = await initAntigravity();
+    await unlink(path.join(dir, rule));
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(2);
+    expect(parseReport(result.stdout).issues).toContainEqual({
+      kind: 'missing',
+      severity: 'error',
+      path: rule,
+      message: `${rule} is missing.`,
+      fix: FIX,
+    });
+  });
+
+  it('reports a hand-edited Antigravity rule', async () => {
+    const dir = await initAntigravity();
+    await writeFile(path.join(dir, rule), `${await readFile(path.join(dir, rule), 'utf8')}\nMy note.\n`);
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(2);
+    expect(parseReport(result.stdout).issues).toContainEqual({
+      kind: 'edited',
+      severity: 'error',
+      path: rule,
+      message: `${rule} was edited by hand.`,
+      fix: EDITED_RULE_FIX,
+    });
+  });
+
+  it('reports an Antigravity rule as stale once Antigravity is no longer selected', async () => {
+    const dir = await initAntigravity();
+    const manifestPath = path.join(dir, '.agentinit/manifest.json');
+    const raw = await readFile(manifestPath, 'utf8');
+    expect(raw).toContain('"antigravity"');
+    await writeFile(manifestPath, raw.replace(/"agents": \[[^\]]*\]/u, '"agents": []'));
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(2);
+    expect(parseReport(result.stdout).issues).toContainEqual(
+      expect.objectContaining({ kind: 'stale', severity: 'error', path: rule }),
+    );
+  });
+});

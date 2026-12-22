@@ -10,7 +10,7 @@ None. Describe commits already on this branch compared with the pull request's *
 1. If `git status` shows uncommitted changes, stop. Tell the user to commit first (`/commit-changes`). Do not describe uncommitted work as part of the pull request.
 2. Resolve the base branch as `$BASE`:
    1. If this branch already has an open pull request, use its base (`gh pr view --json baseRefName -q .baseRefName`).
-   2. Else if `origin/release/0.2` (or local `release/0.2`) exists and the user is working on a 0.2 task (`task/T5…`–`task/T7…` or an explicit ask), use `release/0.2`.
+   2. Else if the task belongs to a release that has a release branch (`docs/tasks/README.md` names it, e.g. v0.4 tasks target `release/0.4`) and `origin/release/<version>` (or the local branch) exists, use that branch.
    3. Else use `main`.
    State which base you used.
 3. Read `git log --oneline $BASE...HEAD` and `git diff $BASE...HEAD`. If the branch has no commits ahead of `$BASE`, stop and say so.

@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -97,6 +97,40 @@ describe('output', () => {
     for (const file of skills) {
       assertSkill(file, await readFile(path.join(dir, file), 'utf8'));
     }
+  });
+
+  it('Antigravity-only init writes .agents/rules files with a known trigger and nothing else agent-specific', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    const result = await runCli(['init', '--yes', '--agents', 'antigravity', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const files = await generatedFiles(dir);
+    const rules = files.filter((file) => file.startsWith('.agents/'));
+    expect(rules.length).toBeGreaterThan(0);
+    for (const file of rules) {
+      expect(file).toMatch(/^\.agents\/rules\/agentinit-[a-z0-9-]+\.md$/u);
+      assertAntigravityRule(file, await readFile(path.join(dir, file), 'utf8'));
+    }
+    expect(files.filter((file) => !file.startsWith('.agents/'))).toEqual(['AGENTS.md', 'ARCHITECTURE.md']);
+    await expect(await treeText(dir)).toMatchFileSnapshot('../__snapshots__/e2e/next15-src-antigravity.txt');
+  });
+
+  it('preselects Antigravity under --yes when .agents/rules exists', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    await mkdir(path.join(dir, '.agents/rules'), { recursive: true });
+    expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
+    const files = await generatedFiles(dir);
+    expect(files).toContain('.agents/rules/agentinit-nextjs-app-router.md');
+    expect(files.some((file) => file.startsWith('.cursor/'))).toBe(false);
+  });
+
+  it('does not add Antigravity under --yes when .agents holds only skills', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    await mkdir(path.join(dir, '.agents/skills/review'), { recursive: true });
+    await writeFile(path.join(dir, '.agents/skills/review/SKILL.md'), '---\nname: review\n---\n');
+    expect((await runCli(['init', '--yes', '--cwd', dir])).code).toBe(0);
+    const files = await generatedFiles(dir);
+    expect(files.some((file) => file.startsWith('.agents/rules/'))).toBe(false);
+    expect(files).toContain('.cursor/rules/agentinit-nextjs-app-router.mdc');
   });
 
   it('skips Windsurf skills when Claude Code is also selected', async () => {
@@ -238,6 +272,7 @@ async function assertAgentFormats(root: string): Promise<void> {
       assertSkill(file, text);
     }
     else if (file.startsWith('.windsurf/rules/')) assertWindsurfRule(file, text);
+    else if (file.startsWith('.agents/rules/')) assertAntigravityRule(file, text);
     else if (file.startsWith('.devin/skills/') && file.endsWith('/SKILL.md')) assertSkill(file, text);
     else if (file.startsWith('.github/instructions/') && file.endsWith('.instructions.md')) {
       assertCopilotInstruction(file, text);
@@ -294,6 +329,20 @@ function assertWindsurfRule(file: string, text: string): void {
   }
 }
 
+/** Antigravity silently discards a rule without a known trigger. */
+function assertAntigravityRule(file: string, text: string): void {
+  const frontmatter = requireFrontmatter(file, text);
+  expect(['glob', 'model_decision'], file).toContain(frontmatter.trigger);
+  if (frontmatter.trigger === 'glob') {
+    expect(typeof frontmatter.globs, file).toBe('string');
+    expect(frontmatter.globs, file).not.toContain('\\');
+  }
+  if (frontmatter.trigger === 'model_decision') {
+    expect(typeof frontmatter.description, file).toBe('string');
+  }
+  expect(new TextEncoder().encode(text).length, file).toBeLessThan(24_000);
+}
+
 function assertCopilotInstruction(file: string, text: string): void {
   const frontmatter = requireFrontmatter(file, text);
   expect(typeof frontmatter.description, file).toBe('string');
@@ -322,7 +371,8 @@ async function generatedFiles(root: string): Promise<string[]> {
       file.startsWith('.claude/') ||
       file.startsWith('.windsurf/') ||
       file.startsWith('.devin/') ||
-      file.startsWith('.github/')
+      file.startsWith('.github/') ||
+      file.startsWith('.agents/')
     );
   });
 }

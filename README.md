@@ -307,6 +307,7 @@ Filter the list with `list --category library`, or get JSON with `list --json`.
 | **Claude Code** | 2.1.84 | `CLAUDE.md` → `@AGENTS.md`, `.claude/rules/*.md`, `.claude/skills/*/SKILL.md` |
 | **Windsurf** | 3.9.19 | `.windsurf/rules/*.md`, `.devin/skills/*/SKILL.md` (skipped when Claude Code is selected); root `AGENTS.md` always-on |
 | **GitHub Copilot** (VS Code) | 1.109 | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `.github/skills/*/SKILL.md`; reads `AGENTS.md` |
+| **Antigravity** | Not pinned (checked against App 2.42.0) | `.agents/rules/*.md`; reads `AGENTS.md`. Selected only when `.agents/rules/`, `.agents/workflows/`, or `.agent/` exists, or with `--agents antigravity` |
 
 [`docs/compatibility.md`](docs/compatibility.md) gives the minimum for each kind of file (rules, workflows, `AGENTS.md`), the changelog entry behind it, and known caveats. For example, no Cursor changelog says when it started reading `AGENTS.md`.
 
@@ -345,7 +346,7 @@ npx @agentinit/cli doctor                   # read-only drift check
 | :--- | :--- |
 | `--yes`, `-y` | Never prompt; use defaults. Never overwrites your edits. Required when stdin is not a TTY (except `update`, which never prompts). |
 | `--dry-run` | Print the planned file tree, with diffs for files that already exist; write nothing. |
-| `--agents <list>` | Comma-separated subset of `cursor,claude,windsurf,copilot`. `AGENTS.md` is always written. |
+| `--agents <list>` | Comma-separated subset of `cursor,claude,windsurf,copilot,antigravity`. `AGENTS.md` is always written. |
 | `--cwd <path>` | Run against another directory. |
 | `--force` | Replace unmanaged and edited files after backing them up. |
 | `--json` | Machine-readable output for `init`, `list`, `doctor`, `remove`, `update`, `add`, and `--dry-run`. |

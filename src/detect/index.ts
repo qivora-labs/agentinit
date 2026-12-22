@@ -52,7 +52,7 @@ const NO_PACKAGE_JSON =
   'No package.json found. Run inside a project with package.json or an empty folder.';
 
 export interface ProjectDraft extends Omit<ProjectProfile, 'agents'> {
-  /** Empty means all four agents. The caller applies that default (PRD §3.5). */
+  /** Empty means the default agents. The caller applies that default (PRD §3.5). */
   suggestedAgents: AgentTarget[];
 }
 

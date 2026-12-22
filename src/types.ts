@@ -1,4 +1,4 @@
-export type AgentTarget = 'cursor' | 'claude' | 'windsurf' | 'copilot';
+export type AgentTarget = 'cursor' | 'claude' | 'windsurf' | 'copilot' | 'antigravity';
 
 export type Language = 'typescript-strict' | 'typescript' | 'javascript' | 'javascript-jsdoc';
 

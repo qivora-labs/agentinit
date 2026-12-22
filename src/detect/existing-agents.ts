@@ -23,19 +23,25 @@ const AGENT_CANDIDATES: readonly AgentCandidate[] = [
   { path: '.devin', kind: 'directory' },
   { path: '.github/copilot-instructions.md', kind: 'file' },
   { path: '.github/instructions', kind: 'directory' },
+  { path: '.agents/rules', kind: 'directory' },
+  { path: '.agents/workflows', kind: 'directory' },
+  { path: '.agent', kind: 'directory' },
 ];
 
 const LEGACY_FILES = ['.cursorrules', '.windsurfrules'] as const;
 
 /**
  * `.devin/` is Windsurf's directory in Devin Desktop. `AGENTS.md` is shared,
- * so it is listed here but does not preselect an agent.
+ * so it is listed here but does not preselect an agent. `.agents/skills/` is
+ * read by other agents too, so only Antigravity's rules and workflows folders
+ * (or its legacy `.agent/`) select it.
  */
 const PRESELECT: readonly (readonly [AgentTarget, readonly string[]])[] = [
   ['cursor', ['.cursor', '.cursorrules']],
   ['claude', ['CLAUDE.md', '.claude']],
   ['windsurf', ['.windsurf', '.windsurfrules', '.devin']],
   ['copilot', ['.github/copilot-instructions.md', '.github/instructions']],
+  ['antigravity', ['.agents/rules', '.agents/workflows', '.agent']],
 ];
 
 /** POSIX paths, in scan order, for agent files and directories that exist. */
@@ -46,8 +52,8 @@ export function findExistingAgentFiles(root: string): string[] {
 }
 
 /**
- * Agents whose config is already present. An empty list means "all four";
- * the caller applies that default (PRD §3.5). `AGENTS.md` matches nothing.
+ * Agents whose config is already present. An empty list means the default
+ * agents; the caller applies that default (PRD §3.5). `AGENTS.md` matches nothing.
  * Paths are matched after normalizing `./`, backslashes, and a trailing slash.
  */
 export function preselectAgents(files: readonly string[]): AgentTarget[] {

@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { AGENT_TARGETS } from '../../src/context.js';
+import { AGENT_TARGETS, DEFAULT_AGENTS } from '../../src/context.js';
 import { CANCELLED } from '../../src/exit-codes.js';
 import { AgentInitError } from '../../src/errors.js';
 import { AGENT_HINTS, resolvedAgents, selectAgents } from '../../src/ui/agents.js';
 import { choicePrompt, recordingPrompter } from './recording-prompter.js';
 
 describe('resolvedAgents', () => {
-  it('uses every agent when nothing is preselected', () => {
-    expect(resolvedAgents([])).toEqual([...AGENT_TARGETS]);
+  it('uses every agent but Antigravity when nothing is preselected', () => {
+    expect(resolvedAgents([])).toEqual(['cursor', 'claude', 'windsurf', 'copilot']);
+  });
+
+  it('keeps Antigravity when its config already exists', () => {
+    expect(resolvedAgents(['antigravity'])).toEqual(['antigravity']);
   });
 
   it('keeps agents whose config already exists', () => {
@@ -21,7 +25,7 @@ describe('resolvedAgents', () => {
 });
 
 describe('selectAgents', () => {
-  it('preselects all four and shows folder hints plus the AGENTS.md note', async () => {
+  it('offers all five, preselects the default four, and shows folder hints plus the AGENTS.md note', async () => {
     const { prompter, calls } = recordingPrompter([
       { type: 'multiselect', value: [...AGENT_TARGETS] },
     ]);
@@ -29,7 +33,7 @@ describe('selectAgents', () => {
     const prompt = choicePrompt(calls[0]);
     expect(selected).toEqual([...AGENT_TARGETS]);
     expect(prompt.required).toBe(false);
-    expect(prompt.initialValues).toEqual([...AGENT_TARGETS]);
+    expect(prompt.initialValues).toEqual([...DEFAULT_AGENTS]);
     expect(prompt.message).toBe(
       'Which agents should we generate rules for?\nAGENTS.md is always written.',
     );
@@ -38,12 +42,14 @@ describe('selectAgents', () => {
       'Claude Code',
       'Windsurf',
       'GitHub Copilot',
+      'Antigravity',
     ]);
     expect(prompt.options.map((option) => option.hint)).toEqual([
       AGENT_HINTS.cursor,
       AGENT_HINTS.claude,
       AGENT_HINTS.windsurf,
       AGENT_HINTS.copilot,
+      AGENT_HINTS.antigravity,
     ]);
   });
 

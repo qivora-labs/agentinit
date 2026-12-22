@@ -257,6 +257,7 @@ describe('resolveReportTarget', () => {
     ['.windsurfrules', 'windsurf'],
     ['.devin/settings.json', 'windsurf'],
     ['.devin', 'windsurf'],
+    ['.agents/rules/agentinit-zustand.md', 'antigravity'],
     ['orphan.md', 'removed'],
   ] as const)('falls back for deleted %s → %s', (path, target) => {
     expect(resolveReportTarget(path, new Map())).toBe(target);

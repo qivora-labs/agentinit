@@ -22,7 +22,7 @@ detect ──► resolve ──► plan ──► apply
 | `src/detect/` | Read the project: packages, tsconfig, layout, conventions, workspaces, agent files | ✓ (read-only) | — |
 | `src/registry/` | Fragment schema, parsing, loading (`load.ts`, `load-team.ts`, `locate.ts`), pure merge (`merge.ts`), resolution (`resolve.ts`), content checks (`check.ts`) | only `load.ts`, `load-team.ts`, `locate.ts` | — |
 | `src/plan/` | Placeholder rendering, token estimates, `buildPlan` | — | — |
-| `src/targets/` | One adapter per output (`agents-md`, `architecture-md`, `cursor`, `claude`, `windsurf`, `copilot`) | — | — |
+| `src/targets/` | One adapter per output (`agents-md`, `architecture-md`, `cursor`, `claude`, `windsurf`, `copilot`, `antigravity`), plus `frontmatter.ts` (YAML frontmatter helpers adapters share) | — | — |
 | `src/io/` | Hashing, manifest, managed blocks, change computation, apply | ✓ | — |
 | `src/doctor/` | Pure drift checks used by `commands/doctor.ts` | — | — |
 | `src/ui/` | Logger, `Prompter`, wizard, summary, formatting | — | ✓ |
@@ -38,7 +38,7 @@ detect ──► resolve ──► plan ──► apply
 - `commands/` → anything. Nothing imports from `commands/`.
 - `ui/` → `types`, `errors`, `compare-text`, `registry` types, `detect` result types. `ui/` never touches disk.
 - `plan/` and `targets/` → `types`, `registry` types, `plan/` helpers, `compare-text`, `owned-paths`. **Never** `detect/`, `io/`, `ui/`, `node:fs`, or `process`.
-- `targets/*` adapters are independent of each other; shared helpers go in `plan/`.
+- `targets/*` adapters are independent of each other; shared helpers go in `plan/`, except `targets/frontmatter.ts`, which adapters may import and which imports no adapter.
 - `io/` → `types`, `errors`, `owned-paths`, `compare-text`, `cli-compat`, `ui/prompter` (interface only, for conflict questions).
 - `detect/` → `types`, `errors`, `registry` (for `detect.files` candidates and `suggestFragments`).
 - Pure modules receive time, randomness, and environment as parameters.

@@ -34,6 +34,7 @@ const RULE_FORMS = [
   { prefix: '.claude/rules/agentinit-', suffix: '.md' },
   { prefix: '.windsurf/rules/agentinit-', suffix: '.md' },
   { prefix: '.github/instructions/agentinit-', suffix: '.instructions.md' },
+  { prefix: '.agents/rules/agentinit-', suffix: '.md' },
 ] as const;
 
 /**

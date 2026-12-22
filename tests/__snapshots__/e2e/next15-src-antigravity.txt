@@ -1,0 +1,226 @@
+===== .agentinit/.gitignore
+backups/
+
+===== .agentinit/manifest.json
+{
+  "cliVersion": "0.3.0",
+  "mode": "existing",
+  "selections": {
+    "language": "typescript-strict",
+    "frameworks": [
+      "nextjs-app-router"
+    ],
+    "libraries": [],
+    "architecture": "flat",
+    "agents": [
+      "antigravity"
+    ],
+    "excluded": [],
+    "workflows": true,
+    "copilotInline": false
+  },
+  "fragments": {
+    "flat": "1.2.1",
+    "nextjs-app-router": "1.1.0",
+    "typescript-strict": "1.1.0"
+  },
+  "files": {
+    ".agents/rules/agentinit-nextjs-app-router.md": {
+      "sha256": "69fd4b08ca9fba70fde9f555a25de742772087c3858ffade99d4f62c23acaff1"
+    },
+    "AGENTS.md#core": {
+      "sha256": "76c6cdc0e86c47a0a15b1163638e45a6057a577e1c42d50a71709f4b724c7d4f"
+    },
+    "ARCHITECTURE.md#architecture": {
+      "sha256": "e6ef9d968755916a3707ccdd14f59f4c1acd3fd2931a6ea452b1c94d3b3226de"
+    }
+  }
+}
+
+===== .agents/rules/agentinit-nextjs-app-router.md
+---
+trigger: glob
+globs: src/app/**/*.ts,src/app/**/*.tsx
+---
+
+## Boundary
+These rules apply to files under `app/`. `page` and `layout` modules are Server Components unless that file itself needs state, effects, or browser APIs. `params`, `searchParams`, `cookies()`, and `headers()` are promises. A file with `'use client'` pulls its imports into the client bundle. Props passed into that file must be serializable.
+
+## Directives
+- **DEFAULT** to Server Components. **ALWAYS** put `'use client'` on the smallest interactive module, not on a `page` or `layout` that only renders one interactive child.
+- **NEVER** import a module that reads secrets or other server-only data into a file marked `'use client'`. Pass serializable props, or pass a Server Component as `children`.
+- **ALWAYS** `await` `params`, `searchParams`, `cookies()`, and `headers()` before reading them.
+- **ALWAYS** validate Server Action inputs on the server, then authenticate and authorize inside the action, before any mutation. A schema check does not prove the caller owns the row.
+- **ALWAYS** return an expected action failure as a value. **NEVER** throw it into `error.tsx`.
+- **NEVER** add a Route Handler only so a Server Component can read data. Fetch in the Server Component. Use `route.ts` for an HTTP client outside the React tree, and **NEVER** place it on the same segment as `page.tsx`.
+- **NEVER** export `metadata` or `generateMetadata` from a Client Component. **PREFER** a static `metadata` export when the values do not depend on the request, and `generateMetadata` when they do. **ALWAYS** `await` `params` inside `generateMetadata`.
+- **PREFER** a `loading.tsx` for a segment that streams. It wraps that segment's `page`, not the `layout` beside it.
+- **ALWAYS** make `error.tsx` a Client Component and recover with `retry()`. Use `reset()` only to re-render children without re-fetching. `global-error.tsx` must render its own `<html>` and `<body>`.
+- **ALWAYS** keep the caching model the app already uses. When `cacheComponents` is on, mark shared async work with `'use cache'` and **PREFER** `cacheLife` on that work. Leave per-request data uncached. **NEVER** add `'use cache'` when that flag is off.
+- **ALWAYS** call `updateTag` in a Server Action when the user must see their own write immediately. **ALWAYS** pass a `cacheLife` profile to `revalidateTag` when stale-while-revalidate is enough. `refresh()` does not revalidate tags.
+
+## Contract
+```tsx
+// ✅ Good: server page, awaited params, client leaf
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const post = await getPost(id);
+  return <LikeButton likes={post.likes} />;
+}
+
+// ❌ Anti-pattern: the page is a client component fetching through an internal route
+'use client';
+export default function Page() {
+  useEffect(() => {
+    void fetch('/api/posts');
+  }, []);
+  return null;
+}
+```
+
+===== AGENTS.md
+<!-- agentinit:begin id=core -->
+# AGENTS.md
+
+Always-on rules for this project. Scoped rules and workflows stay in each agent's own files.
+
+## Contents
+
+- [Project commands](#project-commands)
+- [Architecture](#architecture)
+- [TypeScript Strict](#typescript-strict)
+
+## Project commands
+
+- `pnpm build`
+- `pnpm dev`
+- `pnpm lint`
+
+## Architecture
+
+- Put new components in `src/components/` and new hooks in `src/hooks/`.
+- Put new helpers in `src/utils/` and shared types in `src/types/`.
+- Keep each new file to one component, one hook, or one helper.
+- When a type folder would take on a second domain, add `src/features/<feature>/` for the new domain.
+- Put a new client store under `src/features/<feature>/` (or next to its UI in `src/components/`). Do not add `src/stores/` or `src/lib/` for new files.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the folder map and conventions for new code.
+
+## TypeScript Strict
+
+### Boundary
+These rules apply to every `.ts` and `.tsx` file. The project typechecks with `strict` enabled. `unknown` is the top type for a value that is not yet checked. `any` turns checking off for that value.
+
+### Directives
+- **NEVER** use the `any` type. **ALWAYS** hold an unchecked value as `unknown` and narrow it before property access, a call, or assignment to a specific type.
+- **ALWAYS** write an explicit return type on every exported function, including small helpers (`parse*`, `safeParse` wrappers, and schema mappers). **Exception:** React components and framework entry files (`page`, `layout`, route handlers) may omit a return type. **PREFER** inference for a function that is not exported.
+- **NEVER** use the postfix `!` non-null assertion. Narrow `null` and `undefined` with a check.
+- **ALWAYS** check a config object literal with `satisfies` when the variable should keep its specific property types.
+- **PREFER** a discriminated union (a shared literal field such as `status`) over a boolean plus optional fields.
+- **ALWAYS** finish a `switch` on that discriminant with a `default` that assigns the value to `never`.
+- **ALWAYS** use `import type` for a binding used only as a type. **NEVER** use `import type` for a value you call, construct, or extend.
+- **NEVER** set `strict` or `strictNullChecks` to `false`.
+
+### Contract
+```ts
+// ✅ Good: unknown is narrowed, exports name their return types, config keeps its own types
+import type { InvoiceId } from './ids';
+
+type Invoice =
+  | { status: 'open'; id: InvoiceId; total: number }
+  | { status: 'paid'; id: InvoiceId; total: number; paidOn: string };
+
+type ParseAmountResult =
+  | { success: true; data: number }
+  | { success: false; error: string };
+
+type RGB = [red: number, green: number, blue: number];
+type ThemeName = 'danger' | 'ok';
+
+export const theme = {
+  danger: [255, 0, 0],
+  ok: '#00ff00',
+} satisfies Record<ThemeName, string | RGB>;
+
+export function parseAmount(input: unknown): ParseAmountResult {
+  if (typeof input !== 'number') return { success: false, error: 'Expected a number' };
+  return { success: true, data: input };
+}
+
+export function label(invoice: Invoice): string {
+  switch (invoice.status) {
+    case 'open':
+      return 'Open';
+    case 'paid':
+      return invoice.paidOn;
+    default: {
+      const unexpected: never = invoice;
+      throw new Error(`Unhandled invoice: ${String(unexpected)}`);
+    }
+  }
+}
+
+// ❌ Anti-pattern: any, a boolean flag, a non-null assertion, and a missing export return type
+type Loose = { paid: boolean; paidOn?: string };
+export function paidOn(invoice: Loose, input: any) {
+  return invoice.paidOn!.slice(0, input.total);
+}
+```
+<!-- agentinit:end id=core -->
+
+===== ARCHITECTURE.md
+<!-- agentinit:begin id=architecture -->
+# ARCHITECTURE.md
+
+Describes the folders that exist today and the conventions for new code. Existing files stay where they are.
+
+## Layout
+
+| Folder | Responsibility |
+| :--- | :--- |
+| `src/app` | App Router route segments (layout, page, loading, error). |
+
+## Conventions for new code
+
+- **DEFAULT** to one folder per file type: `components/`, `hooks/`, `utils/`, and `types/` under `src/`.
+- **ALWAYS** give a new file a single component, hook, or helper.
+- **PREFER** `src/features/<feature>/` for new code once a type folder would mix a second domain.
+- **NEVER** put a second domain into `components/`, `hooks/`, `utils/`, or `types/` to avoid a feature folder.
+- **NEVER** add `src/stores/` or `src/lib/` for new files; use `features/`, `components/`, `hooks/`, `utils/`, or `types/` instead.
+<!-- agentinit:end id=architecture -->
+
+===== package.json
+{
+  "name": "next15-src",
+  "packageManager": "pnpm@10.14.0",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "lint": "eslint .",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "16.3.0",
+    "react": "19.0.0",
+    "react-dom": "19.0.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.0"
+  }
+}
+
+===== src/app/layout.ts
+export function RootLayout(): string {
+  return 'app';
+}
+
+===== src/app/page.ts
+export {};
+
+===== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true
+  }
+}
+

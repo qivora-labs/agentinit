@@ -1,4 +1,4 @@
-import { AGENT_TARGETS } from '../context.js';
+import { AGENT_TARGETS, DEFAULT_AGENTS } from '../context.js';
 import type { AgentTarget } from '../types.js';
 import type { Prompter } from './prompter.js';
 import { withStep } from './steps.js';
@@ -8,6 +8,7 @@ export const AGENT_LABELS = {
   claude: 'Claude Code',
   windsurf: 'Windsurf',
   copilot: 'GitHub Copilot',
+  antigravity: 'Antigravity',
 } as const satisfies Record<AgentTarget, string>;
 
 /** Folder each agent owns. Used by the init report and path-prefix grouping. */
@@ -16,6 +17,7 @@ export const AGENT_FOLDERS = {
   claude: '.claude/',
   windsurf: '.windsurf/',
   copilot: '.github/',
+  antigravity: '.agents/',
 } as const satisfies Record<AgentTarget, string>;
 
 /** Picker hint naming what the agent target writes (PRD §3.2). */
@@ -24,6 +26,7 @@ export const AGENT_HINTS = {
   claude: '.claude/ + CLAUDE.md',
   windsurf: '.windsurf/ + .devin/',
   copilot: '.github/',
+  antigravity: '.agents/',
 } as const satisfies Record<AgentTarget, string>;
 
 /**
@@ -44,7 +47,7 @@ export const AGENT_EXTRA_FOLDERS: Readonly<Partial<Record<AgentTarget, readonly 
   windsurf: ['.devin/'],
 };
 export interface AgentPromptInput {
-  /** Empty means none of the four has config yet, so all four start selected (PRD §3.5). */
+  /** Empty means no agent has config yet, so `DEFAULT_AGENTS` start selected (PRD §3.5). */
   readonly preselected: readonly AgentTarget[];
   /** `--agents` skips the prompt and replaces preselection. */
   readonly override?: readonly AgentTarget[];
@@ -57,7 +60,7 @@ export interface AgentStepInfo {
 
 /**
  * `--agents` wins. Otherwise agents whose config already exists are selected.
- * An empty preselection is all four.
+ * An empty preselection is `DEFAULT_AGENTS` (every agent but Antigravity).
  */
 export function resolvedAgents(
   preselected: readonly AgentTarget[],
@@ -65,7 +68,7 @@ export function resolvedAgents(
 ): AgentTarget[] {
   if (override !== undefined) return [...override];
   if (preselected.length > 0) return [...preselected];
-  return [...AGENT_TARGETS];
+  return [...DEFAULT_AGENTS];
 }
 
 export async function selectAgents(
