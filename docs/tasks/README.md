@@ -120,8 +120,8 @@ Size: **S** ≈ under 1 hour of agent work · **M** ≈ 1–3 hours · **L** ≈
 
 | ID | Task | Milestone | Depends on | Size | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [T104](T104-target-antigravity.md) | Antigravity target: agent selection and scoped rules | M21 | — | M | todo |
-| [T105](T105-antigravity-skills.md) | Antigravity: workflow and manual skills | M21 | T104 | M | todo |
+| [T104](T104-target-antigravity.md) | Antigravity target: agent selection and scoped rules | M21 | — | M | done |
+| [T105](T105-antigravity-skills.md) | Antigravity: workflow and manual skills | M21 | T104 | M | done |
 | [T106](T106-jest.md) | Content: Jest | M22 | — | M | todo |
 | [T107](T107-tailwind-3.md) | Content: Tailwind CSS v3 | M22 | — | M | todo |
 | [T108](T108-zod.md) | Content: Zod | M22 | — | M | todo |

@@ -47,8 +47,8 @@ export function greenfieldNextSteps(frameworks: readonly string[]): string[] {
   return lines;
 }
 
-/** Agents that get slash-command workflow files. Antigravity has none yet. */
-const WORKFLOW_AGENTS: ReadonlySet<AgentTarget> = new Set(['cursor', 'claude', 'windsurf', 'copilot']);
+/** Agents that get slash-command workflow files. */
+const WORKFLOW_AGENTS: ReadonlySet<AgentTarget> = new Set(['cursor', 'claude', 'windsurf', 'copilot', 'antigravity']);
 
 /**
  * PRD §3.3 step 8. Existing-project next steps are TTY chrome only. The

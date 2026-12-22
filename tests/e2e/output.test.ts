@@ -99,19 +99,48 @@ describe('output', () => {
     }
   });
 
-  it('Antigravity-only init writes .agents/rules files with a known trigger and nothing else agent-specific', async () => {
+  it('Antigravity-only init writes .agents rules with a known trigger, workflow skills, and nothing else agent-specific', async () => {
     const dir = await temp.copyFixture('next15-src');
     const result = await runCli(['init', '--yes', '--agents', 'antigravity', '--cwd', dir]);
     expect(result.code).toBe(0);
     const files = await generatedFiles(dir);
-    const rules = files.filter((file) => file.startsWith('.agents/'));
+    const rules = files.filter((file) => file.startsWith('.agents/rules/'));
     expect(rules.length).toBeGreaterThan(0);
     for (const file of rules) {
       expect(file).toMatch(/^\.agents\/rules\/agentinit-[a-z0-9-]+\.md$/u);
       assertAntigravityRule(file, await readFile(path.join(dir, file), 'utf8'));
     }
+    const skills = files.filter((file) => file.startsWith('.agents/skills/'));
+    expect(skills).toContain('.agents/skills/new-feature/SKILL.md');
+    for (const file of skills) {
+      expect(file).toMatch(/^\.agents\/skills\/[a-z0-9-]+\/SKILL\.md$/u);
+      assertSkill(file, await readFile(path.join(dir, file), 'utf8'));
+    }
     expect(files.filter((file) => !file.startsWith('.agents/'))).toEqual(['AGENTS.md', 'ARCHITECTURE.md']);
     await expect(await treeText(dir)).toMatchFileSnapshot('../__snapshots__/e2e/next15-src-antigravity.txt');
+  });
+
+  it.each([
+    { agents: 'antigravity,windsurf', absent: '.devin/skills/', snapshot: 'next15-src-antigravity-windsurf' },
+    { agents: 'antigravity,claude', absent: '.cursor/skills/', snapshot: 'next15-src-antigravity-claude' },
+  ])('init --agents $agents writes each workflow once per native skill folder', async ({ agents, absent, snapshot }) => {
+    const dir = await temp.copyFixture('next15-src');
+    expect((await runCli(['init', '--yes', '--agents', agents, '--cwd', dir])).code).toBe(0);
+    const files = await generatedFiles(dir);
+    expect(files).toContain('.agents/skills/new-feature/SKILL.md');
+    expect(files.some((file) => file.startsWith(absent))).toBe(false);
+    await assertAgentFormats(dir, { claude: agents.includes('claude'), copilot: false });
+    await expect(await treeText(dir)).toMatchFileSnapshot(`../__snapshots__/e2e/${snapshot}.txt`);
+  });
+
+  it('Cursor with Antigravity writes workflow skills only under .agents/skills', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    expect((await runCli(['init', '--yes', '--agents', 'cursor,antigravity', '--cwd', dir])).code).toBe(0);
+    const files = await generatedFiles(dir);
+    expect(files.filter((file) => file.endsWith('/SKILL.md')).every((file) => file.startsWith('.agents/skills/'))).toBe(
+      true,
+    );
+    expect(files).toContain('.agents/skills/new-feature/SKILL.md');
   });
 
   it('preselects Antigravity under --yes when .agents/rules exists', async () => {
@@ -251,14 +280,21 @@ async function assertNoBackslashes(root: string): Promise<void> {
   }
 }
 
-async function assertAgentFormats(root: string): Promise<void> {
+async function assertAgentFormats(
+  root: string,
+  entries: { readonly claude: boolean; readonly copilot: boolean } = { claude: true, copilot: true },
+): Promise<void> {
   const files = await generatedFiles(root);
-  expect(files).toContain('CLAUDE.md');
-  expect(files).toContain('.github/copilot-instructions.md');
-  const claude = await readFile(path.join(root, 'CLAUDE.md'), 'utf8');
-  expect(claude).toContain('@AGENTS.md');
-  const copilot = await readFile(path.join(root, '.github/copilot-instructions.md'), 'utf8');
-  expect(copilot).toContain('AGENTS.md');
+  if (entries.claude) {
+    expect(files).toContain('CLAUDE.md');
+    const claude = await readFile(path.join(root, 'CLAUDE.md'), 'utf8');
+    expect(claude).toContain('@AGENTS.md');
+  }
+  if (entries.copilot) {
+    expect(files).toContain('.github/copilot-instructions.md');
+    const copilot = await readFile(path.join(root, '.github/copilot-instructions.md'), 'utf8');
+    expect(copilot).toContain('AGENTS.md');
+  }
 
   for (const file of files) {
     const text = await readFile(path.join(root, file), 'utf8');
@@ -273,6 +309,7 @@ async function assertAgentFormats(root: string): Promise<void> {
     }
     else if (file.startsWith('.windsurf/rules/')) assertWindsurfRule(file, text);
     else if (file.startsWith('.agents/rules/')) assertAntigravityRule(file, text);
+    else if (file.startsWith('.agents/skills/') && file.endsWith('/SKILL.md')) assertSkill(file, text);
     else if (file.startsWith('.devin/skills/') && file.endsWith('/SKILL.md')) assertSkill(file, text);
     else if (file.startsWith('.github/instructions/') && file.endsWith('.instructions.md')) {
       assertCopilotInstruction(file, text);
@@ -312,8 +349,11 @@ function assertSkill(file: string, text: string): void {
   expect(typeof frontmatter.name, file).toBe('string');
   expect(typeof frontmatter.description, file).toBe('string');
   expect(frontmatter['disable-model-invocation'], file).toBe(true);
-  if (file.startsWith('.devin/skills/') || file.startsWith('.claude/skills/')) {
+  if (file.startsWith('.devin/skills/') || file.startsWith('.claude/skills/') || file.startsWith('.agents/skills/')) {
     expect(frontmatter.triggers, file).toEqual(['user']);
+  }
+  if (file.startsWith('.agents/skills/') && !file.startsWith('.agents/skills/agentinit-')) {
+    expect(frontmatter.description, file).toMatch(/^Run only when the user asks\. /u);
   }
 }
 

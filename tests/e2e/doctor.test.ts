@@ -1262,6 +1262,28 @@ describe('doctor with Antigravity', () => {
     expect(parseReport(doctor.stdout)).toEqual({ ok: true, issues: [], notices: [] });
   });
 
+  it.each(['antigravity,windsurf', 'antigravity,claude', 'cursor,claude,windsurf,copilot,antigravity'])(
+    'is clean after init --agents %s',
+    async (agents) => {
+      const dir = await copyFixture('next15-src');
+      expect((await runCli(['init', '--yes', '--agents', agents, '--cwd', dir])).code).toBe(0);
+      const doctor = await runCli(['doctor', '--json', '--cwd', dir]);
+      expect(doctor.code).toBe(0);
+      expect(parseReport(doctor.stdout)).toEqual({ ok: true, issues: [], notices: [] });
+    },
+  );
+
+  it('reports a missing Antigravity workflow skill', async () => {
+    const dir = await initAntigravity();
+    const skill = '.agents/skills/new-feature/SKILL.md';
+    await unlink(path.join(dir, skill));
+    const result = await runCli(['doctor', '--json', '--cwd', dir]);
+    expect(result.code).toBe(2);
+    expect(parseReport(result.stdout).issues).toContainEqual(
+      expect.objectContaining({ kind: 'missing', severity: 'error', path: skill }),
+    );
+  });
+
   it('reports a missing Antigravity rule', async () => {
     const dir = await initAntigravity();
     await unlink(path.join(dir, rule));

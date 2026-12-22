@@ -49,12 +49,17 @@ const WORKFLOW_FORMS = [
   { prefix: '.github/prompts/', suffix: '.prompt.md' },
 ] as const;
 
-/** Skill folders: Claude, Cursor, Devin Local, and Copilot workflow skills. */
+/**
+ * Skill folders: Claude, Cursor, Devin Local, Copilot, and Antigravity skills.
+ * Other tools also write `.agents/skills/`, so a path matching here is only a
+ * candidate; the manifest and hash checks decide whether agentinit wrote it.
+ */
 const SKILL_FORMS = [
   { prefix: '.claude/skills/', suffix: '/SKILL.md' },
   { prefix: '.cursor/skills/', suffix: '/SKILL.md' },
   { prefix: '.devin/skills/', suffix: '/SKILL.md' },
   { prefix: '.github/skills/', suffix: '/SKILL.md' },
+  { prefix: '.agents/skills/', suffix: '/SKILL.md' },
 ] as const;
 
 /**

@@ -16,9 +16,10 @@ const RULE_CHAR_LIMIT = 12_000;
  * A description that contains `:` or `#` is double-quoted so the frontmatter
  * stays valid YAML. A generated rule file of 12,000 characters or more is a
  * plan error. Workflows are skills under `.devin/skills/` (Devin Local).
- * When Claude Code is also selected, Devin Local loads the same skills from
- * `.claude/skills/`, so this adapter emits no workflow files in that case
- * (PRD §5.2). Those Claude skills also carry `triggers: [user]`. Slash-only
+ * When Claude Code or Antigravity is also selected, Devin Local loads the
+ * same skills from `.claude/skills/` or `.agents/skills/`, so this adapter
+ * emits no workflow files in that case (PRD §5.2). Those skills also carry
+ * `triggers: [user]`. Slash-only
  * invocation uses both `disable-model-invocation` (Cloud) and
  * `triggers: [user]` (Devin Local / CLI).
  */
@@ -30,7 +31,7 @@ export const windsurfAdapter: TargetAdapter = (ctx) => {
   }
   for (const fragment of ctx.fragments.auto) ops.push(autoRule(fragment));
   for (const fragment of ctx.fragments.manual) ops.push(manualRule(fragment));
-  if (!ctx.profile.agents.includes('claude')) {
+  if (!ctx.profile.agents.includes('claude') && !ctx.profile.agents.includes('antigravity')) {
     for (const workflow of ctx.workflows) ops.push(workflowSkillOp(workflow));
   }
   return ops;
