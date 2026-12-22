@@ -57,9 +57,10 @@ describe('existingNextSteps', () => {
     ]);
   });
 
-  it('omits the workflow step when only Antigravity is selected', () => {
+  it('suggests a workflow when only Antigravity is selected', () => {
     expect(existingNextSteps(['antigravity'], [{ id: 'new-feature', order: 50 }])).toEqual([
       { label: 'Review the changes', command: 'git diff' },
+      { label: 'Try a workflow', command: '/new-feature' },
       { label: 'Check for drift', command: 'npx @agentinit/cli doctor' },
     ]);
   });

@@ -303,11 +303,11 @@ Filter the list with `list --category library`, or get JSON with `list --json`.
 
 | Agent | Minimum | What we write |
 | :--- | :--- | :--- |
-| **Cursor** | 2.4 | `.cursor/rules/*.mdc`, `.cursor/skills/*/SKILL.md` (skipped when Claude Code is selected); reads `AGENTS.md` |
+| **Cursor** | 2.4 | `.cursor/rules/*.mdc`, `.cursor/skills/*/SKILL.md` (skipped when Claude Code or Antigravity is selected); reads `AGENTS.md` |
 | **Claude Code** | 2.1.84 | `CLAUDE.md` → `@AGENTS.md`, `.claude/rules/*.md`, `.claude/skills/*/SKILL.md` |
-| **Windsurf** | 3.9.19 | `.windsurf/rules/*.md`, `.devin/skills/*/SKILL.md` (skipped when Claude Code is selected); root `AGENTS.md` always-on |
+| **Windsurf** | 3.9.19 | `.windsurf/rules/*.md`, `.devin/skills/*/SKILL.md` (skipped when Claude Code or Antigravity is selected); root `AGENTS.md` always-on |
 | **GitHub Copilot** (VS Code) | 1.109 | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `.github/skills/*/SKILL.md`; reads `AGENTS.md` |
-| **Antigravity** | Not pinned (checked against App 2.42.0) | `.agents/rules/*.md`; reads `AGENTS.md`. Selected only when `.agents/rules/`, `.agents/workflows/`, or `.agent/` exists, or with `--agents antigravity` |
+| **Antigravity** | Not pinned (checked against App 2.42.0) | `.agents/rules/*.md`, `.agents/skills/*/SKILL.md`; reads `AGENTS.md`. Selected only when `.agents/rules/`, `.agents/workflows/`, or `.agent/` exists, or with `--agents antigravity` |
 
 [`docs/compatibility.md`](docs/compatibility.md) gives the minimum for each kind of file (rules, workflows, `AGENTS.md`), the changelog entry behind it, and known caveats. For example, no Cursor changelog says when it started reading `AGENTS.md`.
 

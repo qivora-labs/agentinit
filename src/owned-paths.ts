@@ -49,12 +49,13 @@ const WORKFLOW_FORMS = [
   { prefix: '.github/prompts/', suffix: '.prompt.md' },
 ] as const;
 
-/** Skill folders: Claude, Cursor, Devin Local, and Copilot workflow skills. */
+/** Skill folders: Claude, Cursor, Devin Local, Copilot, and Antigravity skills. */
 const SKILL_FORMS = [
   { prefix: '.claude/skills/', suffix: '/SKILL.md' },
   { prefix: '.cursor/skills/', suffix: '/SKILL.md' },
   { prefix: '.devin/skills/', suffix: '/SKILL.md' },
   { prefix: '.github/skills/', suffix: '/SKILL.md' },
+  { prefix: '.agents/skills/', suffix: '/SKILL.md' },
 ] as const;
 
 /**

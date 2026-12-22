@@ -294,6 +294,31 @@ describe('init --no-workflows', () => {
     expect(files.some((file) => file.startsWith('.windsurf/rules/'))).toBe(true);
   });
 
+  it('deletes Antigravity workflow skills when a re-run passes --no-workflows', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    expect((await runCli(['init', '--yes', '--agents', 'antigravity', '--cwd', dir])).code).toBe(0);
+    expect(await listFiles(dir)).toContain('.agents/skills/new-feature/SKILL.md');
+
+    expect((await runCli(['init', '--yes', '--no-workflows', '--cwd', dir])).code).toBe(0);
+    const files = await listFiles(dir);
+    expect(files.some((file) => file.startsWith('.agents/skills/'))).toBe(false);
+    expect(files.some((file) => file.startsWith('.agents/rules/'))).toBe(true);
+    const manifest = await readManifest(dir, pkg.version);
+    expect(Object.keys(manifest?.files ?? {}).some((key) => key.startsWith('.agents/skills/'))).toBe(false);
+  });
+
+  it('deletes Windsurf .devin/skills once Antigravity is added', async () => {
+    const dir = await temp.copyFixture('next15-src');
+    expect((await runCli(['init', '--yes', '--agents', 'windsurf', '--cwd', dir])).code).toBe(0);
+    expect(await listFiles(dir)).toContain('.devin/skills/new-feature/SKILL.md');
+
+    expect((await runCli(['init', '--yes', '--agents', 'windsurf,antigravity', '--cwd', dir])).code).toBe(0);
+    const files = await listFiles(dir);
+    expect(files.some((file) => file.startsWith('.devin/skills/'))).toBe(false);
+    expect(files).toContain('.agents/skills/new-feature/SKILL.md');
+    expect(files.some((file) => file.startsWith('.windsurf/rules/'))).toBe(true);
+  });
+
   it('deletes old workflow files when Customize turns workflows off', async () => {
     const dir = await temp.copyFixture('next15-src');
     expect((await runCli(['init', '--yes', '--agents', 'cursor', '--cwd', dir])).code).toBe(0);

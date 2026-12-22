@@ -5,7 +5,7 @@ import { buildPlan } from '../../src/plan/build-plan.js';
 import { renderTargetContext } from '../../src/plan/render.js';
 import { loadRegistry } from '../../src/registry/load.js';
 import { antigravityAdapter } from '../../src/targets/antigravity.js';
-import type { FileOp } from '../../src/types.js';
+import type { AgentTarget, FileOp } from '../../src/types.js';
 import { layeredFragment, profile, resolved, ruleFragment, workflowFragment } from '../plan/helpers.js';
 
 const RULE_BYTE_LIMIT = 24_000;
@@ -108,38 +108,87 @@ describe('antigravityAdapter', () => {
           scope: 'manual',
           order: 50,
           description: 'Manual only when mentioned.',
-          body: 'MANUAL_RULE',
+          body: '## Boundary\n\nApply this only when invoked.\n\nALWAYS wait for an explicit request.\n',
         }),
       ],
-      [workflowFragment({ id: 'new-feature', name: 'New feature', order: 50, body: 'WORKFLOW' })],
+      [
+        workflowFragment({
+          id: 'new-feature',
+          name: 'New feature',
+          order: 50,
+          argumentHint: '<feature-name>',
+          body: '## Purpose\n\nPlan the files, then implement them.\n\n## Steps\n\n1. Read `AGENTS.md`.\n',
+        }),
+      ],
     ),
   );
   const ops = antigravityAdapter(ctx);
 
-  it('writes one glob rule and one model_decision rule, and nothing for always, manual, or workflows', async () => {
+  it('writes a glob rule, a model_decision rule, a manual skill, and a workflow skill, and nothing for always', async () => {
     expect(ops.map((op) => op.path)).toEqual([
       '.agents/rules/agentinit-app-router.md',
       '.agents/rules/agentinit-zustand.md',
+      '.agents/skills/agentinit-review/SKILL.md',
+      '.agents/skills/new-feature/SKILL.md',
     ]);
-    expect(ops.map((op) => ({ kind: op.kind, target: op.target, blockId: op.blockId }))).toEqual([
-      { kind: 'file', target: 'antigravity', blockId: undefined },
-      { kind: 'file', target: 'antigravity', blockId: undefined },
-    ]);
+    expect(new Set(ops.map((op) => `${op.kind}:${op.target}:${String(op.blockId)}`))).toEqual(
+      new Set(['file:antigravity:undefined']),
+    );
 
     const glob = content(ops, '.agents/rules/agentinit-app-router.md');
     const auto = content(ops, '.agents/rules/agentinit-zustand.md');
-    for (const text of [glob, auto]) {
+    const manual = content(ops, '.agents/skills/agentinit-review/SKILL.md');
+    const workflow = content(ops, '.agents/skills/new-feature/SKILL.md');
+    for (const text of [glob, auto, manual, workflow]) {
       expect(text.endsWith('\n')).toBe(true);
       expect(text.endsWith('\n\n')).toBe(false);
       expect(text).not.toContain('\r');
       expect(text).not.toContain('ALWAYS_RULE');
-      expect(text).not.toContain('MANUAL_RULE');
     }
     expect(glob).not.toContain('description');
     expect(auto).not.toContain('globs');
+    expect(manual).toContain('ALWAYS wait for an explicit request.');
 
     await expect(glob).toMatchFileSnapshot('../__snapshots__/targets/antigravity-glob.md');
     await expect(auto).toMatchFileSnapshot('../__snapshots__/targets/antigravity-auto.md');
+    await expect(manual).toMatchFileSnapshot('../__snapshots__/targets/antigravity-manual-skill.md');
+    await expect(workflow).toMatchFileSnapshot('../__snapshots__/targets/antigravity-workflow-skill.md');
+  });
+
+  it('gives skills slash-only frontmatter and starts workflow descriptions with a user-only request', () => {
+    expect(parseYaml(frontmatter(content(ops, '.agents/skills/new-feature/SKILL.md')))).toEqual({
+      name: 'new-feature',
+      description: 'Run only when the user asks. A workflow.',
+      'argument-hint': '<feature-name>',
+      'disable-model-invocation': true,
+      triggers: ['user'],
+    });
+    expect(parseYaml(frontmatter(content(ops, '.agents/skills/agentinit-review/SKILL.md')))).toEqual({
+      name: 'agentinit-review',
+      description: 'Manual only when mentioned.',
+      'disable-model-invocation': true,
+      triggers: ['user'],
+    });
+  });
+
+  it('rejects a workflow whose skill path matches a manual skill', () => {
+    const run = (): FileOp[] =>
+      antigravityAdapter(
+        renderTargetContext(
+          profile(),
+          resolved(
+            [
+              layeredFragment(),
+              ruleFragment({ id: 'forms', name: 'Forms', category: 'library', scope: 'manual', order: 40, body: 'RULE' }),
+            ],
+            [workflowFragment({ id: 'agentinit-forms', name: 'Forms workflow', order: 50, body: 'WORKFLOW' })],
+          ),
+        ),
+      );
+    expect(run).toThrow(AgentInitError);
+    expect(run).toThrow(
+      'Workflow "agentinit-forms" and manual fragment "forms" both write ".agents/skills/agentinit-forms/SKILL.md".',
+    );
   });
 
   it('serializes globs as one comma-separated string relative to the repository root', () => {
@@ -229,30 +278,74 @@ describe('antigravityAdapter', () => {
     expect(run).toThrow(/Antigravity rule for fragment "zustand" is \d+ bytes/u);
   });
 
-  it('adds .agents/rules files only when antigravity is selected', () => {
-    const selection = resolved(
-      [
-        layeredFragment(),
-        ruleFragment({
-          id: 'app-router',
-          name: 'App Router',
-          category: 'framework',
-          scope: 'glob',
-          order: 30,
-          globs: ['{{src}}**/*.ts'],
-          body: 'GLOB_RULE',
-        }),
-      ],
-      [workflowFragment({ id: 'new-feature', name: 'New feature', order: 50, body: 'WORKFLOW' })],
-    );
+  const selection = resolved(
+    [
+      layeredFragment(),
+      ruleFragment({
+        id: 'app-router',
+        name: 'App Router',
+        category: 'framework',
+        scope: 'glob',
+        order: 30,
+        globs: ['{{src}}**/*.ts'],
+        body: 'GLOB_RULE',
+      }),
+    ],
+    [workflowFragment({ id: 'new-feature', name: 'New feature', order: 50, body: 'WORKFLOW' })],
+  );
+  const skillPaths = (agents: AgentTarget[], includeWorkflows = true): string[] =>
+    buildPlan(profile({ agents }), selection, { includeWorkflows })
+      .ops.map((op) => op.path)
+      .filter((path) => path.endsWith('/SKILL.md'));
+
+  it('adds .agents files only when antigravity is selected', () => {
     expect(buildPlan(profile({ agents: ['antigravity'] }), selection).ops.map((op) => op.path)).toEqual([
       '.agents/rules/agentinit-app-router.md',
+      '.agents/skills/new-feature/SKILL.md',
       'AGENTS.md',
       'ARCHITECTURE.md',
     ]);
     expect(
       buildPlan(profile({ agents: ['cursor'] }), selection).ops.some((op) => op.path.startsWith('.agents/')),
     ).toBe(false);
+  });
+
+  it('writes no workflow skills when workflows are off', () => {
+    expect(skillPaths(['antigravity'], false)).toEqual([]);
+  });
+
+  it.each<{ behavior: string; agents: AgentTarget[]; skills: string[] }>([
+    {
+      behavior: 'Windsurf skips .devin/skills, which Devin Local reads from .agents/skills',
+      agents: ['windsurf', 'antigravity'],
+      skills: ['.agents/skills/new-feature/SKILL.md'],
+    },
+    {
+      behavior: 'Cursor skips .cursor/skills, which Cursor reads from .agents/skills',
+      agents: ['cursor', 'antigravity'],
+      skills: ['.agents/skills/new-feature/SKILL.md'],
+    },
+    {
+      behavior: 'Claude Code keeps .claude/skills, the only folder it reads',
+      agents: ['claude', 'antigravity'],
+      skills: ['.agents/skills/new-feature/SKILL.md', '.claude/skills/new-feature/SKILL.md'],
+    },
+    {
+      behavior: 'Copilot keeps .github/skills, the only folder VS Code documents',
+      agents: ['copilot', 'antigravity'],
+      skills: ['.agents/skills/new-feature/SKILL.md', '.github/skills/new-feature/SKILL.md'],
+    },
+    {
+      behavior: 'every agent writes one copy per native folder',
+      agents: ['cursor', 'claude', 'windsurf', 'copilot', 'antigravity'],
+      skills: [
+        '.agents/skills/new-feature/SKILL.md',
+        '.claude/skills/new-feature/SKILL.md',
+        '.github/skills/new-feature/SKILL.md',
+      ],
+    },
+  ])('with Antigravity selected, $behavior', ({ agents, skills }) => {
+    expect(skillPaths(agents)).toEqual(skills);
   });
 
   it('gives every rule from the bundled registry frontmatter with a known trigger', async () => {
@@ -266,7 +359,7 @@ describe('antigravityAdapter', () => {
       }),
       resolved(rules),
     );
-    const ruleOps = plan.ops.filter((op) => op.target === 'antigravity');
+    const ruleOps = plan.ops.filter((op) => op.target === 'antigravity' && op.path.startsWith('.agents/rules/'));
     expect(ruleOps.length).toBeGreaterThan(0);
     for (const op of ruleOps) {
       expect(op.path, op.path).toMatch(/^\.agents\/rules\/agentinit-[a-z0-9-]+\.md$/u);

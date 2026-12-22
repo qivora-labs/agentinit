@@ -13,15 +13,16 @@ type CursorRuleScope = 'glob' | 'auto' | 'manual';
  * A description that contains `:` or `#` is double-quoted so the frontmatter
  * stays valid YAML.
  * Workflows are skills under `.cursor/skills/` (Cursor 2.4+). When Claude Code
- * is also selected, Cursor loads the same skills from `.claude/skills/`, so
- * this adapter emits no workflow files in that case (PRD §5.2).
+ * or Antigravity is also selected, Cursor loads the same skills from
+ * `.claude/skills/` or `.agents/skills/`, so this adapter emits no workflow
+ * files in that case (PRD §5.2).
  */
 export const cursorAdapter: TargetAdapter = (ctx) => {
   const ops: FileOp[] = [];
   for (const fragment of ctx.fragments.glob) ops.push(ruleOp(fragment, 'glob'));
   for (const fragment of ctx.fragments.auto) ops.push(ruleOp(fragment, 'auto'));
   for (const fragment of ctx.fragments.manual) ops.push(ruleOp(fragment, 'manual'));
-  if (!ctx.profile.agents.includes('claude')) {
+  if (!ctx.profile.agents.includes('claude') && !ctx.profile.agents.includes('antigravity')) {
     for (const workflow of ctx.workflows) ops.push(workflowSkillOp(workflow));
   }
   return ops;

@@ -48,6 +48,8 @@ describe('isOwnedPath / isOwnedBlockKey', () => {
     '.github/prompts/agentinit-forms.prompt.md',
     '.github/skills/write-tests/SKILL.md',
     '.github/skills/agentinit-forms/SKILL.md',
+    '.agents/skills/new-feature/SKILL.md',
+    '.agents/skills/agentinit-forms/SKILL.md',
   ])('accepts owned whole-file path %s', (filePath) => {
     expect(isOwnedPath(filePath)).toBe(true);
   });
@@ -60,7 +62,8 @@ describe('isOwnedPath / isOwnedBlockKey', () => {
     '.cursor/rules/../../x.mdc',
     '.agents/rules/custom.md',
     '.agents/rules/nested/agentinit-zustand.md',
-    '.agents/skills/review/SKILL.md',
+    '.agents/skills/team/review/SKILL.md',
+    '.agents/skills/review/notes.md',
     'AGENTS.md',
     'CLAUDE.md',
     'ARCHITECTURE.md',
@@ -106,6 +109,7 @@ describe('isOwnedPath / isOwnedBlockKey', () => {
     '.claude/skills/new-feature/SKILL.md',
     '.cursor/skills/new-feature/SKILL.md',
     '.devin/skills/new-feature/SKILL.md',
+    '.agents/skills/new-feature/SKILL.md',
   ])('classifies workflow path %s', (filePath) => {
     expect(isOwnedWorkflowPath(filePath)).toBe(true);
     expect(ownedRuleId(filePath)).toBeUndefined();
