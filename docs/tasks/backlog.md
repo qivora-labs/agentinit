@@ -5,9 +5,9 @@ Plans after the current active task set, grouped by the release they are planned
 - The release order below is approved and matches PRD §7. The details inside each item are proposals until its task file is written, and most need a PRD change that the item names.
 - User issues should set the order inside a release. Task files written too early go stale.
 
-Item ids (`P1.4a`, `P2.5`, `J1`) are stable, because task files refer to them. They do not encode the release: the `P2` items shipped in v0.3 and the `P3` items ship in v0.4 and later.
+Item ids (`P1.4a`, `P2.5`, `J1`) are stable, because task files refer to them. They do not encode the release: the `P2` items shipped in v0.3 and the `P3` items ship in v0.4, v0.5, and later.
 
-Active 0.4 tasks are in [`README.md`](README.md). Completed tasks for 0.1.x through 0.3 are in [`completed.md`](completed.md).
+Active 0.4 and 0.5 tasks are in [`README.md`](README.md). Completed tasks for 0.1.x through 0.3 are in [`completed.md`](completed.md).
 
 ## Release order
 
@@ -18,8 +18,9 @@ Decided by the owner on 2026-11-12. It replaces the earlier order (v0.2 lifecycl
 | 0.1.2 | Fixes for projects that are already supported | T55–T58 (were P1.4a, P1.4b, P1.8, P1.6) |
 | 0.2 | JavaScript projects and older stacks | T59–T76 (were J1–J6, P1.1, plus language-change, module-system, and version-aware `unselected`) |
 | 0.3 | Lifecycle and customization | T77–T95 (were P2.1–P2.6, plus version-aware `missing`; T94–T95 added 2026-12-16 as 0.3 release blockers) |
-| 0.4 | Breadth | T96–T123 (were P3.1, the selected part of P3.2, and P3.3 for Antigravity only) |
-| 0.5+ | Frameworks beyond JavaScript and TypeScript | P3.5 |
+| 0.4 | Coverage and Antigravity | T104–T123 (were the selected part of P3.2, and P3.3 for Antigravity only) |
+| 0.5 | Monorepos | T96–T103, T124, T125 (were P3.1) |
+| 0.6+ | Frameworks beyond JavaScript and TypeScript | P3.5 |
 | By demand | Remaining JavaScript and TypeScript coverage | P3.2 (rest) |
 | Unscheduled | Low impact, or blocked on a third party | P1.5, P3.6 |
 
@@ -28,11 +29,12 @@ Decisions behind this order:
 - **JavaScript moves from v0.4+ to v0.2.** The tool should be useful for real JavaScript and TypeScript projects before it gains lifecycle commands or frameworks in other languages.
 - **One set of fragments for both languages.** JavaScript support reuses the existing fragments: globs follow the project's language (J2) and each fragment carries a JavaScript example beside the TypeScript one (J3). There are no `express-js`-style fragment ids.
 - **Older majors ship with JavaScript** (P1.1). Jest and Tailwind v3 stay in coverage expansion (P3.2).
-- **Beyond JavaScript and TypeScript, support is per framework, not per language.** Frameworks in Python, PHP, Java, Go, and Dart come in v0.5 or later, ordered by demand (P3.5).
+- **Beyond JavaScript and TypeScript, support is per framework, not per language.** Frameworks in Python, PHP, Java, Go, and Dart come in v0.6 or later, ordered by demand (P3.5).
 
-Owner decisions on 2026-12-22 for 0.4:
+Owner decisions on 2026-12-22 for 0.4 and 0.5:
 
 - **Scope:** P3.1 (monorepos), a selection from P3.2 (coverage), and P3.3 narrowed to Antigravity. Other targets (Zed, Cline / Roo, Kiro, JetBrains Junie) are dropped.
+- **Two releases, not one:** coverage and Antigravity ship as 0.4; monorepo support ships as 0.5, after `0.4.0` is published. The content work is low risk and helps every single-package project, so it should not wait for the largest feature. Frameworks beyond JavaScript and TypeScript move to 0.6+.
 - **No automated rule-effectiveness harness** (2026-12-21). The manual effectiveness check in PRD §8.3 stays a release gate.
 - **Optional folder scaffolding**, listed in PRD §7 v0.4 since v0.1, is not in 0.4. It moves to Unscheduled as P3.6.
 
@@ -98,14 +100,22 @@ Owner decisions on 2026-11-30: all six items ship in 0.3 (P2.4 and P2.5 join the
 
 ---
 
-## v0.4 — Breadth
+## v0.4 — Coverage and Antigravity
 
-Minor release. Task files are milestones M20–M24 in [`README.md`](README.md). Work lands on `release/0.4` (see Owner operations).
+Minor release. Task files are milestones M21–M24 in [`README.md`](README.md). Work lands on `release/0.4` (see Owner operations).
 
-- ~~P3.1 Monorepo support~~ — [T96](T96-workspace-packages.md)–[T103](T103-monorepo-fixtures-docs.md). Owner (2026-12-22): nested core + root rules.
 - ~~P3.2 Coverage expansion (selected part)~~ — libraries [T106](T106-jest.md)–[T113](T113-trpc.md) (Jest, Tailwind CSS v3, Zod, Vite, Prisma, Drizzle, Redux Toolkit, tRPC); frameworks [T114](T114-component-file-frameworks.md)–[T120](T120-astro.md) (component-file support, NestJS, Hono, Vue.js, Angular, Svelte & SvelteKit, Astro). The rest stays below.
 - ~~P3.3 More targets (Antigravity only)~~ — [T104](T104-target-antigravity.md), [T105](T105-antigravity-skills.md).
 - 0.4 fixtures, eval, and release gate — [T121](T121-fixtures-docs-0-4.md), [T122](T122-effectiveness-eval-0-4.md), [T123](T123-release-gate-0-4.md).
+
+---
+
+## v0.5 — Monorepos
+
+Minor release. Task files are milestones M20 and M25 in [`README.md`](README.md). Work lands on `release/0.5`, cut from `main` after `0.4.0` is published (see Owner operations).
+
+- ~~P3.1 Monorepo support~~ — [T96](T96-workspace-packages.md)–[T103](T103-monorepo-fixtures-docs.md). Owner (2026-12-22): nested core + root rules.
+- 0.5 eval and release gate — [T124](T124-effectiveness-eval-0-5.md), [T125](T125-release-gate-0-5.md).
 
 ---
 
@@ -124,7 +134,7 @@ Minor release. Task files are milestones M20–M24 in [`README.md`](README.md). 
 
 ---
 
-## v0.5+ — Frameworks beyond JavaScript and TypeScript
+## v0.6+ — Frameworks beyond JavaScript and TypeScript
 
 ### P3.5 Frameworks in Python, PHP, Java, Go, and Dart
 - **Problem:** developers in these languages mostly work inside a framework, and the framework's conventions are what an agent gets wrong. Detection and the profile are built on `package.json` (`packages`, `packageManager`, `scripts`), so no framework outside npm can be detected.
@@ -163,7 +173,8 @@ Minor release. Task files are milestones M20–M24 in [`README.md`](README.md). 
 - ~~P2.1–P2.6 and the 2026-11-30 0.3 addition~~ — [T77](T77-sync-core.md)–[T93](T93-release-gate-0-3.md) (see the v0.3 section above).
 - ~~P1.7 Windsurf workflows move to skills~~ — [T94](T94-windsurf-workflow-skills.md). Owner (2026-12-16): 0.3 release blocker after T93 compatibility re-verify.
 - ~~Copilot workflows move to skills~~ — [T95](T95-copilot-workflow-skills.md). Owner (2026-12-16): 0.3 release blocker; Copilot harness sessions do not load `.github/prompts/*.prompt.md`.
-- ~~P3.1, selected P3.2, P3.3 (Antigravity)~~ — [T96](T96-workspace-packages.md)–[T123](T123-release-gate-0-4.md) (see the v0.4 section above).
+- ~~Selected P3.2, P3.3 (Antigravity)~~ — [T104](T104-target-antigravity.md)–[T123](T123-release-gate-0-4.md) (see the v0.4 section above).
+- ~~P3.1 Monorepo support~~ — [T96](T96-workspace-packages.md)–[T103](T103-monorepo-fixtures-docs.md), [T124](T124-effectiveness-eval-0-5.md), [T125](T125-release-gate-0-5.md) (see the v0.5 section above).
 
 ## Owner operations (not tasks)
 
@@ -176,3 +187,4 @@ Repository and account settings an agent can't change. Tick them off here.
 - [x] After the 0.2 planning PR merges to `main`, create `release/0.2` from `main` and protect it the same way as `main` (required CI checks; PRs required). 0.2 task PRs target that branch.
 - [ ] After the 0.3 planning PR merges to `main`, create `release/0.3` from `main` and protect it the same way. 0.3 task PRs target that branch. Delete `release/0.2` once nothing targets it.
 - [ ] After the 0.4 planning PR merges to `main`, create `release/0.4` from `main` and protect it the same way. 0.4 task PRs target that branch. Delete `release/0.3` (shipped as `0.3.0`) and any remaining `release/0.2`.
+- [ ] After `0.4.0` is published, create `release/0.5` from `main` and protect it the same way. 0.5 task PRs target that branch. Delete `release/0.4` once nothing targets it.

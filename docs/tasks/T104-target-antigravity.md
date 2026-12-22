@@ -44,7 +44,7 @@ Record the answers under **Notes** and in the PRD.
 
 ## Out of scope
 - Workflow and manual skills (T105).
-- Monorepo glob prefixes (T100 applies them to every target, Antigravity included).
+- Monorepo glob prefixes (T100 in v0.5 applies them to every target, Antigravity included).
 - Migrating a legacy `.agent/` folder, or writing `.agents/rules.json`.
 - Legacy Markdown workflows in `.agents/workflows/` (deprecated by Antigravity).
 

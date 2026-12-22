@@ -8,7 +8,7 @@
 Detection at a monorepo root returns one profile per workspace package plus the facts shared by the whole repository, so the plan can write a nested core per package and root rules with package-prefixed globs.
 
 ## Context
-Owner decision (2026-12-22): **nested core + root rules** (PRD §7 v0.4). Each package gets its own `AGENTS.md`; scoped rules and workflows are written once at the root. `detectProject` already works inside a package (T55 resolves versions and the package manager from the lookup root), so per-package detection should reuse it rather than fork it.
+Owner decision (2026-12-22): **nested core + root rules** (PRD §7 v0.5). Each package gets its own `AGENTS.md`; scoped rules and workflows are written once at the root. `detectProject` already works inside a package (T55 resolves versions and the package manager from the lookup root), so per-package detection should reuse it rather than fork it.
 
 ## Decisions (owner, before starting)
 Record the answers under **Notes** and in the PRD (§3.3, §4.3).
@@ -19,7 +19,7 @@ Record the answers under **Notes** and in the PRD (§3.3, §4.3).
 ## Scope
 1. `detectProject` at a root: call `listWorkspacePackages` (T96), then run the existing per-project detection for each package with the monorepo root as the lookup root.
 2. Root-level detection of the shared facts above, without double-counting packages' files (layout and conventions scans stay inside each package).
-3. The `{{pkg}}` placeholder (PRD §7 v0.4): the package path with a trailing slash (`apps/web/`), empty for a single project. Add it to `src/plan/placeholders.ts` and the placeholder docs in PRD §4.4; `check-registry` accepts it.
+3. The `{{pkg}}` placeholder (PRD §7 v0.5): the package path with a trailing slash (`apps/web/`), empty for a single project. Add it to `src/plan/placeholders.ts` and the placeholder docs in PRD §4.4; `check-registry` accepts it.
 4. Time budget: measure detection on a 10-package synthetic monorepo; record timings under **Notes** (PRD §8.1).
 5. Unit tests for each part; fixture with a Next.js app, a React + Vite app, an Express API, and a plain TypeScript library.
 

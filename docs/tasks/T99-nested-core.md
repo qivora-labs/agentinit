@@ -8,7 +8,7 @@
 In a monorepo, the root `AGENTS.md` holds what applies to the whole repository and each package gets its own `AGENTS.md` (plus the small entry files agents need to load it).
 
 ## Context
-Owner decision (2026-12-22): nested core + root rules. Research on 2026-12-21 (summarized in PRD §7 v0.4):
+Owner decision (2026-12-22): nested core + root rules. Research on 2026-12-21 (summarized in PRD §7 v0.5):
 - Cursor, Devin Local / Windsurf, Copilot cloud agent, and Copilot CLI load a nested `AGENTS.md` when working in that folder.
 - Claude Code reads `AGENTS.md` only when there is no `CLAUDE.md`, so each package needs `<pkg>/CLAUDE.md` with `@AGENTS.md` (nested `CLAUDE.md` loads on demand; imports resolve relative to the importing file).
 - Antigravity reads `AGENTS.md` in the workspace folder and its parents, not in subfolders (research 2026-12-22). A package's `AGENTS.md` loads only when that package folder is opened as the workspace; with the repository root open, Antigravity sees only the root `AGENTS.md`. No extra file helps, so this is documented, not worked around.

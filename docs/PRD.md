@@ -763,7 +763,7 @@ Each issue includes the command that fixes it (usually re-running `init`). `--js
 - [ ] Dogfood: run `agentinit init` on this repository (hand-written content stays outside managed blocks) and run `agentinit doctor` in CI.
 - [ ] Publish `@agentinit/cli@0.1.0`.
 
-The order of v0.2 and later was changed by the owner on 2026-11-12: JavaScript support moved from v0.4+ to v0.2, and lifecycle, breadth, and frameworks in other languages each moved one release later. Item-level plans are in [`docs/tasks/backlog.md`](tasks/backlog.md).
+The order of v0.2 and later was changed by the owner on 2026-11-12: JavaScript support moved from v0.4+ to v0.2, and lifecycle, breadth, and frameworks in other languages each moved one release later. On 2026-12-22 the owner split breadth into v0.4 (coverage and Antigravity) and v0.5 (monorepos), so frameworks in other languages moved to v0.6+. Item-level plans are in [`docs/tasks/backlog.md`](tasks/backlog.md).
 
 ### v0.2 — JavaScript and older stacks
 Item-level tasks are T59–T76 in [`docs/tasks/README.md`](tasks/README.md). Owner decisions on 2026-11-13. Shipped for `@agentinit/cli@0.2.0` (gate: [`docs/release-checklist.md`](release-checklist.md) §0.2.0; JS eval go in [`docs/evals/results-v0.2.md`](evals/results-v0.2.md)):
@@ -786,9 +786,8 @@ Item-level tasks are T77–T95 in [`docs/tasks/README.md`](tasks/README.md); wor
 - [x] Unpinned CI keeps passing on upgrade: an output that is new in a newer CLI is a `missing` **warning** while CLI versions differ (§6.5).
 - [x] Windsurf and Copilot workflows ship as skills (`.devin/skills/`, `.github/skills/`); leftover Cascade workflows and Local-only prompt files are cleaned up on re-run (T94, T95).
 
-### v0.4 — Breadth
-Item-level tasks are T96–T123 in [`docs/tasks/README.md`](tasks/README.md); work lands on a `release/0.4` branch that merges to `main` once for `0.4.0`. Scope and decisions by the owner on 2026-12-22:
-- [ ] **Monorepo support** — nested core + root rules. At a monorepo root, agentinit discovers the workspace packages and detects each one. The root `AGENTS.md` holds repository-wide content and a Packages table, and each package gets its own `AGENTS.md`. Each package also gets a `CLAUDE.md` that imports it (Claude Code skips nested `AGENTS.md` when a root `CLAUDE.md` exists). Scoped rules and workflows are written once at the root, with globs prefixed by the package path (`{{pkg}}`). One manifest at the root records each package's selections. Running inside a single package keeps working.
+### v0.4 — Coverage and Antigravity
+Item-level tasks are T104–T123 in [`docs/tasks/README.md`](tasks/README.md); work lands on a `release/0.4` branch that merges to `main` once for `0.4.0`. Scope and decisions by the owner on 2026-12-22, including the split of the original breadth release into v0.4 and v0.5:
 - [ ] **Coverage** — libraries: Jest, Tailwind CSS v3, Zod, Vite, Prisma, Drizzle, Redux Toolkit, tRPC. Frameworks: NestJS, Hono, Vue.js (with Vite), Angular, Svelte and SvelteKit, Astro. Component-file frameworks (`.vue`, `.svelte`, `.astro`, Angular templates) get registry and detection support first. Version ranges follow §9.
 - [ ] **Antigravity target** (the only new agent in 0.4; covers the Antigravity App, IDE extensions, and CLI):
   - No entry file: Antigravity reads the root `AGENTS.md` natively.
@@ -797,7 +796,14 @@ Item-level tasks are T96–T123 in [`docs/tasks/README.md`](tasks/README.md); wo
   - Antigravity is preselected only when Antigravity files (`.agents/rules/`, `.agents/workflows/`, or a legacy `.agent/` folder) exist.
 - [ ] Unpinned CI keeps passing on upgrade: new coverage and new outputs are **warnings** while CLI versions differ (§6.5).
 
-Not in 0.4: other targets (Zed, Cline / Roo, Kiro, Junie), Nuxt, Expo / React Native, React Router v7, and opt-in folder scaffolding (backlog).
+Not in 0.4: monorepo support (v0.5), other targets (Zed, Cline / Roo, Kiro, Junie), Nuxt, Expo / React Native, React Router v7, and opt-in folder scaffolding (backlog).
+
+**Antigravity** (vendor docs, checked 2026-12-22; re-verified per task): Antigravity replaced Gemini CLI for free and Google AI Pro / Ultra users on 2026-06-18. Rule files without valid `trigger` frontmatter are silently dropped, and files over 24,000 bytes are truncated.
+
+### v0.5 — Monorepos
+Item-level tasks are T96–T103, T124, and T125 in [`docs/tasks/README.md`](tasks/README.md); work lands on a `release/0.5` branch, cut from `main` after `0.4.0` is published, that merges to `main` once for `0.5.0`. Scope and decisions by the owner on 2026-12-22:
+- [ ] **Monorepo support** — nested core + root rules. At a monorepo root, agentinit discovers the workspace packages and detects each one. The root `AGENTS.md` holds repository-wide content and a Packages table, and each package gets its own `AGENTS.md`. Each package also gets a `CLAUDE.md` that imports it (Claude Code skips nested `AGENTS.md` when a root `CLAUDE.md` exists). Scoped rules and workflows are written once at the root, with globs prefixed by the package path (`{{pkg}}`). One manifest at the root records each package's selections. Running inside a single package keeps working.
+- [ ] Unpinned CI keeps passing on upgrade: for single-package projects, outputs new in 0.5 are **warnings** while CLI versions differ (§6.5).
 
 **Agent behavior behind the monorepo design** (vendor docs, checked 2026-12-21; re-verified per task):
 - Nested `AGENTS.md`:
@@ -806,9 +812,9 @@ Not in 0.4: other targets (Zed, Cline / Roo, Kiro, Junie), Nuxt, Expo / React Na
   - Claude Code reads `AGENTS.md` only when there is no `CLAUDE.md`. A nested `CLAUDE.md` loads on demand, and its imports resolve relative to that file.
 - Globs in root-level rule files are relative to the repository root in Claude Code (`paths`) and VS Code Copilot (`applyTo`). The Cursor and GitHub Copilot examples imply the same base; Devin / Windsurf does not document one.
 - Nested rule and skill folders are documented for only some agents, so they are not used.
-- Antigravity (checked 2026-12-22) replaced Gemini CLI for free and Google AI Pro / Ultra users on 2026-06-18. It reads `AGENTS.md` and `.agents/` in the workspace folder and each parent up to the repository root, but not in subfolders, so a package's `AGENTS.md` loads only when that package is the open workspace. Rule files without valid `trigger` frontmatter are silently dropped, and files over 24,000 bytes are truncated.
+- Antigravity reads `AGENTS.md` and `.agents/` in the workspace folder and each parent up to the repository root, but not in subfolders, so a package's `AGENTS.md` loads only when that package is the open workspace (checked 2026-12-22).
 
-### v0.5+ — Frameworks beyond JavaScript and TypeScript
+### v0.6+ — Frameworks beyond JavaScript and TypeScript
 - Frameworks in Python (`pyproject.toml`), PHP (`composer.json`), Java (`pom.xml`, `build.gradle`), Go (`go.mod`), and Dart (`pubspec.yaml`, Flutter). Support is per framework, not per language: each is a framework fragment, added one at a time and ordered by demand. A language fragment is optional for these projects, and a project with no supported framework exits `1` with a link to request one.
 - Opt-in remote registries (`--registry <git-url>`, pinned to a commit and recorded in the manifest).
 
@@ -875,9 +881,9 @@ The registry is **bundled in the npm package** rather than fetched at runtime:
 
 **Version coverage:** each framework is covered for its current major and the previous one. When guidance differs across that span, a new fragment id is added per range (published ids are never renamed). v0.1 ships `nextjs-app-router` (`next >=16.3.0`), `nextjs-app-router-15` (`>=15.0.0 <16.3.0`), `express` (`>=5`), and `express-4` (`>=4 <5`), alongside `nextjs-pages-router`, `react-vite`, and `fastify`. From 0.2, `react-vite` covers `react >=19` with `vite >=5`, and `react-vite-18` covers `react >=18 <19` with `vite >=5`, so React 18/19 × Vite 5/6 pairs are not left as silent holes. Library ranges follow the same rule when guidance differs; when it does not, a single id widens (from 0.2, `zustand` covers `zustand >=4.4.3`, the floor for `zustand/react/shallow`, and `vitest` covers `vitest >=2`).
 
-Rule fixes ship as patch releases via changesets. Team fragments (v0.3) and opt-in remote registries (v0.5+) provide extensibility.
+Rule fixes ship as patch releases via changesets. Team fragments (v0.3) and opt-in remote registries (v0.6+) provide extensibility.
 
-**Team fragments:** projects can ship local rules and workflows in `.agentinit/fragments/*.md` without waiting for a CLI release. They are validated with the same schema as the bundled registry (see §4.4), merge by id (team wins), and stay under the project's control—agentinit does not own those paths. Remote registries remain a later, opt-in concern (v0.5+).
+**Team fragments:** projects can ship local rules and workflows in `.agentinit/fragments/*.md` without waiting for a CLI release. They are validated with the same schema as the bundled registry (see §4.4), merge by id (team wins), and stay under the project's control—agentinit does not own those paths. Remote registries remain a later, opt-in concern (v0.6+).
 
 ---
 
