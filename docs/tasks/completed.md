@@ -1,6 +1,6 @@
-# Completed Tasks (v0.1 through 0.2)
+# Completed Tasks (v0.1 through 0.3)
 
-Task files T00–T76 stay in this folder as the decision record. This page holds their index, dependency graph, waves, and milestone notes so the active [`README.md`](README.md) can focus on the current release.
+Task files T00–T95 stay in this folder as the decision record. This page holds their index, dependency graph, waves, and milestone notes so the active [`README.md`](README.md) can focus on the current release.
 
 Size: **S** ≈ under 1 hour of agent work · **M** ≈ 1–3 hours · **L** ≈ a long session; split it if it doesn't fit.
 
@@ -229,3 +229,75 @@ graph LR
 **M12 — Older majors** comes from backlog P1.1, plus version-aware `unselected` in `doctor` (T71) so new coverage does not fail unpinned CI. T71 has no dependency and should merge before T72–T74. Each coverage task adds a `minor` changeset.
 
 **M13 — 0.2 release gate** is the effectiveness eval on a JavaScript fixture (PRD §8.3) and the merge/publish checklist for `0.2.0`.
+
+## v0.3 (T77–T95)
+
+Shipped as `0.3.0` on 2026-12-21. Work landed on `release/0.3`.
+
+### Dependency Graph
+
+```mermaid
+graph LR
+  T77 --> T78
+  T77 --> T79
+  T77 --> T80
+  T81 --> T82
+  T83 --> T85
+  T84 --> T85
+  T86 --> T87
+  T78 --> T89
+  T85 --> T92
+  T87 --> T92
+  T78 & T79 & T80 & T82 & T85 & T87 & T88 & T89 & T90 --> T91
+  T91 --> T93
+  T92 --> T93
+  T94 --> T93
+  T95 --> T93
+```
+
+**Parallel waves:**
+
+| Wave | Tasks |
+| :--- | :--- |
+| 31 | T77, T81, T83, T84, T86, T88, T90 |
+| 32 | T78, T79, T80, T82, T85, T87 |
+| 33 | T89, T92 |
+| 34 | T91 |
+| 35 | T94, T95 |
+| 36 | T93 |
+
+### Task Index
+
+| ID | Task | Milestone | Depends on | Size | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [T77](T77-sync-core.md) | Shared sync core and fragment id matching | M14 | — | M | done |
+| [T78](T78-update-command.md) | `update` command | M14 | T77 | M | done |
+| [T79](T79-add-command.md) | `add <id...>` command | M14 | T77 | M | done |
+| [T80](T80-remove-ids.md) | `remove <id...>` | M14 | T77 | M | done |
+| [T81](T81-team-fragments-load.md) | Team fragments: load, validate, and merge | M15 | — | M | done |
+| [T82](T82-team-fragments-commands.md) | Team fragments in `init`, `doctor`, and `list` | M15 | T81 | M | done |
+| [T83](T83-project-domain-block.md) | User-owned `project-domain` block | M15 | — | M | done |
+| [T84](T84-doctor-version-aware-missing.md) | Version-aware `missing` for new outputs | M15 | — | S | done |
+| [T85](T85-customize-workflow.md) | Content: `/agentinit-customize` workflow | M15 | T83, T84 | M | done |
+| [T86](T86-detect-conventions.md) | Detect project conventions | M16 | — | L | done |
+| [T87](T87-render-conventions.md) | Project conventions section in `AGENTS.md` | M16 | T86 | M | done |
+| [T88](T88-doctor-github-format-strict.md) | `doctor --format github` and `--strict` | M17 | — | M | done |
+| [T89](T89-doctor-fragment-update.md) | `doctor` reports newer fragment versions | M17 | T78 | S | done |
+| [T90](T90-copilot-inline.md) | Copilot inline mode | M18 | — | M | done |
+| [T91](T91-lifecycle-fixtures-docs.md) | 0.3 fixtures, acceptance tests, and docs | M19 | T78–T80, T82, T85, T87–T90 | M | done |
+| [T92](T92-effectiveness-eval-0-3.md) | Effectiveness eval: conventions and customize | M19 | T85, T87 | M | done |
+| [T94](T94-windsurf-workflow-skills.md) | Windsurf workflows move to skills | M19 | T51 | M | done |
+| [T95](T95-copilot-workflow-skills.md) | Copilot workflows move to skills | M19 | T51, T90 | M | done |
+| [T93](T93-release-gate-0-3.md) | 0.3 release gate | M19 | T91, T92, T94, T95 | M | done |
+
+**M14 — Lifecycle commands** comes from PRD §6.6 and backlog P2.1. T77 pulls the "re-sync from a manifest" path out of `init` so `update`, `add`, and `remove <id>` share one pipeline and one set of safety rules. Owner decision on 2026-11-30: `add` of a fragment outside its `appliesTo` range exits `1` unless `--force`.
+
+**M15 — Team fragments and customization** comes from backlog P2.2 and P2.3 (PRD Pillar 5). Owner decision on 2026-11-30: a team fragment with the same id as a bundled fragment replaces it. T84 is new: the customize workflow adds files to every project, and without T84 an unpinned `doctor` would report them as `missing` errors.
+
+**M16 — Project conventions** comes from backlog P2.4 (approved for 0.3 on 2026-11-30). Facts come from static analysis only; there are no LLM calls.
+
+**M17 — `doctor` for CI** comes from backlog P2.5. Owner decision on 2026-11-30: GitHub annotations (`--format github`), `--strict`, and a fragment-update warning. No SARIF and no separate GitHub Action in 0.3.
+
+**M18 — Copilot inline mode** comes from PRD §7 v0.3 and backlog P2.6.
+
+**M19 — 0.3 release gate** covers fixtures, docs, an effectiveness eval for the two content changes that reach every project (PRD §8.3), Windsurf and Copilot workflows moving to skills (T94, T95; owner no-go on 2026-12-16 until those land), and the merge/publish checklist for `0.3.0`.
