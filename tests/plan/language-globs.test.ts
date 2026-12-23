@@ -106,33 +106,36 @@ describe('expandLanguageGlobs', () => {
   });
 });
 
-describe('expanded vitest globs stay under joined-string budgets', () => {
+describe('expanded test-library globs stay under joined-string budgets', () => {
   let registry: Registry;
 
   beforeAll(async () => {
     registry = await loadRegistry();
   });
 
-  it('keeps vitest + allowJs under 12,000 characters for Cursor, Windsurf, and Copilot', () => {
+  it.each([
+    ['vitest', 23],
+    ['jest', 24],
+  ] as const)('keeps %s + allowJs under 12,000 characters for Cursor, Windsurf, and Copilot', (id, count) => {
     const selection = resolveSelection(registry, {
       language: 'typescript-strict',
       architecture: 'layered',
       frameworks: [],
-      libraries: ['vitest'],
+      libraries: [id],
       origin: {},
     });
     const ctx = renderTargetContext(
       profile({ language: 'typescript-strict', allowJs: true, agents: ['cursor', 'windsurf', 'copilot'] }),
       selection,
     );
-    const vitest = ctx.fragments.glob.find((fragment) => fragment.id === 'vitest');
-    expect(vitest).toBeDefined();
-    expect(vitest?.globs.length).toBeGreaterThan(23);
+    const fragment = ctx.fragments.glob.find((candidate) => candidate.id === id);
+    expect(fragment).toBeDefined();
+    expect(fragment?.globs.length).toBeGreaterThan(count);
 
-    const windsurf = windsurfAdapter(ctx).find((op) => op.path === '.windsurf/rules/agentinit-vitest.md');
-    const cursor = cursorAdapter(ctx).find((op) => op.path === '.cursor/rules/agentinit-vitest.mdc');
+    const windsurf = windsurfAdapter(ctx).find((op) => op.path === `.windsurf/rules/agentinit-${id}.md`);
+    const cursor = cursorAdapter(ctx).find((op) => op.path === `.cursor/rules/agentinit-${id}.mdc`);
     const copilot = copilotAdapter(ctx).find(
-      (op) => op.path === '.github/instructions/agentinit-vitest.instructions.md',
+      (op) => op.path === `.github/instructions/agentinit-${id}.instructions.md`,
     );
 
     expect(windsurf?.content.length).toBeLessThan(RULE_CHAR_LIMIT);

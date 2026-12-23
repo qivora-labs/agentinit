@@ -22,7 +22,7 @@ const LIBRARY_GROUPS: readonly { readonly label: string; readonly ids: readonly 
   { label: 'State & Data', ids: ['zustand', 'tanstack-query'] },
   { label: 'Styling & UI', ids: ['tailwind', 'shadcn'] },
   { label: 'Forms & Validation', ids: ['react-hook-form-zod'] },
-  { label: 'Testing', ids: ['vitest', 'playwright'] },
+  { label: 'Testing', ids: ['vitest', 'jest', 'playwright'] },
 ];
 
 /**

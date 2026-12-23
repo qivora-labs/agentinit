@@ -22,6 +22,7 @@ const FIXTURES = [
   'vite-react18',
   'zustand-4',
   'vitest-2',
+  'jest-ts',
   'express-ts',
   'express-cjs',
   'fastify-ts',

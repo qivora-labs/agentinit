@@ -28,9 +28,9 @@ Record the answers under **Notes** and in the PRD (§9 coverage note).
 - Changes to `vitest` other than adding `conflictsWith: [jest]` if Decision 3 is accepted.
 
 ## Acceptance criteria
-- [ ] Decisions recorded under **Notes** and in the PRD.
-- [ ] The fixture selects `jest`; `pnpm registry:check` passes; human review recorded in **Notes**.
-- [ ] A `minor` changeset exists.
+- [x] Decisions recorded under **Notes** and in the PRD.
+- [x] The fixture selects `jest`; `pnpm registry:check` passes; human review recorded in **Notes**.
+- [x] A `minor` changeset exists.
 
 ## Verify
 ```bash
@@ -42,3 +42,12 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 `feat(registry): add jest coverage`
 
 ## Notes
+**Decided (owner, 2026-12-23):** all four recommendations accepted.
+1. **Range and ids:** one `jest` id, `appliesTo: jest ">=29"`. On 2026-12-23 npm `latest` is 30.5.2, so the span is Jest 29–30. The 29→30 upgrade guide changes nothing the directives rely on: alias matchers were removed (the rule names only canonical matchers, valid in both), and ES module mocking (`--experimental-vm-modules` + `jest.unstable_mockModule`) is the same in both.
+2. **Globs:** the `vitest` list plus `**/__tests__/**/*.ts` and `**/__tests__/**/*.tsx` (Jest's default `testMatch` treats every file under `__tests__` as a test, including `.tsx`; the `.tsx` pattern was added after review). `jest` + `allowJs` is now the widest glob case; `tests/plan/language-globs.test.ts` checks it stays under 12,000 characters for Cursor, Windsurf, and Copilot.
+3. **`conflictsWith`:** `jest` ↔ `vitest`, both directions. Detection still selects both (e2e: both packages installed). `vitest`'s `version` was not bumped: `conflictsWith` changes no generated output, and a bump would show existing users a rule update with no content change.
+4. **Module system:** one directive says to write tests in the module system the project's tests already use (named by the JavaScript language rules), and never to edit the Jest config or test script to switch. A second directive covers native ES modules (`jest.unstable_mockModule`, then `await import()`). No new placeholder.
+
+**Implementation:** the JavaScript Contract is CommonJS (Jest's default transform target) with a commented ES module snippet; the TypeScript Contract imports from `@jest/globals`. Fixture `jest-ts` keeps Jest config in `package.json` (a root `jest.config.js` would count as a root JavaScript file) and ships a fake `node_modules/@jest/globals` with minimal types so the repo typecheck passes. `write-tests` was not changed (out of scope); it already defers to "the test library named by the active rules".
+
+**Human review:** owner reviewed `registry/libraries/jest.md` (Boundary, Directives, both Contracts, `sources`) and approved it on 2026-12-23. Review follow-up (owner, 2026-12-24): added the `**/__tests__/**/*.tsx` glob and a comment on the TypeScript Contract's `@jest/globals` import so it matches the import directive.

@@ -86,6 +86,7 @@ describe('runGreenfieldWizard', () => {
       'shadcn',
       'react-hook-form-zod',
       'vitest',
+      'jest',
       'playwright',
     ]);
     expect(choicePrompt(multis[0]).message).toBe(
@@ -110,6 +111,7 @@ describe('runGreenfieldWizard', () => {
     expect(result.selection.libraries).toEqual(['vitest', 'playwright']);
     expect(choicePrompt(libraries).options.map((option) => option.value)).toEqual([
       'vitest',
+      'jest',
       'playwright',
     ]);
   });

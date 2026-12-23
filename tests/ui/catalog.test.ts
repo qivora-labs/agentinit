@@ -98,7 +98,11 @@ describe('libraryOptions', () => {
 
   it('filters the bundled registry the same way', async () => {
     const bundled = await bundledRegistry();
-    expect(libraryOptions(bundled, []).map((option) => option.value)).toEqual(['vitest', 'playwright']);
+    expect(libraryOptions(bundled, []).map((option) => option.value)).toEqual([
+      'vitest',
+      'jest',
+      'playwright',
+    ]);
     expect(libraryOptions(bundled, ['react-vite']).map((option) => option.value)).toEqual([
       'zustand',
       'tanstack-query',
@@ -106,6 +110,7 @@ describe('libraryOptions', () => {
       'shadcn',
       'react-hook-form-zod',
       'vitest',
+      'jest',
       'playwright',
     ]);
   });

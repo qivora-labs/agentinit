@@ -108,6 +108,7 @@ describe('confirmDetected', () => {
     expect(choicePrompt(libraries).required).toBe(false);
     expect(choicePrompt(libraries).options.map((option) => option.value)).toEqual([
       'vitest',
+      'jest',
       'playwright',
     ]);
     expect(choicePrompt(agents).message).toBe(

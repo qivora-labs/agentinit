@@ -334,6 +334,51 @@ describe('detection', () => {
     expect(manifest.selections.libraries).toContain('vitest');
   });
 
+  it.each(['30.5.2', '29.7.0'])('Jest %s gets jest rules on its test files', async (version) => {
+    const dir = await temp.copyFixture('jest-ts');
+    await setInstalledVersions(dir, { jest: version });
+
+    const result = await runCli(['init', '--yes', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    expect(result.stderr).not.toContain('jest@');
+    const files = await listFiles(dir);
+    expect(files).toContain('.cursor/rules/agentinit-jest.mdc');
+    expect(files).not.toContain('.cursor/rules/agentinit-vitest.mdc');
+    const rule = await readFile(path.join(dir, '.cursor/rules/agentinit-jest.mdc'), 'utf8');
+    expect(rule).toContain('**/__tests__/**/*.ts');
+    expect(rule).toContain('`pnpm test`');
+    const manifest = JSON.parse(await readFile(path.join(dir, '.agentinit/manifest.json'), 'utf8')) as {
+      selections: { frameworks: string[]; libraries: string[] };
+    };
+    expect(manifest.selections.frameworks).toEqual([]);
+    expect(manifest.selections.libraries).toEqual(['jest']);
+  });
+
+  it('Jest 28 is outside the jest range and gets a notice', async () => {
+    const dir = await temp.copyFixture('jest-ts');
+    await setInstalledVersions(dir, { jest: '28.1.3' });
+
+    const result = await runCli(['init', '--yes', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain('jest@28.1.3');
+    expect(await listFiles(dir)).not.toContain('.cursor/rules/agentinit-jest.mdc');
+  });
+
+  it('a project with both Jest and Vitest gets both rule sets', async () => {
+    const dir = await temp.copyFixture('jest-ts');
+    await setInstalledVersions(dir, { vitest: '3.2.4' });
+
+    const result = await runCli(['init', '--yes', '--cwd', dir]);
+    expect(result.code).toBe(0);
+    const files = await listFiles(dir);
+    expect(files).toContain('.cursor/rules/agentinit-jest.mdc');
+    expect(files).toContain('.cursor/rules/agentinit-vitest.mdc');
+    const manifest = JSON.parse(await readFile(path.join(dir, '.agentinit/manifest.json'), 'utf8')) as {
+      selections: { libraries: string[] };
+    };
+    expect(manifest.selections.libraries).toEqual(['jest', 'vitest']);
+  });
+
   it('React 19 + Vite 5 gets react-vite rules', async () => {
     const dir = await temp.copyFixture('vite-react');
     const pkgPath = path.join(dir, 'package.json');
@@ -394,3 +439,21 @@ describe('detection', () => {
     expect(files.some((file) => file.includes('tailwind'))).toBe(false);
   });
 });
+
+/** Pins each package in both `devDependencies` and `package-lock.json`, adding it when missing. */
+async function setInstalledVersions(dir: string, versions: Record<string, string>): Promise<void> {
+  const pkgPath = path.join(dir, 'package.json');
+  const pkg = JSON.parse(await readFile(pkgPath, 'utf8')) as {
+    devDependencies: Record<string, string>;
+  };
+  const lockPath = path.join(dir, 'package-lock.json');
+  const lock = JSON.parse(await readFile(lockPath, 'utf8')) as {
+    packages: Record<string, { version: string }>;
+  };
+  for (const [name, version] of Object.entries(versions)) {
+    pkg.devDependencies[name] = version;
+    lock.packages[`node_modules/${name}`] = { version };
+  }
+  await writeFile(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
+  await writeFile(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
+}
