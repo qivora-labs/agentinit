@@ -35,6 +35,7 @@ detect:
   packages: ["vitest"]
 appliesTo:
   vitest: ">=2"
+conflictsWith: [jest]
 sources:
   - https://v3.vitest.dev/guide/
   - https://v2.vitest.dev/guide/

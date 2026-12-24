@@ -307,7 +307,7 @@ JavaScript and TypeScript libraries, CLIs, scripts, and projects using a framewo
 │   ├── architectures/   feature-based.md · layered.md · atomic-design.md · flat.md · modular.md
 │   ├── languages/       typescript-strict.md · typescript.md · javascript.md · javascript-jsdoc.md
 │   ├── frameworks/      nextjs-app-router.md · nextjs-app-router-15.md · nextjs-pages-router.md · react-vite.md · react-vite-18.md · express.md · express-4.md · fastify.md
-│   ├── libraries/       tailwind.md · shadcn.md · tanstack-query.md · zustand.md · react-hook-form-zod.md · vitest.md · playwright.md
+│   ├── libraries/       tailwind.md · shadcn.md · tanstack-query.md · zustand.md · react-hook-form-zod.md · vitest.md · jest.md · playwright.md
 │   ├── workflows/       new-feature.md · review-arch.md · refactor.md · write-tests.md
 │   └── meta/            customize.md (v0.3)
 ├── tests/
@@ -853,7 +853,7 @@ Each criterion is covered by an automated test unless marked *(manual)*.
 - Every generated Cursor, Claude, Windsurf, and Copilot file matches its format in §5.4 and the scope mapping in §5.3.
 - Globs resolve correctly for `src/` and root layouts and always use forward slashes.
 - A JavaScript profile rewrites scoped `.ts` / `.tsx` globs to `.js` / `.jsx`; TypeScript without `allowJs` keeps TypeScript-only globs; TypeScript with `allowJs` includes both. Expansion keys off profile `allowJs`, not `.js` file presence.
-- Expanded library globs (widest case: `vitest` + `allowJs`) keep Cursor, Windsurf, and Copilot joined-string rule files under Windsurf's 12,000-character limit.
+- Expanded library globs (widest case: `jest` + `allowJs`) keep Cursor, Windsurf, and Copilot joined-string rule files under Windsurf's 12,000-character limit.
 - `AGENTS.md` lists only scripts that exist, using the detected package manager.
 
 **Safety**
@@ -874,7 +874,7 @@ Each criterion is covered by an automated test unless marked *(manual)*.
 ### 8.2 Fixture Repositories
 `tests/fixtures/`, each minimal but realistic. Full generated trees, covering every target, are snapshotted for `next15-src`, `vite-react`, `express-ts`, and `next15-src-js` under `tests/__snapshots__/e2e/`.
 
-`next15-src` (Next 16.3 App Router) · `next15-src-js` (Next 16.3 App Router, JavaScript) · `next15-app` (Next 15.5 App Router + Tailwind 4 + Zustand 4 + Vitest 2) · `next-app-no-src` · `next-app-and-pages` · `vite-react` · `vite-react-js` · `vite-react18` (React 18 + Vite 5) · `zustand-4` (React + Vite + Zustand 4) · `vitest-2` (TypeScript + Vitest 2) · `express-ts` (Express 5) · `express-cjs` (Express 5 CommonJS) · `express4-ts` (Express 4) · `fastify-ts` · `node-cli-ts` (no framework, base rules) · `js-only` (accepted JavaScript) · `mixed-allowjs` (TypeScript + JavaScript with `allowJs`) · `empty` · `pnpm-monorepo` (rejected at root) · `existing-claude-md` (adopt) · `existing-agents-md` (adopt keeps a single H1) · `existing-workflow-file` (conflict) · `edited-managed-block` (not overwritten) · `jsonc-tsconfig-extends` · `tailwind-v3` (skipped with notice) · `shadcn-components-json` · `crlf-line-endings`.
+`next15-src` (Next 16.3 App Router) · `next15-src-js` (Next 16.3 App Router, JavaScript) · `next15-app` (Next 15.5 App Router + Tailwind 4 + Zustand 4 + Vitest 2) · `next-app-no-src` · `next-app-and-pages` · `vite-react` · `vite-react-js` · `vite-react18` (React 18 + Vite 5) · `zustand-4` (React + Vite + Zustand 4) · `vitest-2` (TypeScript + Vitest 2) · `jest-ts` (TypeScript + Jest 30, no framework) · `express-ts` (Express 5) · `express-cjs` (Express 5 CommonJS) · `express4-ts` (Express 4) · `fastify-ts` · `node-cli-ts` (no framework, base rules) · `js-only` (accepted JavaScript) · `mixed-allowjs` (TypeScript + JavaScript with `allowJs`) · `empty` · `pnpm-monorepo` (rejected at root) · `existing-claude-md` (adopt) · `existing-agents-md` (adopt keeps a single H1) · `existing-workflow-file` (conflict) · `edited-managed-block` (not overwritten) · `jsonc-tsconfig-extends` · `tailwind-v3` (skipped with notice) · `shadcn-components-json` · `crlf-line-endings`.
 
 **Registry CI:** every PR touching `registry/` runs `check-registry` and regenerates snapshots so reviewers can see the effect on output.
 
@@ -893,7 +893,7 @@ The registry is **bundled in the npm package** rather than fetched at runtime:
 - Works offline and in CI.
 - Fragments are reviewed in PRs and published with npm provenance, with no runtime supply-chain path.
 
-**Version coverage:** each framework is covered for its current major and the previous one. When guidance differs across that span, a new fragment id is added per range (published ids are never renamed). v0.1 ships `nextjs-app-router` (`next >=16.3.0`), `nextjs-app-router-15` (`>=15.0.0 <16.3.0`), `express` (`>=5`), and `express-4` (`>=4 <5`), alongside `nextjs-pages-router`, `react-vite`, and `fastify`. From 0.2, `react-vite` covers `react >=19` with `vite >=5`, and `react-vite-18` covers `react >=18 <19` with `vite >=5`, so React 18/19 × Vite 5/6 pairs are not left as silent holes. Library ranges follow the same rule when guidance differs; when it does not, a single id widens (from 0.2, `zustand` covers `zustand >=4.4.3`, the floor for `zustand/react/shallow`, and `vitest` covers `vitest >=2`).
+**Version coverage:** each framework is covered for its current major and the previous one. When guidance differs across that span, a new fragment id is added per range (published ids are never renamed). v0.1 ships `nextjs-app-router` (`next >=16.3.0`), `nextjs-app-router-15` (`>=15.0.0 <16.3.0`), `express` (`>=5`), and `express-4` (`>=4 <5`), alongside `nextjs-pages-router`, `react-vite`, and `fastify`. From 0.2, `react-vite` covers `react >=19` with `vite >=5`, and `react-vite-18` covers `react >=18 <19` with `vite >=5`, so React 18/19 × Vite 5/6 pairs are not left as silent holes. Library ranges follow the same rule when guidance differs; when it does not, a single id widens (from 0.2, `zustand` covers `zustand >=4.4.3`, the floor for `zustand/react/shallow`, and `vitest` covers `vitest >=2`). From 0.4, `jest` covers `jest >=29` (Jest 29 and 30) as one id: its guidance uses only the canonical matcher names that both majors accept, and ES module mocking (`jest.unstable_mockModule` under `--experimental-vm-modules`) is the same in both. Its globs are the `vitest` list plus `**/__tests__/**/*.ts` and `**/__tests__/**/*.tsx`, because Jest treats every file under `__tests__` as a test. `jest` and `vitest` list each other in `conflictsWith`, so only a manual selection of both is a conflict; a project with both packages installed gets both (§3.5). Its module-system directive defers to the JavaScript language rules (`{{moduleSystem}}`) rather than adding a placeholder.
 
 Rule fixes ship as patch releases via changesets. Team fragments (v0.3) and opt-in remote registries (v0.6+) provide extensibility.
 

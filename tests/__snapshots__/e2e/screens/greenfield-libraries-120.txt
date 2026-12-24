@@ -30,6 +30,7 @@
 │    ◻ React Hook Form + Zod
 │   Testing
 │    ◻ Vitest
+│    ◻ Jest
 │    ◻ Playwright
 │  ↑/↓ to navigate • Space: select • Enter: confirm
 └

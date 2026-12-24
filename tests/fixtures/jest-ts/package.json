@@ -1,0 +1,18 @@
+{
+  "name": "jest-ts",
+  "packageManager": "pnpm@10.14.0",
+  "scripts": {
+    "test": "jest",
+    "build": "tsc --noEmit"
+  },
+  "jest": {
+    "preset": "ts-jest",
+    "testEnvironment": "node"
+  },
+  "devDependencies": {
+    "@jest/globals": "30.5.2",
+    "jest": "30.5.2",
+    "ts-jest": "29.4.15",
+    "typescript": "5.9.0"
+  }
+}

@@ -31,6 +31,32 @@ function marked(body: string): string {
   return `${TS_ONLY}\n${body}`;
 }
 
+const VITEST_GLOBS = [
+  '**/*.test.tsx',
+  '**/*.spec.tsx',
+  '*.test.ts',
+  '*.spec.ts',
+  'src/**/*.test.ts',
+  'src/**/*.spec.ts',
+  'app/**/*.test.ts',
+  'app/**/*.spec.ts',
+  'lib/**/*.test.ts',
+  'lib/**/*.spec.ts',
+  'server/**/*.test.ts',
+  'server/**/*.spec.ts',
+  'pages/**/*.test.ts',
+  'pages/**/*.spec.ts',
+  'components/**/*.test.ts',
+  'components/**/*.spec.ts',
+  'test/**/*.test.ts',
+  'test/**/*.spec.ts',
+  'tests/*.test.ts',
+  'tests/unit/**/*.test.ts',
+  'tests/integration/**/*.test.ts',
+  '__tests__/**/*.test.ts',
+  '__tests__/**/*.spec.ts',
+];
+
 const WORKFLOW_SECTIONS = ['Purpose', 'Input', 'Steps', 'Output', 'Guardrails'] as const;
 
 const WORKFLOW_BODY: Record<(typeof WORKFLOW_SECTIONS)[number], string> = {
@@ -593,6 +619,7 @@ describe('runRegistryCheck', () => {
       'nextjs-pages-router',
       'react-vite',
       'react-vite-18',
+      'jest',
       'playwright',
       'react-hook-form-zod',
       'shadcn',
@@ -727,6 +754,17 @@ describe('runRegistryCheck', () => {
     ];
     expect(libraries).toEqual([
       {
+        id: 'jest',
+        scope: 'glob',
+        globs: [...VITEST_GLOBS, '**/__tests__/**/*.ts', '**/__tests__/**/*.tsx'],
+        detect: { packages: ['jest'] },
+        appliesTo: { jest: '>=29' },
+        requires: undefined,
+        compatibleWith: undefined,
+        verifiedAt: '2026-12-23',
+        sourced: true,
+      },
+      {
         id: 'playwright',
         scope: 'glob',
         globs: ['e2e/**/*.ts', 'tests/e2e/**/*.ts', '**/*.e2e.ts', 'tests/**/*.spec.ts'],
@@ -794,31 +832,7 @@ describe('runRegistryCheck', () => {
       {
         id: 'vitest',
         scope: 'glob',
-        globs: [
-          '**/*.test.tsx',
-          '**/*.spec.tsx',
-          '*.test.ts',
-          '*.spec.ts',
-          'src/**/*.test.ts',
-          'src/**/*.spec.ts',
-          'app/**/*.test.ts',
-          'app/**/*.spec.ts',
-          'lib/**/*.test.ts',
-          'lib/**/*.spec.ts',
-          'server/**/*.test.ts',
-          'server/**/*.spec.ts',
-          'pages/**/*.test.ts',
-          'pages/**/*.spec.ts',
-          'components/**/*.test.ts',
-          'components/**/*.spec.ts',
-          'test/**/*.test.ts',
-          'test/**/*.spec.ts',
-          'tests/*.test.ts',
-          'tests/unit/**/*.test.ts',
-          'tests/integration/**/*.test.ts',
-          '__tests__/**/*.test.ts',
-          '__tests__/**/*.spec.ts',
-        ],
+        globs: VITEST_GLOBS,
         detect: { packages: ['vitest'] },
         appliesTo: { vitest: '>=2' },
         requires: undefined,
@@ -984,9 +998,53 @@ describe('runRegistryCheck', () => {
     }
   });
 
-  it('runs vitest and playwright through the project test script', async () => {
+  it('attaches jest to Jest test files, including any file under __tests__', async () => {
     const registry = await loadRegistry(defaultRegistryDir());
-    for (const id of ['playwright', 'vitest']) {
+    const dir = await tempDir();
+    const files = [
+      'src/__tests__/cart.ts',
+      'src/features/cart/__tests__/total.ts',
+      'src/components/__tests__/Button.tsx',
+      'src/cart.test.ts',
+      'src/Button.test.tsx',
+      'tests/unit/cart.test.ts',
+      'src/cart.ts',
+      'e2e/example.spec.ts',
+    ];
+    await Promise.all(files.map(async (file) => writeMarkdown(dir, file, '')));
+    const hits = await matchGlobs(dir, ruleGlobs(registry, 'jest'));
+
+    expect([...hits].sort()).toEqual([
+      'src/Button.test.tsx',
+      'src/__tests__/cart.ts',
+      'src/cart.test.ts',
+      'src/components/__tests__/Button.tsx',
+      'src/features/cart/__tests__/total.ts',
+      'tests/unit/cart.test.ts',
+    ]);
+  });
+
+  it('reports jest and vitest as a conflict only when one was chosen manually', async () => {
+    const registry = await loadRegistry(defaultRegistryDir());
+    const select = (origin: 'detected' | 'manual') =>
+      resolveSelection(registry, {
+        language: 'typescript',
+        architecture: 'flat',
+        frameworks: [],
+        libraries: ['jest', 'vitest'],
+        origin: { jest: 'detected', vitest: origin },
+      });
+
+    expect(select('manual').conflicts).toEqual([{ a: 'jest', b: 'vitest' }]);
+    expect(select('detected').conflicts).toEqual([]);
+    expect(select('detected').fragments.map((fragment) => fragment.meta.id)).toEqual(
+      expect.arrayContaining(['jest', 'vitest']),
+    );
+  });
+
+  it('runs jest, vitest, and playwright through the project test script', async () => {
+    const registry = await loadRegistry(defaultRegistryDir());
+    for (const id of ['jest', 'playwright', 'vitest']) {
       const body = registry.byId.get(id)?.body ?? '';
       expect(body).toContain('{{scripts.test}}');
       expect(body).not.toMatch(/\bnpm(?:\s+run)?\s+test\b/);
